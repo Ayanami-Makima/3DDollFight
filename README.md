@@ -1,10 +1,24 @@
-# 3DDollFight
+# 3DDollFight · V3 游戏演示
+
+### [▶ 完整演示 · 47 秒](#完整演示)　 [粒子进场 · 10 秒](docs/media/v3/README.md#粒子进场)　 [双人慢放 · 9 秒](docs/media/v3/README.md#双人慢放)
+
+[![点击观看完整演示。纸鹤开场，滑动选场，角色登台，粒子从地面汇聚成形，双人开战。](docs/media/v3/preview.webp)](#完整演示)
+
+## 完整演示
+
+https://github.com/user-attachments/assets/c2684319-47fd-4954-88a4-126ada597f49
+
+[下载原画质 MP4 · 720p](https://media.githubusercontent.com/media/PoesisQ/3DDollFight/765ce5176b22fa4174e327ddf3ef66fe29deedb2/docs/media/v3/dollfight-v3.mp4)　·　[观看三段演示](docs/media/v3/README.md)　·　[操作与换机说明](docs/arcade-selection.md)
+
+演示使用两路独立骨架回放。片头单独录制并缩短了等待时间，选场、选角、进场和对战均由游戏实时渲染。视频无声。
+
+## 项目与启动
 
 从 `main` 接手时，先拉取 Git LFS，再用仓库提供的 Windows 入口验证游戏。构建步骤、五座场地、音频和可选扫描资源见[项目交接](docs/handoff.md)。
 
 3D 视觉课程的双人体感格斗项目。我们负责骨骼处理与动作识别，以及 VRM 皮套与全身动作映射。**DollFight Unity v0.10** 接入原生引擎，**Motion Lab v0.9** 保留为浏览器算法实验与对照入口。
 
-Windows 游戏入口是根目录的 **`DollFight.exe`**。启动图标展开后会全屏显示封面。第二版支持[打包与换机验证](docs/arcade-selection.md#换机与打包)，可携带独立的识别运行环境。使用 `DollFight.exe -dollfightReplay` 可以离线体验完整的选场、选角和对战演示。
+双击根目录的 **`DollFight.exe`**。纸鹤振翅时游戏在后台加载，封面展开后即可点击开始。第三版支持[打包与换机验证](docs/arcade-selection.md#换机与打包)，可携带独立的识别运行环境。使用 `DollFight.exe -dollfightReplay` 可以离线体验完整的选场、选角和对战演示。
 
 点击封面，滚动或左右拖动切换五座场地。进入选角后，分别点选 P1 和 P2 的头像，拖动模型可以旋转查看。双方都确认后点「开始对战」。双摄模式下，按顺序面向各自的摄像头平举双臂，等绑定提示出现，再回到格斗站姿。**T** 可从对战返回选角。完整操作见[选场和选角说明](docs/arcade-selection.md)，角色资料见[角色目录](docs/character-roster.md)。
 
