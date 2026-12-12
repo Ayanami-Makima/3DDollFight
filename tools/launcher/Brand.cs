@@ -17,31 +17,20 @@ static class Brand
             (Color)ColorConverter.ConvertFromString(colors[i]),stops[i]));
         return brush;
     }
-    static void Shape(DrawingContext dc, Brush brush, string path)
-    {
-        dc.DrawGeometry(brush, null, Geometry.Parse(path));
-    }
-    // A folded bird rising out of the four-point star.
-    static void Crane(DrawingContext dc)
-    {
-        for(int i=0;i<2;i++)
-        {
-            dc.PushTransform(new ScaleTransform(i==0 ? 1 : -1,1,128,128));
-            Shape(dc,Foil(),"M128 170 L7 55 76 80 128 136Z M112 167 L33 117 73 121Z");
-            Shape(dc,Paint(i==0?"#C08249":"#FDD283"),"M8 56 L96 106 128 169Z");
-            Shape(dc,Paint("#FFFFF3"),"M128 26 L114 106 128 130Z");
-            Shape(dc,Foil(),"M128 224 L111 148 128 163Z");
-            Shape(dc,Paint("#FFE3A5"),"M128 6 L121 31 128 44Z");
-            dc.Pop();
-        }
-        Shape(dc,Paint("#FFFFFF"),"M128 88 Q130 132 164 137 Q130 140 128 175 Q126 140 92 137 Q126 132 128 88Z");
-    }
     static void Mark(DrawingContext dc)
     {
-        dc.DrawEllipse(Paint("#071426"),new Pen(Foil(),4),new Point(128,128),122,122);
-        dc.PushTransform(new ScaleTransform(.86,.86,128,128));
-        Crane(dc);
+        dc.PushTransform(new TranslateTransform(0,19));
+        PaperCrane.Draw(dc,0);
         dc.Pop();
+    }
+    static void Flight(DrawingContext dc)
+    {
+        for(int i=0;i<32;i++)
+        {
+            dc.PushTransform(new TranslateTransform((i%8)*256,(i/8)*256+19));
+            PaperCrane.Draw(dc,i/32.0);
+            dc.Pop();
+        }
     }
     static void Row(DrawingContext dc,string text,double x,double y,double w,double h,double tracking)
     {
@@ -68,17 +57,10 @@ static class Brand
     }
     static void Title(DrawingContext dc)
     {
-        dc.PushTransform(new TranslateTransform(229,-3)); dc.PushTransform(new ScaleTransform(.555,.555));
-        Crane(dc);dc.Pop();dc.Pop();
-        Row(dc,"DOLL",89,125,422,92,9);
-        Row(dc,"FIGHT",47,230,506,105,7);
-        for(int i=0;i<2;i++)
-        {
-            dc.PushTransform(new ScaleTransform(i==0?1:-1,1,300,200));
-            Shape(dc,Foil(),"M72 81 L257 79 268 81 257 83Z M198 81 L216 76 226 81 216 86Z M33 359 Q163 355 280 358 L292 359 280 361 Q189 363 33 359Z M20 223 L84 222 103 223 84 224Z");
-            dc.Pop();
-        }
-        Shape(dc,Foil(),"M300 337 Q300 359 325 359 Q301 359 300 395 Q299 359 275 359 Q300 359 300 337Z");
+        dc.PushTransform(new TranslateTransform(242,11)); dc.PushTransform(new ScaleTransform(.45,.45));
+        PaperCrane.Draw(dc,0); dc.Pop(); dc.Pop();
+        Row(dc,"DOLL",88,128,424,94,12);
+        Row(dc,"FIGHT",47,241,506,109,7);
     }
     static byte[] Png(int width, int height, Action<DrawingContext> draw, double scale)
     {
@@ -100,13 +82,22 @@ static class Brand
     {
         var mark = Png(256, 256, Mark, 1);
         File.WriteAllBytes(Path.Combine(args[0], "Mark.png"), mark);
+        File.WriteAllBytes(Path.Combine(args[0], "Flight.png"), Png(2048, 1024, Flight, 1));
         File.WriteAllBytes(Path.Combine(args[0], "Wordmark.png"), Png(1800, 1200, Title, 3));
         using (var writer = new BinaryWriter(File.Create(args[1])))
         {
-            writer.Write(new byte[] {0,0,1,0,1,0,0,0,0,0,1,0,32,0});
-            writer.Write(mark.Length);
-            writer.Write(22);
-            writer.Write(mark);
+            int[] sizes={16,24,32,48,64,128,256};
+            var icons=new byte[sizes.Length][];
+            writer.Write(new byte[] {0,0,1,0,(byte)sizes.Length,0});
+            int offset=6+16*sizes.Length;
+            for(int i=0;i<sizes.Length;i++)
+            {
+                int n=sizes[i];
+                icons[i]=n==256 ? mark : Png(n,n,Mark,n/256.0);
+                writer.Write(new byte[]{(byte)n,(byte)n,0,0,1,0,32,0});
+                writer.Write(icons[i].Length); writer.Write(offset); offset+=icons[i].Length;
+            }
+            foreach(var icon in icons) writer.Write(icon);
         }
     }
 }

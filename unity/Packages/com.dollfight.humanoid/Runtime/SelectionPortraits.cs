@@ -130,8 +130,9 @@ namespace DollFight
                 // The small roster has its own face/shoulder composition. A wide hat must not
                 // shrink the identifiable face just because the large poster fits its silhouette.
                 camera.aspect = 1;
-                camera.orthographicSize = height * .31f;
-                Vector3 faceTarget = head - Vector3.up * height * .13f;
+                camera.orthographicSize = height * .36f;
+                Vector3 faceTarget = head - Vector3.up * height * .078f;
+                faceTarget.y = Mathf.Max(faceTarget.y, top - camera.orthographicSize + height * .018f);
                 camera.transform.position = faceTarget + new Vector3(.85f, .04f, 3.5f);
                 camera.transform.LookAt(faceTarget);
 
@@ -147,8 +148,10 @@ namespace DollFight
                     var pixels=face.GetPixels32();
                     for(int i=0;i<pixels.Length;i++)
                     {
-                        float x=i%400-199.5f,y=i/400-199.5f;
-                        pixels[i].a=(byte)(pixels[i].a*Mathf.Clamp01((199-Mathf.Sqrt(x*x+y*y))*.33f));
+                        float x=i%400,y=i/400;
+                        float lower=(y+.12f*x-39)/79;
+                        float side=Mathf.Min(x,399-x)/27;
+                        pixels[i].a=(byte)(pixels[i].a*FoyerArt.Ease(lower)*FoyerArt.Ease(side));
                     }
                     face.SetPixels32(pixels); face.Apply(true,true);
                     rosterImages[id]=face;

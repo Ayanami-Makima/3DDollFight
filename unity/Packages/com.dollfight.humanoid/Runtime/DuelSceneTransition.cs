@@ -72,7 +72,7 @@ namespace DollFight
             main = owner.MainCamera;
             home = main.transform.position; homeRot = main.transform.rotation;
             homeFov = main.fieldOfView; savedMask = main.cullingMask;
-            main.cullingMask &= ~(BothFighters | (1 << DemonstrationLayer));
+            main.cullingMask &= ~(BothFighters | (1 << DemonstrationLayer) | (1 << SurfaceAssembly.FlightLayer));
             for (int p=0; p<2; p++)
             {
                 Camera a = owner.PlayerWorldCamera(p), b = owner.PlayerBodyCamera(p);
@@ -218,7 +218,7 @@ namespace DollFight
                     {
                         int missing = Missing();
                         if (missing < 0) Finish(false);
-                        else { main.cullingMask &= ~(BothFighters | (1 << DemonstrationLayer)); Portrait(missing); }
+                        else { main.cullingMask &= ~(BothFighters | (1 << DemonstrationLayer) | (1 << SurfaceAssembly.FlightLayer)); Portrait(missing); }
                     }
                 }
             }
@@ -335,41 +335,45 @@ namespace DollFight
                 if (phase==Phase.Loading)
                 {
                     Fill(full,Ink);
-                    Embers(seconds,88,.8f);
-                    float r=107+9*Mathf.Sin(seconds*5);
-                    Draw(Center(960,540,320,320),DuelUiArt.Glow,Alpha(Amber,.18f));
-                    Draw(Center(960,540,r,r),art.Mark,Color.white);
+                    art.Bird(960,540,132,Time.realtimeSinceStartup,1);
                     return;
                 }
                 if (phase==Phase.Venue)
                 {
                     if (age < VenueTime)
                     {
-                        Fill(full,Ink);
-                        Backdrop(fighter);
+                        // A distant sky dome cannot be sliced like nearby geometry.
+                        // Let the matching live camera take over the horizon.
+                        float cover=1-Ease((age/VenueTime-.87f)/.13f);
+                        if (cover>=1) Fill(full,Ink);
+                        Backdrop(fighter,alpha:cover);
                     }
                     return;
                 }
                 if (phase==Phase.Return)
                 {
-                    Fill(full,Alpha(Ink,1-Ease((age-.09f)/.42f)));
-                    Fill(full,Alpha(Ivory,.72f*Mathf.Exp(-Mathf.Abs(age-.35f)*14)));
+                    Fill(full,Alpha(Ink,.53f*(1-Ease((age-.09f)/.42f))));
+                    Fill(full,Alpha(Ivory,.24f*Mathf.Exp(-Mathf.Abs(age-.35f)*14)));
                     Embers(seconds,96,1-Ease(age/.9f));
                     return;
                 }
-                float appear=Ease((age-.23f)/.36f);
-                Fill(full,Alpha(Ink,.36f + .64f*(1-appear)));
+                float appear=Ease(age/.53f);
+                Fill(full,Alpha(Ink,.36f + .16f*(1-appear)));
                 Shade(.84f,.44f);
-                if (age>=.48f) Draw(new Rect(0,0,1920,1080),fighter,Color.white);
+                if (age>=.48f)
+                {
+                    float leave=acceptedAt>=0 ? Ease((age-acceptedAt-.36f)/.25f) : 0;
+                    Draw(new Rect(-115*leave,0,1920,1080),fighter,Alpha(Color.white,1-leave));
+                }
                 if (age>1.4f) Guide();
-                if (acceptedAt>=0) Fill(full,Alpha(Ink,Ease((age-acceptedAt-.39f)/.23f)));
+
             }
             finally { GUI.matrix=old; GUI.color=color; GUI.depth=depth; }
         }
 
         void Guide()
         {
-            float alpha=Ease((age-1.42f)/.55f);
+            float alpha=Ease((age-1.42f)/.55f)*(acceptedAt<0 ? 1:1-Ease((age-acceptedAt-.34f)/.26f));
             float amount=Mathf.Clamp01(hold/.46f);
             bool ready=acceptedAt>=0;
             Color tint=ready?Amber:Side(player);
@@ -379,7 +383,6 @@ namespace DollFight
             float y=451+29*(1-alpha);
             Draw(Center(x,y+82,1060,729),DuelUiArt.Glow,Alpha(Ink,.84f));
             Draw(Center(x,y+66,845,290),DuelUiArt.Glow,Alpha(Ink,.66f));
-            for(int d=-1;d<=1;d+=2) Filigree(x+49*d,y-79,127,d,tint);
             art.Display(Center(x,y-80,250,67),"P"+(player+1),42,tint);
             var name=names[player].ToUpperInvariant();
             art.Display(Center(x,y,861,104),name,name.Length>11?62:87,Ivory);

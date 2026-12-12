@@ -36,10 +36,23 @@ namespace DollFight
         readonly Font text, display, numbers;
         readonly GUIStyle style = new GUIStyle { clipping = TextClipping.Overflow, wordWrap = false };
         readonly GUIContent content = new GUIContent();
-        readonly Texture2D[] brand = new Texture2D[3];
+        readonly Texture2D[] brand = new Texture2D[4];
         public Texture Key => brand[0] ?? (brand[0] = Load("KeyArt"));
         public Texture Logo => brand[1] ?? (brand[1] = Load("Wordmark"));
         public Texture Mark => brand[2] ?? (brand[2] = Load("Mark"));
+
+        public Texture Flight => brand[3] ?? (brand[3] = Load("Flight"));
+        public void Bird(float x,float y,float size,float time,float opacity)
+        {
+            if (opacity<=.001f) return;
+            int frame=(int)(Mathf.Repeat(time*.82f,1)*32);
+            var box=Center(x,y-7*Mathf.Cos(time*5.15f),size,size);
+            if (!Flight) { Draw(box,Mark,Alpha(Color.white,opacity)); return; }
+            var saved=GUI.color;
+            GUI.color=Alpha(Color.white,opacity);
+            GUI.DrawTextureWithTexCoords(box,Flight,new Rect((frame%8)/8f,(3-frame/8)/4f,1/8f,1/4f));
+            GUI.color=saved;
+        }
 
         public FoyerArt()
         {
@@ -161,15 +174,12 @@ namespace DollFight
             bool over=r.Contains(Pointer);
             var c=r.center;
             float x=c.x,y=c.y;
-            float radius=over ? 1 : .55f+.1f*Mathf.Sin(Time.unscaledTime*3);
-            Draw(Center(x,y,r.width*1.36f,101),DuelUiArt.Glow,Alpha(Ink,.9f));
-            Draw(Center(x,y+29,r.width*1.16f,69),DuelUiArt.Glow,Alpha(Amber,.34f*radius));
-            Draw(Center(x,y+29,r.width,3),DuelUiArt.Glow,Alpha(Amber,.95f));
-            Gleam(x,y+29,10+radius*10,Ivory);
-            string spaced=string.Join(" ",Array.ConvertAll(value.ToCharArray(),a=>a.ToString()));
-            Label(Center(x,y-8,r.width,58),spaced,over ? 32 : 30,over ? Color.white : Ivory,bold:true);
-            for(int i=-1;i<=1;i+=2)
-                Filigree(x+i*(value.Length*19+23+6*radius),y-6,63,i,Alpha(Amber,.95f));
+            var spaced=string.Join(" ",Array.ConvertAll(value.ToCharArray(),a=>a.ToString()));
+            float pulse=.5f+.5f*Mathf.Sin(Time.unscaledTime*2.65f);
+            Draw(Center(x,y,r.width*1.21f,108),DuelUiArt.Glow,Alpha(Ink,.82f));
+            Label(Center(x,y+2,r.width,58),spaced,30,Alpha(Ink,.87f),bold:true);
+            Label(Center(x,y,r.width,58),spaced,30,over ? Amber : Alpha(Ivory,.86f+.14f*pulse),bold:true);
+            Chevron(x+value.Length*19+21+(over?8:3*pulse),y,9,1,Amber);
         }
 
         public static float Noise(int seed)

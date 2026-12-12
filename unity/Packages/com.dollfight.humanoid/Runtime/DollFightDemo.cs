@@ -571,6 +571,7 @@ namespace DollFight
         {
             status = reason;
             LoadFailed = true;
+            DuelSelectionScreen.LaunchFailed();
             EnvironmentReady = false;
             playing = false;
         }

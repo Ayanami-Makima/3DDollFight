@@ -10,6 +10,7 @@ namespace DollFight
     {
         readonly List<Object> owned = new List<Object>(9);
         Material surfaces;
+        Mesh entranceMesh;
         StageCraftSet modeledSet;
         static readonly Color Iron=C(53,65,74), Steel=C(105,121,127), Brass=C(177,127,65);
         static readonly Color Limestone=C(141,119,102), Basalt=C(85,101,104), Wine=C(121,42,50);
@@ -61,7 +62,12 @@ namespace DollFight
             if(port) Port(architecture);
             else if(belfry) Belfry(architecture,hasScan);
             else Summit(architecture,hasScan);
-            var structure=Mount(art+" architecture",architecture.Bake(art+" architecture"),surfaces);
+            // The entry shot samples the actual floor, rails and architecture.
+            // Release the CPU copy as soon as that sequence finishes.
+            bool sampling=DuelSceneTransition.IsActive && DuelParticleDirector.Enabled;
+            var mesh=architecture.Bake(art+" architecture",sampling);
+            var structure=Mount(art+" architecture",mesh,surfaces);
+            if(sampling) entranceMesh=mesh;
             structure.shadowCastingMode=ShadowCastingMode.On;
             structure.receiveShadows=true;
             modeledSet=new StageCraftSet(transform,port?"QuayMachinery":belfry?"BelfryVault":"SummitSanctum",gameObject.layer);
@@ -139,7 +145,15 @@ namespace DollFight
         }
 
         internal void SampleModel(float seconds) => modeledSet?.Ambient(seconds);
-        void Update() => SampleModel(Time.time);
+        void Update()
+        {
+            if(entranceMesh!=null && !DuelSceneTransition.IsActive)
+            {
+                entranceMesh.UploadMeshData(true);
+                entranceMesh=null;
+            }
+            SampleModel(Time.time);
+        }
 
         void OnDestroy() { modeledSet?.Dispose();foreach(var item in owned) if(item!=null)Destroy(item); }
     }
