@@ -20,7 +20,7 @@ try {
     $data = Join-Path $root 'outputs/arcade-select/DollFight_Data'
     if (Test-Path -LiteralPath $data) {
         $dest = New-Item -ItemType Directory -Path (Join-Path $data 'StreamingAssets/DollFight/Interface') -Force
-        foreach ($file in 'KeyArt.png', 'Mark.png', 'Wordmark.png') {
+        foreach ($file in (Get-ChildItem -LiteralPath $art -File | Where-Object { $_.Extension -in '.png','.json' }).Name) {
             Copy-Item -LiteralPath (Join-Path $art $file) -Destination $dest.FullName
         }
     }

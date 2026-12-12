@@ -13,7 +13,7 @@ namespace DollFight
     {
         const int PortraitLayer = 31;
         readonly Dictionary<string, RenderTexture[]> images = new Dictionary<string, RenderTexture[]>(StringComparer.Ordinal);
-        readonly Dictionary<string, RenderTexture> rosterImages = new Dictionary<string, RenderTexture>(StringComparer.Ordinal);
+        readonly Dictionary<string, Texture2D> rosterImages = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
         readonly List<Material> materials = new List<Material>();
         readonly Dictionary<string, HumanoidReplay> actors = new Dictionary<string, HumanoidReplay>(StringComparer.Ordinal);
         readonly Dictionary<string, Vector2> framing = new Dictionary<string, Vector2>(StringComparer.Ordinal);
@@ -38,11 +38,15 @@ namespace DollFight
         IEnumerator LoadAll(CharacterCatalog catalog)
         {
             string root = Path.Combine(Application.streamingAssetsPath, "DollFight");
-            string motion;
-            try { motion = File.ReadAllText(Path.Combine(root, "player-1-motion.json")); }
-            catch (Exception error) { Error = error.Message; Debug.LogException(error, this); yield break; }
             foreach (var definition in catalog.Characters)
             {
+                string motion;
+                try
+                {
+                    var take=Path.Combine(root,"Interface",definition.id+".json");
+                    motion=File.ReadAllText(File.Exists(take) ? take : Path.Combine(root,"player-1-motion.json"));
+                }
+                catch (Exception error) { Error = error.Message; Debug.LogException(error, this); yield break; }
                 var task = CreateActor(definition, root, motion);
                 while (!task.IsCompleted) yield return null;
                 if (disposed) yield break;
@@ -128,19 +132,52 @@ namespace DollFight
                 camera.aspect = 1;
                 camera.orthographicSize = height * .31f;
                 Vector3 faceTarget = head - Vector3.up * height * .13f;
-                camera.transform.position = faceTarget + new Vector3(-3.5f, .04f, 1.5f);
+                camera.transform.position = faceTarget + new Vector3(.85f, .04f, 3.5f);
                 camera.transform.LookAt(faceTarget);
 
                 var roster = new RenderTexture(400, 400, 24, RenderTextureFormat.ARGB32) {
                     name = id + " roster face", antiAliasing = 4, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp
                 };
-                roster.Create(); studio.Render(camera,roster);
-                rosterImages[id] = roster;
+                try
+                {
+                    roster.Create(); studio.Render(camera,roster);
+                    RenderTexture.active=roster;
+                    var face=new Texture2D(400,400,TextureFormat.RGBA32,true);
+                    face.ReadPixels(new Rect(0,0,400,400),0,0,false);
+                    var pixels=face.GetPixels32();
+                    for(int i=0;i<pixels.Length;i++)
+                    {
+                        float x=i%400-199.5f,y=i/400-199.5f;
+                        pixels[i].a=(byte)(pixels[i].a*Mathf.Clamp01((199-Mathf.Sqrt(x*x+y*y))*.33f));
+                    }
+                    face.SetPixels32(pixels); face.Apply(true,true);
+                    rosterImages[id]=face;
+                }
+                finally { RenderTexture.active=oldActive; roster.Release(); Destroy(roster); }
             }
             finally
             {
                 camera.targetTexture = null; RenderTexture.active = oldActive;
                 Destroy(go);
+            }
+        }
+
+        internal static void AccumulateSkin(SkinnedMeshRenderer renderer,List<Vector3> points,float bottom)
+        {
+            var mesh = renderer.sharedMesh;
+            var vertices = mesh.vertices; var weights = mesh.boneWeights;
+            var binds = mesh.bindposes; var bones = renderer.bones;
+            var palette = new Matrix4x4[bones.Length];
+            for (int i = 0; i < bones.Length && i < binds.Length; i++)
+                if (bones[i] != null) palette[i] = bones[i].localToWorldMatrix * binds[i];
+            for (int i = 0; i < vertices.Length && i < weights.Length; i++)
+            {
+                var weight = weights[i]; var vertex = vertices[i];
+                Vector3 point = WeightedPoint(palette, weight.boneIndex0, weight.weight0, vertex) +
+                    WeightedPoint(palette, weight.boneIndex1, weight.weight1, vertex) +
+                    WeightedPoint(palette, weight.boneIndex2, weight.weight2, vertex) +
+                    WeightedPoint(palette, weight.boneIndex3, weight.weight3, vertex);
+                if (point.y >= bottom) points.Add(point);
             }
         }
 
@@ -150,21 +187,7 @@ namespace DollFight
             foreach (var renderer in modelRoot.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
                 if (!renderer.enabled || !renderer.gameObject.activeInHierarchy || renderer.sharedMesh == null) continue;
-                var mesh = renderer.sharedMesh;
-                var vertices = mesh.vertices; var weights = mesh.boneWeights;
-                var binds = mesh.bindposes; var bones = renderer.bones;
-                var palette = new Matrix4x4[bones.Length];
-                for (int i = 0; i < bones.Length && i < binds.Length; i++)
-                    if (bones[i] != null) palette[i] = bones[i].localToWorldMatrix * binds[i];
-                for (int i = 0; i < vertices.Length && i < weights.Length; i++)
-                {
-                    var weight = weights[i]; var vertex = vertices[i];
-                    Vector3 point = WeightedPoint(palette, weight.boneIndex0, weight.weight0, vertex) +
-                        WeightedPoint(palette, weight.boneIndex1, weight.weight1, vertex) +
-                        WeightedPoint(palette, weight.boneIndex2, weight.weight2, vertex) +
-                        WeightedPoint(palette, weight.boneIndex3, weight.weight3, vertex);
-                    if (point.y >= bottom) points.Add(point);
-                }
+                AccumulateSkin(renderer,points,bottom);
             }
             foreach (var renderer in modelRoot.GetComponentsInChildren<MeshRenderer>())
             {
@@ -185,7 +208,7 @@ namespace DollFight
 
         // Only the two visible views need full-size framebuffers. Re-use the loaded
         // rigs even for a mirror match, with separate view and animation clocks.
-        public void Turntable(string id, int side, float yaw, float seconds, int index, bool locked)
+        public void Turntable(string id, int side, float yaw, float seconds, float inspection)
         {
             if (!actors.TryGetValue(id, out var actor) || !framing.TryGetValue(id, out var span)) return;
             if (lens == null)
@@ -204,7 +227,7 @@ namespace DollFight
             }
             if (tables[side] == null)
             {
-                tables[side] = new RenderTexture(896,896,24,RenderTextureFormat.ARGB32) {
+                tables[side] = new RenderTexture(1024,1024,24,RenderTextureFormat.ARGB32) {
                     name = "Selection view " + side, antiAliasing = 2, filterMode = FilterMode.Bilinear
                 };
                 tables[side].Create();
@@ -213,19 +236,18 @@ namespace DollFight
             actor.gameObject.SetActive(true);
             try
             {
-                float t = Mathf.Clamp01(seconds / (locked ? 1.05f : 1.32f));
-                float accent = Mathf.Sin(Mathf.PI * t);
-                float breath = (.5f - .5f * Mathf.Cos(seconds * 1.86f)) * .48f;
-                float sample = breath + accent * accent * (locked ? 1.42f : .7f + index * .16f);
+                // Time always advances. The take already includes the cross-faded
+                // seam, so a ready click never rewinds an active punch or kick.
+                float sample=Mathf.Repeat(seconds,actor.Duration+1f/30f);
                 actor.Apply(sample);
                 var b = actor.Bones;
-                var shoulder = b[(index & 1) == 0 ? 5 : 8];
-                shoulder.rotation = Quaternion.AngleAxis(accent * (locked ? 26 : 16) * (index % 2 == 0 ? 1 : -1),Vector3.up) * shoulder.rotation;
                 actor.ProcessSecondary();
-                Vector3 target = b[0].position;
-                target.y = Mathf.Min(b[13].position.y,b[17].position.y) + span.x;
-                var view = Quaternion.Euler(0,yaw,0) * new Vector3(-1,.026f,side == 0 ? .38f : -.38f).normalized;
-                lens.transform.position = target + view * (span.y * .5f / Mathf.Tan(12 * Mathf.Deg2Rad));
+                var target = b[0].position;
+                float floor=Mathf.Min(b[13].position.y,b[17].position.y);
+                target.y = floor + span.x + span.y*.035f*(1-inspection);
+                var view=Quaternion.Euler(0,yaw,0)*new Vector3(side==0?.52f:-.52f,.023f,1).normalized;
+                float scale=Mathf.LerpUnclamped(1f,1.32f,inspection);
+                lens.transform.position=target+view*(span.y*.5f*scale/Mathf.Tan(12*Mathf.Deg2Rad));
                 lens.transform.LookAt(target);
                 studio.Render(lens, tables[side]);
                 images[id][side] = tables[side];
@@ -240,7 +262,7 @@ namespace DollFight
             studio?.Dispose();
             foreach (var texture in tables)
                 if (texture != null) { texture.Release(); Destroy(texture); }
-            foreach (var texture in rosterImages.Values) if (texture != null) { texture.Release(); Destroy(texture); }
+            foreach (var texture in rosterImages.Values) if (texture != null) Destroy(texture);
             foreach (var material in materials) if (material != null) Destroy(material);
             images.Clear(); rosterImages.Clear(); materials.Clear();
         }
@@ -287,7 +309,7 @@ namespace DollFight
             return light;
         }
 
-        public void Render(Camera camera, RenderTexture target)
+        public void Render(Camera camera, RenderTexture target, SurfaceAssembly assembly=null, float progress=1)
         {
             var oldRim=Shader.GetGlobalVector("_DuelRimDir");
             if (isolated) key.enabled=fill.enabled=back.enabled=true;
@@ -303,7 +325,7 @@ namespace DollFight
             try
             {
                 camera.targetTexture=hdr!=null?hdr:target;
-                camera.Render();
+                if (assembly==null) camera.Render(); else assembly.Render(camera,progress);
                 if (hdr!=null) Graphics.Blit(hdr,target,grade,4);
             }
             finally

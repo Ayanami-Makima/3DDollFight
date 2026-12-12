@@ -293,6 +293,8 @@ namespace AstraUnity
         // The editor and an in-repository Windows build live at different depths.
         static string ProjectRoot()
         {
+            var package=Path.GetFullPath(Path.Combine(Application.dataPath,"../.."));
+            if (Directory.Exists(Path.Combine(package,"Runtime","Tracking"))) return package;
             for (var dir = new DirectoryInfo(Application.dataPath); dir != null; dir = dir.Parent)
                 if (File.Exists(Path.Combine(dir.FullName, "tools", "hand_tracking", "run.py"))) return dir.FullName;
             return Path.GetFullPath(Path.Combine(Application.dataPath, "../.."));

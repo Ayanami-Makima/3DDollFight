@@ -122,7 +122,7 @@ namespace DollFight
 
         public void Dispose()
         {
-            // Resources fonts are shared. Only the OS fallback belongs to this HUD.
+            if (displayFont != null) Object.Destroy(displayFont);
             if (fallback != null) Object.Destroy(fallback);
             fallback = null; displayFont = null; numberFont = null; label = null;
         }
@@ -136,7 +136,7 @@ namespace DollFight
         {
             if (label != null) return;
             fallback = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "Arial" }, 24);
-            displayFont = Resources.Load<Font>("DollFight/Fonts/BarlowCondensed-ExtraBoldItalic");
+            displayFont = Font.CreateDynamicFontFromOSFont(new[]{"Times New Roman","Georgia","Cambria","Arial"},72);
             numberFont = Resources.Load<Font>("DollFight/Fonts/Rajdhani-SemiBold");
             label = new GUIStyle(GUI.skin.label) { font = fallback, padding = new RectOffset(), clipping = TextClipping.Clip, richText = false };
             button = new GUIStyle(GUI.skin.button)
@@ -320,9 +320,9 @@ namespace DollFight
             string clock = waiting || ready ? "" : frame.overtime && demo.LivePartyMode ? "OT" :
                 seconds >= 60 ? Clock(seconds) : Mathf.CeilToInt(Mathf.Max(0,seconds)).ToString("00");
             string title = frame.overtime ? "OVERTIME" : demo.KnockoutMode ? "KNOCKOUT" : "ROUND  " + frame.round;
-            Display(new Rect(646,clock.Length>0 ? 9 : 34,148,32),title,24,Gold,TextAnchor.MiddleCenter);
-            Number(new Rect(644,29,152,76),clock,clock.Length>3 ? 45:69,
-                seconds <= 10 || frame.overtime ? DangerCoral : White);
+            Display(new Rect(630,clock.Length>0 ? 6 : 34,180,32),title,19,Gold,TextAnchor.MiddleCenter);
+            Display(new Rect(635,23,170,76),clock,clock.Length>3 ? 41:63,
+                seconds <= 10 || frame.overtime ? DangerCoral : White,TextAnchor.MiddleCenter);
 
             if (frame.roundState == "finished")
             {
@@ -376,22 +376,30 @@ namespace DollFight
             const float width=583;
             var old=GUI.matrix;
             if (hit>0) GUI.matrix=old*Matrix4x4.Translate(new Vector3(0,Mathf.Sin(Time.unscaledTime*112)*hit*3,0));
-            Display(new Rect(x,11,width,48),"P"+(p+1),28,tint,align);
+            Display(new Rect(x,11,width,48),"P"+(p+1),20,tint,align);
             var name=demo.SelectedCharacter(p).displayName.ToUpperInvariant();
-            Display(new Rect(x+38,9,width-76,49),name,32,White,align);
-            Number(new Rect(x,11,width,48),Mathf.CeilToInt(hp).ToString(),30,White,right ? TextAnchor.MiddleLeft:TextAnchor.MiddleRight);
+            Display(new Rect(x+38,9,width-76,49),name,26,White,align);
+            if (hit>0 || amount<=.2f)
+                Number(new Rect(x,11,width,48),Mathf.CeilToInt(hp).ToString(),26,White,
+                    right ? TextAnchor.MiddleLeft:TextAnchor.MiddleRight);
 
             float cut=right?-9:9;
             float last=Mathf.Clamp01(trail[p]/max)*width;
-            Slash(new Rect(x,61,width,16),Alpha(Ink,.86f),cut);
-            if (last>0) Slash(new Rect(right ? x+width-last : x,61,last,16),Alpha(White,.94f),cut);
+            Fill(new Rect(x,57,width,17),Alpha(Ink,.9f));
+            Fill(new Rect(x,54,width,1.3f),Alpha(Gold,.69f));
+            Fill(new Rect(x,76,width,1.3f),Alpha(Gold,.52f));
+            if (last>0) Fill(new Rect(right ? x+width-last : x,58,last,15),Alpha(Gold,.9f));
             float w=width*amount;
             if (w>0)
             {
                 float start=right ? x+width-w:x;
-                Slash(new Rect(start,61,w,16),Color.Lerp(amount<=.2f?DangerCoral:tint,White,hit),cut);
-                Slash(new Rect(start,61,w,2),Alpha(White,.48f),cut);
+                var hue=Color.Lerp(amount<=.2f?DangerCoral:tint,White,hit);
+                DuelUiArt.Gradient(new Rect(start,58,w,15),Color.Lerp(hue,White,.56f),hue*.86f);
+                Fill(new Rect(start,58,w,2),Alpha(White,.69f));
+                FoyerArt.Gleam(right?start:start+w,65,19,Alpha(White,.89f));
             }
+            DuelUiArt.Draw(FoyerArt.Center(right?x+width:x,65,21,26),DuelUiArt.Diamond,Gold);
+            DuelUiArt.Draw(FoyerArt.Center(right?x+width:x,65,12,17),DuelUiArt.Diamond,Ink);
             int wins = frame.wins?.Length>p ? frame.wins[p] : 0;
             for (int j=0; !demo.KnockoutMode && j<(live?2:3);j++)
             {
@@ -434,11 +442,16 @@ namespace DollFight
             var pivot=new Vector3(720,363,0);
             float size=1f+.68f*kick-.13f*u;
             float radius=178+505*burst;
+            if(number)
+            {
+                FoyerArt.Filigree(576,367,421,-1,Alpha(Gold,.75f*a));
+                FoyerArt.Filigree(864,367,421,1,Alpha(Gold,.75f*a));
+            }
             DuelUiArt.Draw(screen,Texture2D.whiteTexture,Alpha(Ink,(.21f+.31f*kick)*a));
             DuelUiArt.Draw(FoyerArt.Center(720,369,890,731),DuelUiArt.Glow,Alpha(Ink,.78f*a));
             if (DuelParticleDirector.Enabled)
             {
-                DuelUiArt.Rotated(FoyerArt.Center(720,363,radius,radius),DuelUiArt.Ring,Alpha(accent,.51f*(1-u)*a),0);
+                DuelUiArt.Draw(FoyerArt.Center(720,363,radius,radius),DuelUiArt.Ring,Alpha(accent,.28f*(1-u)*a));
                 for(int i=0;i<45;i++)
                 {
                     float theta=FoyerArt.Noise(i)*Mathf.PI*2;
@@ -450,13 +463,16 @@ namespace DollFight
                 }
             }
             GUI.matrix=old*Matrix4x4.Translate(pivot)*Matrix4x4.Scale(new Vector3(size,size,1))*Matrix4x4.Translate(-pivot);
-            float shift=kick*48+6;
-            int font=number?348:word.Length>6?150:247;
+            float shift=kick*22+2;
+            int font=number?337:word.Length>6?137:212;
             var align=TextAnchor.MiddleCenter;
-            Display(FoyerArt.Center(720+shift,377,1300,504),word,font,Alpha(accent,.84f*a),align);
+            Display(FoyerArt.Center(720+shift,373,1300,504),word,font,Alpha(accent,.87f*a),align);
             Display(FoyerArt.Center(720,366,1300,504),word,font,Alpha(White,a),align);
             GUI.matrix=old;
-            if (stanceHint) Text(new Rect(0,603,1440,42),"回到格斗站姿",21,Alpha(White,a),align,true);
+            float sweep=FoyerArt.Out(u*1.67f);
+            float offset=number?184:513;
+            FoyerArt.Gleam(720+offset*(sweep*2-1),471,84,Alpha(White,Mathf.Sin(sweep*Mathf.PI)*a));
+            if (stanceHint && word=="3") Text(new Rect(0,603,1440,42),"回到格斗站姿",21,Alpha(White,a),align,true);
         }
 
         void Contact(DollFightDemo demo)

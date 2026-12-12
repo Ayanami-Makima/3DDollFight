@@ -42,7 +42,9 @@ from rgb_recovery import BodyRecovery, usable_native_torso
 from tracker import HandTracker
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BRIDGE_DIR = REPO_ROOT / "integrations" / "astra-unity-bridge" / "build/bin/Release"
+BRIDGE_DIR = Path(__file__).resolve().parent.parent / "Astra"
+if not BRIDGE_DIR.is_dir():
+    BRIDGE_DIR = REPO_ROOT / "integrations" / "astra-unity-bridge" / "build/bin/Release"
 DEFAULT_BRIDGE = BRIDGE_DIR / "AstraUnityBridge.exe"
 
 # How long a hand has to stay lost before its state is thrown away. The palm's

@@ -18,12 +18,14 @@ namespace DollFight
         static readonly Rect NextButton = new Rect(1515, 898, 302, 84);
         static readonly Rect StartButton = Center(960, 948, 300, 86);
         static readonly Rect ExitButton = new Rect(1780, 40, 84, 84);
-        static readonly Rect PlayButton = new Rect(177, 751, 328, 88);
+        static readonly Rect PlayButton = Center(960,775,380,88);
         readonly Rect[] places = new Rect[StageCatalog.All.Count];
         DollFightDemo demo;
         CharacterCatalog catalog;
         SelectionPortraits portraits;
         FoyerArt art;
+        StageVisit visit;
+        readonly float[] inspection=new float[2], readyZoom=new float[2];
         float age, clock, slide, previousSlide, draggingOffset, clickTime, lastWheel;
         float blend = 1, lockTime;
         int activePlayer, stageIndex, lastStage, dragPlayer = -1;
@@ -56,6 +58,7 @@ namespace DollFight
         {
             if (demo == null) throw new InvalidOperationException("Selection requires a game");
             art ??= new FoyerArt();
+            if (next==Page.Title) DropVisit();
             IsOpen = true;
             page = next;
             age = 0;
@@ -75,7 +78,7 @@ namespace DollFight
                 {
                     confirmed[i] = false;
                     poseStart[i] = clock;
-                    yaw[i] = spin[i] = 0;
+                    yaw[i] = spin[i] = inspection[i] = readyZoom[i] = 0;
                 }
             }
         }
@@ -83,7 +86,7 @@ namespace DollFight
         public void ShowTitle() => Open(Page.Title);
         public void ShowCharacters() => Open(Page.Fighters);
         public void ShowStages() => Open(Page.Stages);
-        public void Hide() { IsOpen = false; dragging = launching = turningPage = false; }
+        public void Hide() { DropVisit(); IsOpen = false; dragging = launching = turningPage = false; }
         public void FocusPlayer(int player) { Validate(player); activePlayer = player; }
 
         int IndexOfCharacter(string id)
@@ -96,6 +99,7 @@ namespace DollFight
         public void SelectCharacter(int player, string id)
         {
             Validate(player);
+            if(picks[player]==IndexOfCharacter(id)) { activePlayer=player; return; }
             picks[player] = IndexOfCharacter(id);
             activePlayer = player;
             confirmed[player] = false;
@@ -156,8 +160,7 @@ namespace DollFight
         {
             if (confirmed[p]) { confirmed[p] = false; activePlayer = p; demo.Soundscape?.UiMove(); return; }
             confirmed[p] = true;
-            poseStart[p] = clock;
-            spin[p] = yaw[p] = 0;
+            spin[p] = 0;
             activePlayer = 1 - p;
             demo.Soundscape?.UiConfirm();
             demo.Soundscape?.AnnouncePlayerConfirmation(p);
@@ -236,6 +239,11 @@ namespace DollFight
                 else if (ok) ConfirmSelection();
                 for (int p = 0; p < 2; p++)
                 {
+                    float k=1-Mathf.Exp(-7*dt);
+                    bool looking=dragPlayer==p && ((dragging&&moved) || Mathf.Abs(spin[p])>9);
+                    inspection[p]=Mathf.Lerp(inspection[p],looking?1:0,k);
+                    readyZoom[p]=Mathf.Lerp(readyZoom[p],confirmed[p]?1:0,k);
+                    if (confirmed[p] && !looking) yaw[p]=Mathf.LerpAngle(yaw[p],0,k);
                     yaw[p] += spin[p] * dt;
                     spin[p] *= Mathf.Exp(-8 * dt);
                 }
@@ -284,7 +292,7 @@ namespace DollFight
         void PointerUp(Vector2 point)
         {
             dragging = false;
-            if (CharactersPage) { if (!moved) poseStart[dragPlayer] = clock; return; }
+            if (CharactersPage) { if (!moved) activePlayer=dragPlayer; return; }
             if (moved)
             {
                 int steps = Mathf.Abs(draggingOffset) < .16f ? 0 : Mathf.CeilToInt(Mathf.Abs(draggingOffset) - .15f);
@@ -307,9 +315,22 @@ namespace DollFight
 
         void LateUpdate()
         {
-            if (!IsOpen || !CharactersPage || portraits == null) return;
+            if (!IsOpen || TitlePage) return;
+            try
+            {
+                if (visit==null && !visitFailed) visit=new StageVisit(transform);
+                visit?.Paint(stageIndex,slide+draggingOffset,Time.unscaledDeltaTime,CharactersPage);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Map camera: "+e.Message);
+                DropVisit(); visitFailed=true;
+            }
+            if (!CharactersPage || portraits == null) return;
             for (int p = 0; p < 2; p++)
-                portraits.Turntable(SelectedCharacterId(p), p, yaw[p], clock - poseStart[p], picks[p], confirmed[p]);
+                portraits.Turntable(SelectedCharacterId(p),p,yaw[p],
+                    clock-(picks[0]==picks[1] ? Mathf.Min(poseStart[0],poseStart[1]) : poseStart[p]),
+                    inspection[p]-.19f*readyZoom[p]);
         }
 
         void OnGUI()
@@ -329,20 +350,24 @@ namespace DollFight
                     DrawBack();
                 }
                 float iris = turningPage ? Ease((clock-clickTime)/.22f) : 1 - Ease(age/.34f);
-                if (iris > 0 && (!TitlePage || turningPage || clickTime > 0))
-                    DuelUiArt.SkewFill(new Rect(FoyerArt.Canvas.x - 180 + (turningPage ? 0 : (1-iris)*(FoyerArt.Canvas.width+360)),
-                        FoyerArt.Canvas.y, (FoyerArt.Canvas.width+360)*iris, FoyerArt.Canvas.height), Ink, 330);
+                if (iris>0 && (!TitlePage || turningPage || clickTime>0))
+                {
+                    var bounds=FoyerArt.Canvas;
+                    Fill(bounds,Alpha(Ink,iris));
+                    float edge=bounds.x+(turningPage ? iris*.5f : 1-iris*.5f)*bounds.width;
+                    float strength=Mathf.Sin(iris*Mathf.PI);
+                    DuelUiArt.Rotated(Center(edge,540,460,3200),DuelUiArt.Glow,Alpha(Amber,.38f*strength),26);
+                    Gleam(edge,540,105,Alpha(Ivory,strength));
+                }
                 if (launching)
                 {
                     float t=clock-lockTime;
-                    Fill(FoyerArt.Canvas, Alpha(Ink, Ease(t/.32f)));
+                    Fill(FoyerArt.Canvas, Alpha(Ink, Ease(t/.29f)));
                     float a=Ease((t-.18f)/.25f);
                     if (a>0)
                     {
                         Embers(clock,88,.8f*a);
-                        Draw(Center(960,461,107,107),art.Mark,Alpha(Color.white,a));
-                        art.Display(Center(960,591,1150,124),StageCatalog.All[stageIndex].displayName,84,Alpha(Ivory,a));
-                        art.Label(Center(960,689,550,56),StageCatalog.All[stageIndex].subtitle,27,Alpha(Ash,a));
+                        Draw(Center(960,540,120,120),art.Mark,Alpha(Color.white,a));
                     }
                 }
                 if (!signalled)
@@ -361,162 +386,213 @@ namespace DollFight
             finally { GUI.matrix = matrix; GUI.color = color; GUI.depth = depth; }
         }
 
+        bool visitFailed;
+        void DropVisit() { visit?.Dispose(); visit=null; }
+
         void Cover()
         {
-            Backdrop(art.Key, 1 + .022f * (.5f-.5f*Mathf.Cos(clock*.37f)));
-            var full = FoyerArt.Canvas;
-            Draw(new Rect(full.x, full.y, full.width*.61f, full.height), DuelUiArt.FadeH, Alpha(Ink,.62f));
-            Shade(.5f);
-            Embers(clock, 62, .87f);
-            if (art.Logo != null) Draw(new Rect(110,338,686,342),art.Logo,Color.white);
-            else art.Display(new Rect(96,352,680,270),"DOLL FIGHT",153,Ivory);
-            var r = PlayButton;
-            bool over = r.Contains(Pointer);
-            float flicker = .78f + .22f * Mathf.Sin(clock*3);
-            Draw(Center(147,793,38,38),art.Mark,Alpha(Color.white,over?1:flicker));
-            art.Label(r, "点 击 开 始", 32, over ? Amber : Ivory, TextAnchor.MiddleLeft,true);
-            float end = 379 + 8 * Mathf.Sin(clock * 3.2f) + (over ? 14 : 0);
-            Chevron(end,795,10,1,Amber);
-            Chevron(end+14,795,10,1,Alpha(Amber,.55f));
-            var x = ExitButton.center;
-            var exit = ExitButton.Contains(Pointer) ? Amber : Ivory;
-            Stroke(x-new Vector2(11,11),x+new Vector2(11,11),3,exit);
-            Stroke(x+new Vector2(-11,11),x+new Vector2(11,-11),3,exit);
+            float z=1+.017f*(.5f-.5f*Mathf.Cos(age*.51f));
+            Backdrop(art.Key,z);
+            var full=FoyerArt.Canvas;
+            float k=Mathf.Max(full.width/1920,full.height/1080)*z;
+            float sun=540+394*k;
+            Draw(Center(973,sun,530,96),DuelUiArt.Glow,Alpha(Amber,.27f+.11f*Mathf.Sin(age*2.3f)));
+            for(int j=0;j<19;++j)
+            {
+                float t=Mathf.Repeat(Noise(j)+age*.095f,1);
+                Draw(Center(973+18*Mathf.Sin(8*t+j),sun+55+t*132,23+46*Noise(199+j),3),DuelUiArt.Glow,
+                    Alpha(Ivory,.58f*Mathf.Sin(Mathf.PI*t)));
+            }
+            if(art.Logo) Draw(new Rect(590,151,740,493.333f),art.Logo,Color.white);
+            else art.Display(Center(960,418,900,200),"DOLL FIGHT",105,Ivory);
+            Gleam(960,267,32+8*Mathf.Sin(2*age),Alpha(Ivory,.79f));
+            Embers(clock,71,.89f);
+            art.Action(PlayButton,"点击开始");
+            var x=ExitButton.center;
+            var exit=ExitButton.Contains(Pointer) ? Amber : Alpha(Ivory,.79f);
+            Stroke(x-new Vector2(12,12),x+new Vector2(12,12),2.5f,exit);
+            Stroke(x+new Vector2(-12,12),x+new Vector2(12,-12),2.5f,exit);
         }
 
         void DrawBack()
         {
-            var c = BackButton.Contains(Pointer) ? Amber : Ivory;
-            Chevron(88,77,12,-1,c);
-            art.Label(new Rect(113,51,142,52), "返回", 25,c,TextAnchor.MiddleLeft,true);
+            bool hover=BackButton.Contains(Pointer);
+            var c=hover?Amber:Ivory;
+            var x=hover?89:96;
+            Draw(Center(98,77,154,131),DuelUiArt.Glow,Alpha(Ink,.55f));
+            Stroke(new Vector2(x-7,77),new Vector2(x+31,77),2,c);
+            Chevron(x,77,13,-1,c);
+            if(hover) art.Label(Center(169,77,90,48),"返回",22,Ivory);
         }
 
         Texture Venue(int i) => venues[i] ?? (venues[i] = Resources.Load<Texture2D>(StageCatalog.All[i].previewResource));
-        static Rect Arrow(int d) => Center(960 + d * 866, 490, 112, 168);
-        void Stages()
+        static Rect Arrow(int d) => Center(960+d*866,490,112,168);
+        static Vector2 Route(float slot)
         {
-            float t = Ease(blend);
-            if (blend < 1) Backdrop(Venue(lastStage),1+.09f*t,-previousSlide*t*70);
-            Backdrop(Venue(stageIndex),1.045f + .095f*(1-t)+.018f*Mathf.Sin(clock*.42f),
-                previousSlide*(1-t)*64+draggingOffset*15,t);
-            Shade(1,.62f);
-            Draw(new Rect(FoyerArt.Canvas.x,FoyerArt.Canvas.y,1050,FoyerArt.Canvas.height),DuelUiArt.FadeH,Alpha(Ink,.24f));
-            Embers(clock,35,.7f);
-            art.Label(new Rect(1500,51,333,54),"选择场地",28,Ivory,TextAnchor.MiddleRight,true);
-            var stage = StageCatalog.All[stageIndex];
-            float x = 114 + previousSlide*78*(1-t);
-            art.Display(new Rect(x,560,1600,181), stage.displayName, 149, Alpha(Ivory,.4f+.6f*t),TextAnchor.MiddleLeft);
-            art.Label(new Rect(x+7,735,840,63),stage.subtitle,42,Amber,TextAnchor.MiddleLeft,true);
-            for (int d = -1; d <= 1; d+=2)
-            {
-                var r = Arrow(d);
-                Chevron(r.center.x,r.center.y,r.Contains(Pointer)?26:20,d,r.Contains(Pointer)?Amber:Ivory);
-            }
-            // Project the five previews onto a shallow arc. Only the active venue fills the scene.
-            int count = venues.Length;
-            for (int i = 0; i < count; i++)
-            {
-                float step = Mathf.Repeat(i - stageIndex + slide + draggingOffset + count*.5f,count) - count*.5f;
-                float angle = step * .48f;
-                float focus = Mathf.Pow(Mathf.Max(0,Mathf.Cos(angle)),3);
-                float pull = Mathf.Clamp01(1 - Mathf.Abs(step));
-                float width = 176 + 65*focus + 58*pull;
-                float h = 103 + 26*focus + 37*pull;
-                float opacity = Mathf.Clamp01((2.5f-Mathf.Abs(step))*3);
-                var r = Center(755 + 620*Mathf.Sin(angle), 930-84*(1-focus)-18*pull, width, h);
-                places[i] = r;
-                var old = GUI.matrix;
-                var shear = Matrix4x4.identity;
-                shear.m10 = -.105f * Mathf.Sin(angle);
-                shear.m13 = -shear.m10*r.center.x;
-                GUI.matrix = old * shear;
-                float light = r.Contains(Pointer) ? 1 : .45f+.55f*pull;
-                Fill(r,Alpha(Ink,opacity));
-                DuelUiArt.Draw(r,Venue(i),new Color(light,light,light,opacity),ScaleMode.ScaleAndCrop);
-                if (i == stageIndex) Fill(new Rect(r.x,r.yMax+5,r.width,5),Amber);
-                GUI.matrix = old;
-            }
-            art.Action(NextButton,"选择角色");
+            return new Vector2(960+550*Mathf.Sin(slot*.44f),947-109*(1-Mathf.Cos(slot*.44f)));
         }
 
-        static Rect LockRect(int p) => Center(p==0 ? 241 : 1679, 743, 248, 70);
+        static void Emblem(int n,Vector2 pos,float scale,Color c)
+        {
+            Vector2 P(float x,float y) => pos + new Vector2(x,y)*scale;
+            void L(float x,float y,float u,float v) => Stroke(P(x,y),P(u,v),3*scale,c);
+            void Circle(float x,float y,float r) => Draw(Center(P(x,y).x,P(x,y).y,r*scale,r*scale),DuelUiArt.Ring,c);
+            switch(n)
+            {
+                case 0:
+                    Circle(0,-19,12); L(0,-14,0,23); L(-13,-6,13,-6);
+                    L(-22,6,-14,17); L(-14,17,0,23); L(0,23,14,17); L(14,17,22,6);
+                    L(-22,6,-13,9); L(22,6,13,9); break;
+                case 1:
+                    L(0,-25,0,-18); Circle(0,19,8); L(-20,12,20,12);
+                    for(int d=-1;d<=1;d+=2)
+                    { L(0,-18,d*11,-10); L(d*11,-10,d*14,5); L(d*14,5,d*20,12); }
+                    break;
+                case 2:
+                    L(-25,16,0,-20); L(0,-20,24,16); L(-14,1,-4,4);
+                    L(-4,4,2,-3); L(2,-3,12,0); L(-21,16,18,16); break;
+                case 3:
+                    L(-25,-18,0,-14); L(0,-14,25,-18); L(-21,-6,21,-6);
+                    L(-13,-14,-16,22); L(13,-14,16,22); L(0,-13,0,-6);break;
+                default:
+                    Circle(0,0,40);
+                    DuelUiArt.Rotated(Center(pos.x,pos.y,62*scale,15*scale),DuelUiArt.Ring,c,-36);
+                    Draw(Center(pos.x,pos.y,16*scale,22*scale),DuelUiArt.Sparkle,c);
+                    break;
+            }
+        }
+
+        void Stages()
+        {
+            float scroll=slide+draggingOffset;
+            Texture backdrop=visit?.View ?? Venue(stageIndex);
+            float u=Ease(blend);
+            if(visit!=null && u<1) Backdrop(visit.Outgoing,1.18f,-previousSlide*132*u);
+            Backdrop(backdrop,1.01f+.16f*(1-u),previousSlide*126*(1-u),u);
+            // The lamp lies beyond the lens. Drifting shafts cross the stage as it turns.
+            var sun=(stageIndex==1 || stageIndex==3) ? new Color(1,.74f,.38f) : new Color(.52f,.77f,1);
+            float spot=stageIndex==2 ? 325 : 1390;
+            Draw(Center(spot,88,1420,827),DuelUiArt.Glow,Alpha(sun,.17f));
+            for(int j=0;j<4;j++)
+                DuelUiArt.Rotated(Center(spot+j*114-260+36*scroll,176+j*31,129+64*j,1672),DuelUiArt.Glow,
+                    Alpha(sun,.07f+.03f*Mathf.Sin(.42f*clock+j)),29-2*j);
+            Shade(.98f,.28f);
+            Draw(Center(960,908,2100,780),DuelUiArt.Glow,Alpha(Ink,.86f));
+            Embers(clock,54,.72f);
+            for(int d=-1;d<=1;d+=2)
+            {
+                var r=Arrow(d); var m=r.center;
+                bool over=r.Contains(Pointer);
+                Draw(Center(m.x,m.y,192,212),DuelUiArt.Glow,Alpha(Ink,.58f));
+                Chevron(m.x+d*(over?8:0),m.y,over?26:19,d,over?Amber:Ivory);
+            }
+            var stage=StageCatalog.All[stageIndex];
+            float x=960+scroll*106;
+            float y=751+18*(1-u);
+            Draw(Center(x,y,945,186),DuelUiArt.Glow,Alpha(Ink,.7f));
+            art.Display(Center(x,y+3,1310,137),stage.displayName,94,Alpha(Ink,.95f));
+            art.Display(Center(x,y,1310,137),stage.displayName,94,Ivory);
+            art.Label(Center(x,y+81,800,63),string.Join("  ",Array.ConvertAll(stage.subtitle.ToCharArray(),ch=>ch.ToString())),29,Amber);
+            for(int i=-32;i<32;i++)
+            {
+                float slot=i*.085f;
+                Stroke(Route(slot),Route(slot+.085f),1.6f,Alpha(Amber,.55f*(1-Mathf.Pow(i/32f,4))));
+            }
+            for(int i=0;i<venues.Length;i++)
+            {
+                float s=Mathf.Repeat(i-stageIndex+scroll+venues.Length*.5f,venues.Length)-venues.Length*.5f;
+                float active=Mathf.Exp(-s*s*5);
+                var pos=Route(s);
+                places[i]=Center(pos.x,pos.y,142,115);
+                bool hot=places[i].Contains(Pointer);
+                float size=74+active*37+(hot?10:0);
+                var c=Color.Lerp(Ash,Amber,hot ? 1:active);
+                float alpha=1-Ease((Mathf.Abs(s)-2)/.5f);
+                Draw(Center(pos.x,pos.y,size*2.2f,size*2.2f),DuelUiArt.Glow,Alpha(c,.48f*active));
+                Draw(Center(pos.x,pos.y,size,size),DuelUiArt.SoftDisc,Alpha(Ink,alpha*.88f));
+                Draw(Center(pos.x,pos.y,size,size),DuelUiArt.Ring,Alpha(c,alpha*(.44f+.53f*active)));
+                Emblem(i,pos,.81f+active*.42f,Alpha(c,alpha));
+                if (active>.05f) Gleam(pos.x,pos.y+size*.48f,23,Alpha(Ivory,active));
+            }
+            art.Action(NextButton,"进入选角");
+        }
+
+        static Rect LockRect(int p) => Center(p==0 ? 241 : 1679,743,282,92);
         static Rect RosterRect(int p,int i) => Center((p==0 ? 162 : 1242)+i*172,930,151,154);
 
         void Fighters()
         {
-            Backdrop(Venue(stageIndex),1.12f);
-            Fill(FoyerArt.Canvas,Alpha(Ink,.68f));
-            Shade(.96f,.58f);
-            for (int p=0;p<2;p++)
+            var backdrop=visit?.Defocus ?? Venue(stageIndex);
+            Backdrop(backdrop,1.08f);
+            Fill(FoyerArt.Canvas,Alpha(Ink,.42f));
+            Shade(.73f,.34f);
+            for(int p=0;p<2;p++)
             {
-                bool right = p==1;
-                float center = right ? 1328 : 592;
-                Color tint = Side(p);
-                float enter = Out((clock-poseStart[p])/.35f);
-                var def = catalog.Characters[picks[p]];
-                Draw(Center(center,509,1040,1030),DuelUiArt.Glow,Alpha(tint,.29f));
-                Draw(Center(center,784,555,65),DuelUiArt.Glow,Alpha(Color.black,.9f));
-                var model = portraits.Get(def.id,p);
-                if (model != null)
-                {
-                    float dz = (1-enter)*.033f;
-                    Draw(Center(center+(right?1:-1)*95*(1-enter),422,780*(1+dz),780*(1+dz)),model,Alpha(Color.white,.55f+.45f*enter));
-                }
-                else art.Label(Center(center,443,440,55),PortraitError==null ? "角色载入中…" : "角色加载失败",25,Ash);
+                float d=p==0?-1:1;
+                var tint=Side(p);
+                float center=960+369*d;
+                float entering=Out((clock-poseStart[p])/.44f);
+                float lockIn=readyZoom[p];
+                float inspect=inspection[p];
+                float height=Mathf.Lerp(1280,1035,inspect)+lockIn*57;
+                float y=Mathf.Lerp(645,442,inspect)+lockIn*65;
+                Draw(Center(center,464,1270,1370),DuelUiArt.Glow,Alpha(tint,.39f+.12f*lockIn));
+                DuelUiArt.Rotated(Center(center-86*d,312,325,1770),DuelUiArt.Glow,Alpha(Ivory,.18f),19*d);
+                Draw(Center(center,438,788,788),DuelUiArt.Ring,Alpha(tint,.105f));
+                Draw(Center(center,833,632,124),DuelUiArt.Glow,Alpha(Ink,.83f));
+                var def=catalog.Characters[picks[p]];
+                var model=portraits.Get(def.id,p);
+                if (model!=null)
+                    Draw(Center(center+d*97*(1-entering),y,height,height),model,Alpha(Color.white,.48f+.52f*entering));
+                else art.Label(Center(center,451,465,52),PortraitError==null?"角色载入中…":"角色加载失败",25,Ash);
             }
-            Embers(clock,46,.64f);
-            art.Label(Center(960,76,500,52),"选择角色",29,Ivory,bold:true);
-            art.Label(Center(960,128,550,42),"拖动角色可旋转查看",21,Ash);
-            for (int p=0;p<2;p++)
+            var full=FoyerArt.Canvas;
+            DuelUiArt.Rotated(new Rect(full.x,651,full.width,full.yMax-651),DuelUiArt.Fade,Alpha(Ink,.99f),180);
+            Draw(Center(960,1040,3230,448),DuelUiArt.Glow,Alpha(Ink,.94f));
+            Embers(clock,78,.77f);
+            for(int p=0;p<2;p++)
             {
-                var def = catalog.Characters[picks[p]];
-                bool right = p==1;
-                TextAnchor align = right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
-                float x = right ? 1350 : 94;
-                Color tint = Side(p);
-                string name = def.displayName.ToUpperInvariant();
-                art.Display(new Rect(x,371,476,69),"P"+(p+1),63,tint,align);
-                art.Display(new Rect(x,425,476,105),name,name.Length>11 ? 55:76,Ivory,align);
-                art.Label(new Rect(x,538,476,49),def.combatProfile.archetype,29,Ivory,align,true);
-                art.Label(new Rect(x,591,476,44),def.ultimate.displayName+"   /   "+def.combatProfile.trait,23,Ash,align);
-                var button = LockRect(p);
-                if (confirmed[p])
-                {
-                    var c = button.Contains(Pointer) ? Ivory : tint;
-                    art.Label(button,button.Contains(Pointer) ? "取消准备" : "已就绪",29,c,bold:true);
-                    if (!button.Contains(Pointer))
-                    {
-                        var point = button.center - new Vector2(83,0);
-                        Stroke(point+new Vector2(-11,1),point+new Vector2(-2,10),4,c);
-                        Stroke(point+new Vector2(-2,10),point+new Vector2(15,-11),4,c);
-                    }
-                }
+                var def=catalog.Characters[picks[p]];
+                var tint=Side(p);
+                string name=def.displayName.ToUpperInvariant();
+                var r=LockRect(p);
+                float x=r.center.x;
+                Draw(Center(x,657,795,671),DuelUiArt.Glow,Alpha(Ink,.91f));
+                Draw(Center(x,637,654,285),DuelUiArt.Glow,Alpha(Ink,.53f));
+                art.Display(Center(x,531,241,63),"P"+(p+1),38,tint);
+                for(int d=-1;d<=1;d+=2) Filigree(x+48*d,532,105,d,Alpha(tint,.8f));
+                art.Display(Center(x,602,625,98),name,name.Length>11 ? 42 : name.Length>9 ? 48 : 65,Ivory);
+                bool over=r.Contains(Pointer);
+                if(!confirmed[p]) art.Action(r,"确认");
                 else
                 {
-                    bool hover = button.Contains(Pointer);
-                    DuelUiArt.SkewFill(button, hover ? Ivory : tint,17);
-                    art.Label(button,"确认角色",27,Ink,bold:true);
+                    Draw(Center(x,742,455,129),DuelUiArt.Glow,Alpha(tint,.32f));
+                    art.Label(r,over ? "取消准备" : "已 就 绪",28,over ? Ivory : tint,bold:true);
+                    Gleam(x,776,21,tint);
                 }
-                for (int i=0;i<catalog.Characters.Count;i++)
+                for(int i=0;i<catalog.Characters.Count;i++)
                 {
-                    var rect = RosterRect(p,i);
-                    bool picked = i==picks[p], over=rect.Contains(Pointer);
-                    if (picked || over) rect.y-=picked ? 13 : 6;
-                    var face = portraits.GetRoster(catalog.Characters[i].id);
-                    var bg = picked ? tint : over ? new Color(.34f,.39f,.44f) : new Color(.14f,.17f,.21f);
-                    DuelUiArt.SkewFill(rect,bg,16);
-                    if (face!=null) DuelUiArt.SkewFill(rect, picked||over ? Color.white : new Color(.69f,.71f,.74f), 16, face);
-                    if (picked) DuelUiArt.SkewFill(new Rect(rect.x-8,rect.yMax+5,rect.width,5),tint,1);
+                    var rect=RosterRect(p,i);
+                    bool picked=i==picks[p],hot=rect.Contains(Pointer);
+                    var q=rect.center;
+                    float radius=picked?144:hot?127:113;
+                    var c=picked ? tint : hot ? Ivory : Ash;
+                    if(picked) Draw(Center(q.x,q.y,245,245),DuelUiArt.Glow,Alpha(tint,.48f));
+                    Draw(Center(q.x,q.y,radius,radius),DuelUiArt.SoftDisc,Alpha(Ink,.84f));
+                    var face=portraits.GetRoster(catalog.Characters[i].id);
+                    if(face!=null) Draw(Center(q.x,q.y,radius-8,radius-8),face,picked||hot?Color.white:new Color(.81f,.84f,.9f,.81f));
+                    Draw(Center(q.x,q.y,radius,radius),DuelUiArt.Ring,Alpha(c,picked?1:.46f));
+                    if(picked) Gleam(q.x,q.y+radius*.47f,22,Ivory);
                 }
             }
             if (Both) art.Action(StartButton,"开始对战");
-            else
+            if(activePlayer>=0 && !Both && !dragging && age>6)
             {
-                art.Display(Center(960,493,220,170),"VS",122,Alpha(Ivory,.76f));
-                art.Label(Center(960,928,330,52),StageCatalog.All[stageIndex].subtitle,24,Ash);
+                var p=Pointer;
+                if(p.y>201 && p.y<763 && Mathf.Abs(Mathf.Abs(p.x-960)-372)<205)
+                    art.Label(Center(960,942,305,44),"拖动旋转",21,Ash);
             }
         }
-
-        void OnDestroy() { art?.Dispose(); }
+        void OnDestroy() { DropVisit(); art?.Dispose(); }
     }
 }

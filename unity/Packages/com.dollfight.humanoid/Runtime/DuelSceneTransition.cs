@@ -42,9 +42,8 @@ namespace DollFight
         readonly Transform[] guideBones = new Transform[11];
         PortraitStudio lighting;
         static readonly int[] ArmBones = { 5, 6, 8, 9 };
-        readonly Mote[] points = new Mote[850];
-        int pointCount;
-        struct Mote { public Vector2 pixel; public Color color; }
+        SurfaceAssembly assembly;
+        const float VenueTime = 2.42f, BuildTime = 1.68f, LiftAt = .48f + BuildTime;
 
         public static void Begin(DollFightDemo demo, string targetScene, string targetStage, string playerOne, string playerTwo)
         {
@@ -95,19 +94,27 @@ namespace DollFight
             };
             fighter.Create();
             SetShot(Phase.Venue, home, homeRot, homeFov);
-            if (!DuelParticleDirector.Enabled) return;
-            var old = main.targetTexture; var rect = main.rect;
-            var sample = RenderTexture.GetTemporary(480,270,24);
+            isolate.transform.SetPositionAndRotation(home,homeRot);
+            isolate.fieldOfView=homeFov+8;
+            isolate.cullingMask=main.cullingMask;
+            isolate.backgroundColor=Ink;
+            assembly=new SurfaceAssembly(transform,isolate,null,Amber);
+        }
+
+        void RenderVenue()
+        {
+            float t = Mathf.Clamp01(age/VenueTime);
+            isolate.fieldOfView=homeFov+8*(1-Out(t));
+            var previous=RenderTexture.active;
             try
             {
-                main.targetTexture=sample; main.rect=new Rect(0,0,1,1);
-                main.Render();
-                ReadSurface(sample,false);
+                isolate.targetTexture=fighter;
+                assembly.Render(isolate,t);
             }
             finally
             {
-                main.targetTexture=old; main.rect=rect;
-                RenderTexture.ReleaseTemporary(sample);
+                isolate.targetTexture=null;
+                RenderTexture.active=previous;
             }
         }
 
@@ -115,11 +122,14 @@ namespace DollFight
         {
             start = main.transform.position; startRot = main.transform.rotation; startFov = main.fieldOfView;
             focus = end; focusRot = rotation; focusFov = fov;
-            phase = next; age = hold = 0; acceptedAt = -1; pointCount = 0;
+            phase = next; age = hold = 0; acceptedAt = -1;
         }
 
         void Portrait(int p)
         {
+            assembly?.Dispose(); assembly=null;
+            isolate.cullingMask=1<<DemonstrationLayer;
+            isolate.backgroundColor=Color.clear;
             player = p;
             enrolled[p] = false;
             var bones = owner.Actors[p].Bones;
@@ -168,14 +178,14 @@ namespace DollFight
                 if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1)) { Finish(true); return; }
                 if (phase == Phase.Venue)
                 {
-                    main.fieldOfView = homeFov + 6*(1-Out(age/1.55f));
-                    if (age >= 1.68f) Portrait(0);
+                    RenderVenue();
+                    if (age >= VenueTime + .21f) Portrait(0);
                 }
                 else if (phase == Phase.Player)
                 {
                     Fly(.49f);
-                    if (age >= .27f) RenderFigure();
-                    if (age < 1.60f) return;
+                    if (age >= .47f) RenderFigure();
+                    if (age < LiftAt+.82f) return;
                     bool live = owner.LiveMode;
                     if (acceptedAt < 0)
                     {
@@ -287,6 +297,7 @@ namespace DollFight
 
         void ClearDemonstration()
         {
+            assembly?.Dispose(); assembly=null;
             if (mannequin==null) return;
             mannequin.gameObject.SetActive(false);
             Destroy(mannequin.gameObject);
@@ -299,40 +310,19 @@ namespace DollFight
             isolate.transform.SetPositionAndRotation(main.transform.position,main.transform.rotation);
             isolate.fieldOfView = 2*Mathf.Atan(Mathf.Tan(main.fieldOfView*.5f*Mathf.Deg2Rad)*1080/FoyerArt.Canvas.height)*Mathf.Rad2Deg;
             var axis = Vector3.ProjectOnPlane(b[8].position-b[5].position,Vector3.up).normalized;
-            float angle = Mathf.Lerp(-67,0,Ease((age-.86f)/.74f)) * Mathf.Deg2Rad;
+            float angle = Mathf.Lerp(-67,0,Ease((age-LiftAt)/.82f)) * Mathf.Deg2Rad;
             for (int i=0;i<4;i++)
             {
                 int j = ArmBones[i];
                 var arm = axis * ((i < 2 ? -1 : 1) * Mathf.Cos(angle)) + Vector3.up*Mathf.Sin(angle);
                 b[j].rotation = Quaternion.FromToRotation(b[j+1].position-b[j].position,arm) * b[j].rotation;
             }
-            lighting.Render(isolate,fighter);
-            if (DuelParticleDirector.Enabled && pointCount==0 && age >= .46f && age < .65f) ReadSurface(fighter,true);
+            float fraction = Mathf.Clamp01((age-.48f)/BuildTime);
+            if (fraction<1) assembly ??= new SurfaceAssembly(transform,isolate,mannequin,Side(player));
+            else if (assembly!=null) { assembly.Dispose(); assembly=null; }
+            lighting.Render(isolate,fighter,assembly,fraction);
         }
 
-        // Sample real projected stage / skinned actor colours once per shot. No readback per frame.
-        void ReadSurface(RenderTexture source,bool silhouette)
-        {
-            const int w=240,h=135;
-            var small = RenderTexture.GetTemporary(w,h,0,RenderTextureFormat.ARGB32);
-            var pixels = new Texture2D(w,h,TextureFormat.RGBA32,false);
-            var old = RenderTexture.active;
-            try
-            {
-                Graphics.Blit(source,small); RenderTexture.active=small;
-                pixels.ReadPixels(new Rect(0,0,w,h),0,0,false);
-                var values = pixels.GetPixels32();
-                var span = silhouette ? new Rect(0,0,1920,1080) : FoyerArt.Canvas;
-                for (int i=0;i<w*h && pointCount<points.Length;i++)
-                {
-                    int k = i * 7919 % (w*h);
-                    if (silhouette && values[k].a < 90) continue;
-                    points[pointCount++] = new Mote { pixel=new Vector2(span.x+(k%w+.5f)*span.width/w,
-                        span.yMax-(k/w+.5f)*span.height/h), color=values[k] };
-                }
-            }
-            finally { RenderTexture.active=old; Destroy(pixels); RenderTexture.ReleaseTemporary(small); }
-        }
         void OnGUI()
         {
             if (closing || Event.current.type != EventType.Repaint) return;
@@ -347,14 +337,17 @@ namespace DollFight
                     Fill(full,Ink);
                     Embers(seconds,88,.8f);
                     float r=107+9*Mathf.Sin(seconds*5);
-                    Draw(Center(960,461,r,r),art.Mark,Color.white);
-                    art.Display(Center(960,591,1150,124),StageCatalog.Get(stage).displayName,84,Ivory);
-                    art.Label(Center(960,689,550,56),StageCatalog.Get(stage).subtitle,27,Ash);
+                    Draw(Center(960,540,320,320),DuelUiArt.Glow,Alpha(Amber,.18f));
+                    Draw(Center(960,540,r,r),art.Mark,Color.white);
                     return;
                 }
                 if (phase==Phase.Venue)
                 {
-                    Assemble(Mathf.Clamp01(age/1.42f),false);
+                    if (age < VenueTime)
+                    {
+                        Fill(full,Ink);
+                        Backdrop(fighter);
+                    }
                     return;
                 }
                 if (phase==Phase.Return)
@@ -367,82 +360,47 @@ namespace DollFight
                 float appear=Ease((age-.23f)/.36f);
                 Fill(full,Alpha(Ink,.36f + .64f*(1-appear)));
                 Shade(.84f,.44f);
-                if (age>.3f) Assemble(Mathf.Clamp01((age-.32f)/.92f),true);
-                if (age>.6f) Guide();
+                if (age>=.48f) Draw(new Rect(0,0,1920,1080),fighter,Color.white);
+                if (age>1.4f) Guide();
                 if (acceptedAt>=0) Fill(full,Alpha(Ink,Ease((age-acceptedAt-.39f)/.23f)));
             }
             finally { GUI.matrix=old; GUI.color=color; GUI.depth=depth; }
         }
 
-        void Assemble(float progress,bool person)
-        {
-            Color tint=person ? Side(player) : Amber;
-            var span=person ? new Rect(0,0,1920,1080) : FoyerArt.Canvas;
-            float front=span.yMax+110-(span.height+270)*progress;
-            if (person)
-            {
-                float height=Mathf.Clamp(1080-front,0,1080);
-                if (height>0) GUI.DrawTextureWithTexCoords(new Rect(0,1080-height,1920,height),fighter,new Rect(0,0,1,height/1080),true);
-            }
-            else
-            {
-                float column=span.width/96;
-                for(int i=0;i<96;i++)
-                {
-                    float edge=Mathf.Clamp(front + (Noise(i)-.5f)*72 + (i-48)*1.1f,span.y,span.yMax);
-                    if (edge<=span.y) continue;
-                    float x=span.x+i*column;
-                    Fill(new Rect(x,span.y,column+1,edge-span.y),Ink);
-                    if (edge<span.yMax) Fill(new Rect(x,edge,column,2+Noise(i)*6),Alpha(Ivory,.66f));
-                }
-            }
-            if (progress>=1) return;
-            float mid=person ? 645 : 960;
-            float width=person ? 855 : span.width*1.2f;
-            float light=Mathf.Sin(Mathf.PI*progress);
-            Draw(Center(mid,front,width*1.35f,178),DuelUiArt.Glow,Alpha(tint,.56f*light));
-            Draw(Center(mid,front,width,13),DuelUiArt.Glow,Alpha(Ivory,light));
-            if (!DuelParticleDirector.Enabled) return;
-            for(int i=0;i<pointCount;i++)
-            {
-                var point=points[i];
-                float delta=(front-point.pixel.y)/405f;
-                if (delta<-.21f || delta>1) continue;
-                float u=Mathf.Max(0,delta), spread=u*u;
-                float x=point.pixel.x+(Noise(i)-.5f)*spread*1160 + Mathf.Sin(seconds*6+i)*u*29;
-                float y=point.pixel.y-spread*(Noise(597+i)*310+55);
-                float a=Mathf.Clamp01(1-u)*Mathf.Clamp01(1+delta*5);
-                Color c=Color.Lerp(point.color,i%6==0 ? tint:Ivory,.26f+.7f*Noise(i+33));
-                float r=(1.65f+Noise(i+128)*5)*(person ? .8f : 1.1f);
-                Fill(Center(x,y,r*(i%7==0 ? 3 : 1),r),Alpha(c,a));
-                if (i%8==0) Draw(Center(x,y,r*10,r*10),DuelUiArt.Glow,Alpha(tint,.68f*a));
-            }
-        }
-
         void Guide()
         {
-            Color tint=Side(player);
-            float alpha=Ease((age-.6f)/.43f);
-            float x=1172+55*(1-alpha);
+            float alpha=Ease((age-1.42f)/.55f);
             float amount=Mathf.Clamp01(hold/.46f);
             bool ready=acceptedAt>=0;
-            var guide=GUI.color;
+            Color tint=ready?Amber:Side(player);
+            var state=GUI.color;
             GUI.color=Alpha(Color.white,alpha);
-            art.Display(new Rect(x,287,620,78),"P"+(player+1),63,tint,TextAnchor.MiddleLeft);
+            const float x=1388;
+            float y=451+29*(1-alpha);
+            Draw(Center(x,y+82,1060,729),DuelUiArt.Glow,Alpha(Ink,.84f));
+            Draw(Center(x,y+66,845,290),DuelUiArt.Glow,Alpha(Ink,.66f));
+            for(int d=-1;d<=1;d+=2) Filigree(x+49*d,y-79,127,d,tint);
+            art.Display(Center(x,y-80,250,67),"P"+(player+1),42,tint);
             var name=names[player].ToUpperInvariant();
-            art.Display(new Rect(x-2,352,690,125),name,name.Length>11?71:100,Ivory,TextAnchor.MiddleLeft);
+            art.Display(Center(x,y,861,104),name,name.Length>11?62:87,Ivory);
             if (owner.LiveMode)
             {
-                art.Label(new Rect(x,504,660,105),ready ? "绑定成功" : "双臂平举",59,ready?tint:Ivory,TextAnchor.MiddleLeft,true);
-                string tip=ready ? (Missing()<0 ? "双方就绪" : "准备完毕") :
-                    !owner.LivePlayerTracked(player) && age>5 ? "请确保全身入镜，并保持双臂平举" : "面向摄像头，将双臂伸直至肩高";
-                art.Label(new Rect(x,620,712,57),tip,29,Ash,TextAnchor.MiddleLeft);
-                Fill(new Rect(x,714,478,5),Alpha(Ivory,.23f));
-                Fill(new Rect(x,714,478*amount,5),tint);
-                if (amount>0) Draw(Center(x+478*amount,717,78,41),DuelUiArt.Glow,tint);
-                if (!ready && age>5) art.Label(new Rect(x,775,658,46),"Esc  返回选角     F1  查看摄像头状态",23,Ash,TextAnchor.MiddleLeft);
+                art.Label(Center(x,y+118,620,98),ready ? "已 就 绪" : "双 臂 平 举",46,ready ? tint:Ivory,bold:true);
+                float bar=y+194;
+                for(int d=-1;d<=1;d+=2)
+                {
+                    Filigree(x,bar,255,d,Alpha(Ash,.58f));
+                    Stroke(new Vector2(x,bar),new Vector2(x+203*d*amount,bar),3,tint);
+                    Gleam(x+203*d*amount,bar,amount>0?25:13,tint);
+                }
+                if(!ready && age>5)
+                {
+                    string prompt=owner.LivePlayerTracked(player) ? "面向镜头，手腕和双肩保持同高" : "请让全身进入画面";
+                    art.Label(Center(x,y+271,740,52),prompt,28,Ivory);
+                    art.Label(Center(x,y+333,690,46),"F1  查看摄像头    ·    Esc  返回",21,Ash);
+                }
             }
-            GUI.color=guide;
+            GUI.color=state;
         }
 
         void Restore()

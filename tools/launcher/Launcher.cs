@@ -135,13 +135,19 @@ sealed class LaunchWindow : Window
             dc.PushClip(shape);
             double zoom = Math.Max(w / key.Width, h / key.Height) * (1.0 + .08*(1-expand));
             dc.DrawImage(key, new Rect(x-key.Width*zoom/2,y-key.Height*zoom/2,key.Width*zoom,key.Height*zoom));
-            var shade = new LinearGradientBrush(Color.FromArgb(159,4,11,20), Color.FromArgb(0,4,11,20), 0);
-            dc.DrawRectangle(shade, null, new Rect(0,0,w*.61,h));
-            dc.PushOpacity(Ease((time-.81)/.57));
-            dc.DrawImage(title, new Rect(x-850*s,y-202*s,686*s,342*s));
+            dc.PushOpacity(Ease((time-.67)/.65));
+            double k=1+.15*(1-Ease((time-.67)/.65));
+            dc.DrawImage(title, new Rect(x-370*s*k,y-389*s*k,740*s*k,493.333*s*k));
             dc.Pop();
             dc.Pop();
-            if (expand < 1) dc.DrawGeometry(null, new Pen(Brushes.Wheat, 2*s), shape);
+            if (expand < 1)
+            {
+                dc.PushOpacity(1-expand);
+                dc.DrawGeometry(null,new Pen(Brushes.Wheat,3*s),shape);
+                dc.PushTransform(new ScaleTransform(.89,.89,x,y));
+                dc.DrawGeometry(null,new Pen(Brushes.FloralWhite,1.5*s),shape);
+                dc.Pop(); dc.Pop();
+            }
         }
         double size = (90 + 48*Ease(time/.24) + 170*expand)*s;
         dc.PushOpacity(Ease(time/.13)*(1-Ease((time-.39)/.31)));
@@ -154,14 +160,20 @@ sealed class LaunchWindow : Window
     public static int Main(string[] args)
     {
         SetProcessDPIAware();
-        string player = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "outputs", "arcade-select", "DollFight.exe");
+        string root = AppDomain.CurrentDomain.BaseDirectory;
+        string player = Path.Combine(root, "Game", "DollFight.exe");
+        if (!File.Exists(player)) player=Path.Combine(root,"outputs","arcade-select","DollFight.exe");
+        var licenseFolder=Path.Combine(root,"Licenses");
+        if (File.Exists(Path.Combine(licenseFolder,"astra-body-license.txt")) &&
+            String.IsNullOrEmpty(Environment.GetEnvironmentVariable("ASTRA_LAB_ENV")))
+            Environment.SetEnvironmentVariable("ASTRA_LAB_ENV",licenseFolder);
         if (!File.Exists(player)) { MessageBox.Show("找不到游戏文件 " + player, "Doll Fight"); return 1; }
         string tail = Regex.Replace(Environment.CommandLine, "^\\s*(\"[^\"]*\"|\\S+)\\s*", "");
         bool direct = Array.Exists(args, a => a == "-batchmode" || a == "-dollfightSkipSelection" ||
             a == "-dollfightStage" || a.EndsWith("Review") || a == "-dollfightBenchmark" || a == "-dollfightCapture");
         string options = "-dollfightDualCamera ";
         if (Array.IndexOf(args, "-force-d3d11") < 0 && Array.IndexOf(args, "-force-d3d12") < 0)
-            options += "-force-d3d12 ";
+            options += "-force-d3d11 ";
         if (!direct && Array.IndexOf(args, "-screen-fullscreen") < 0)
             options += "-screen-fullscreen 1 -window-mode borderless -popupwindow ";
         options += tail;

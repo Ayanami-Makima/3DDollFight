@@ -7,14 +7,49 @@
 | 步骤 | 鼠标和键盘 |
 | --- | --- |
 | 封面 | 点击画面，或按 Enter / Space |
-| 选择场地 | 左右拖动、滚轮、缩略图或左右箭头切换。点「选择角色」或按 Enter 继续 |
+| 选择场地 | 左右拖动、滚轮、地标图案或左右箭头切换。点「进入选角」或按 Enter 继续 |
 | 选择角色 | 点击对应一侧的头像，在人物上拖动旋转。P1 用 WASD、F，P2 用方向键、小键盘 Enter。双方可选同一角色 |
-| 准备 | 点击各自的「确认角色」，或 Tab 切换当前玩家、Enter 确认。再次点击已就绪可取消。双方就绪后再点「开始对战」 |
-| 绑定 | P1、P2 依次对着自己的摄像头，跟随示范伸直双臂至肩高。看到「绑定成功」后留在取景范围内。倒数开始时回到格斗姿势 |
+| 准备 | 点击各自的「确认」，或 Tab 切换当前玩家、Enter 确认。再次点击已就绪可取消。双方就绪后再点「开始对战」 |
+| 绑定 | P1、P2 依次对着自己的摄像头，跟随示范伸直双臂至肩高。看到「已就绪」后留在取景范围内。倒数开始时回到格斗姿势 |
 | 返回 | Esc、鼠标右键或 Backspace 可取消准备或退回上页。绑定中按 Esc 回到选角 |
 | 对战 | Space 暂停，R 重开，V 切换视角，T 返回选角，Esc 打开设置。F1 打开摄像头诊断 |
 
 启动器默认隐藏两路 OpenCV 窗口。需要查看摄像头画面时，加 `-dollfightCameraPreview` 启动。单摄练习用 `-dollfightSingleCamera`，只绑定 P1。离线演示用 `-dollfightReplay`，不等待摄像头。
+
+## 第二版的镜头和动作
+
+封面的纸鹤、确认时的星光和进场扫描采用同一组暖金色高光。选场时，`StageVisit` 用单独的相机拍摄场景模型。地标沿弧线转动，拖动会改变镜头角度。选角时沿用场地画面并降低背景清晰度。角色展示台使用独立模型，拖动会拉远镜头，确认时推近，动作连续播放。
+
+设计参考了[《铁拳 8》介绍的实时角色与场地演出](https://blog.playstation.com/2022/09/13/tekken-8-breaks-into-a-new-generation/)和[《羊蹄山之魂》对光照、雾与环境引导的处理](https://blog.playstation.com/2025/10/23/ghost-of-yotei-tech-deep-dive/)。封面为本项目重新生成的插画，题字与纸鹤由 `tools/launcher/Brand.cs` 绘制。
+
+| 角色 | 项目内的 CMU 动捕片段 | 循环长度 |
+| --- | --- | --- |
+| Tripo | 14_01 拳击 | 108 帧 |
+| Challenger | 135_04 前踢 | 109 帧 |
+| Darkness Shibu | 135_09 踏步冲拳 | 106 帧 |
+| Sendagaya Shino | 135_10 手刀格挡 | 93 帧 |
+
+选角专用的动作文件在 `Interface/<角色 ID>.json`，按 30 Hz 播放。烘焙时消除场地上的累计水平位移，在收势处对齐循环首尾。前踢用连续肢段方向传递小腿和脚的旋转，减少伸直时的翻转。对战输入和实时骨骼解算沿用原有逻辑。动作素材来自项目的 [CMU 动捕库](http://mocap.cs.cmu.edu/)样本。
+
+进场使用 `SurfaceAssembly`。场地以镜头前向的距离为轴，人物以世界坐标 Y 为轴。前沿渲染无色网格，后沿逐步恢复原材质，两道平面之间是可见的素模。按三角形面积采样粒子，蒙皮顶点使用当前骨骼权重换算到世界坐标。远景天空在最后补入。扫描展示的是已经载入内存的模型，绑定完成后清除临时演示模型。P1、P2 分别等自己的骨架，掉线重连时会重新检查绑定。
+
+## 换机与打包
+
+目标环境为 Windows x64、DirectX 11、.NET Framework 4.8、VC++ 2015–2022 x64 运行库。建议安装 Windows 简体中文字体支持。完整解压后双击顶层 `DollFight.exe`，保留同级的 `Game`、`Runtime` 和 `Licenses`。离线演示运行 `Offline.cmd`，单摄练习运行 `Practice.cmd`。
+
+体感模式需要在目标机器上安装对应的 Orbbec USB 驱动，按设备和 SDK 要求提供有效授权。支持 `Licenses/astra-body-license.txt` 或环境变量 `ASTRA_BODY_LICENSE` 指向授权文件。包内不含个人授权、调试日志、摄像头图片和实验记录。运行时使用自带的 Python、识别脚本、手部模型与 Astra 桥接程序。目标机无需安装 Unity 编辑器、开发环境或系统 Python。
+
+开发机上使用项目 Python 环境烘焙动作，准备好 Unity Windows Player、识别虚拟环境、手部模型和桥接程序的 Release 版本后，可在仓库根目录执行以下命令。打包脚本拒绝覆盖已有文件，请为每个版本指定独立的输出文件名。
+
+```powershell
+& .venv/Scripts/python.exe tools/launcher/bake_performances.py
+& ./tools/launcher/Build-Launcher.ps1
+& tools/hand_tracking/.venv/Scripts/python.exe tools/launcher/package_windows.py --output outputs/releases/DollFight-V2.zip
+Expand-Archive -LiteralPath outputs/releases/DollFight-V2.zip -DestinationPath 'outputs/releases/换机 验证'
+& .venv/Scripts/python.exe tools/launcher/verify_windows.py 'outputs/releases/换机 验证/DollFight'
+```
+
+验证脚本检查文件哈希、独立 Python 搜索路径、识别模型加载和模拟骨架收发。脚本只收发本机回环数据，不会打开摄像头。使用模拟输入无法验证另一台电脑的 USB 驱动、图像顺序、设备授权或真实识别效果。
 
 ## 场地与构建
 
@@ -26,7 +61,7 @@
 | `dohyo` | 临水土俵 | DollFight |
 | `orrery` | 星盘石厅 | DollFight |
 
-`StageCatalog` 从 `DollFight/StageSets/Previews/<id>` 读取预览。教堂和云台缺少可选扫描时，游戏使用随项目提供的场景模型。详见[地图恢复说明](map-assets.md)。
+实时地标镜头无法创建时使用 `DollFight/StageSets/Previews/<id>` 里的预览图。教堂和云台缺少可选扫描时，游戏使用随项目提供的场景模型。详见[地图恢复说明](map-assets.md)。
 
 游戏主体由 Unity 菜单 **DollFight → Build Windows Demo** 生成到 `outputs/arcade-select`。Windows 启动器用 PowerShell 运行 `./tools/launcher/Build-Launcher.ps1` 重建。标题图、标志和封面保存在 `unity/Assets/StreamingAssets/DollFight/Interface`，构建启动器时也会同步到本机玩家目录。
 

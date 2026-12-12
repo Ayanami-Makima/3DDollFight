@@ -4,7 +4,7 @@
 
 3D 视觉课程的双人体感格斗项目。我们负责骨骼处理与动作识别，以及 VRM 皮套与全身动作映射。**DollFight Unity v0.10** 接入原生引擎，**Motion Lab v0.9** 保留为浏览器算法实验与对照入口。
 
-Windows 游戏入口是根目录的 **`DollFight.exe`**。启动图标展开后会全屏显示封面。使用 `DollFight.exe -dollfightReplay` 可以离线体验完整的选场、选角和对战演示。
+Windows 游戏入口是根目录的 **`DollFight.exe`**。启动图标展开后会全屏显示封面。第二版支持[打包与换机验证](docs/arcade-selection.md#换机与打包)，可携带独立的识别运行环境。使用 `DollFight.exe -dollfightReplay` 可以离线体验完整的选场、选角和对战演示。
 
 点击封面，滚动或左右拖动切换五座场地。进入选角后，分别点选 P1 和 P2 的头像，拖动模型可以旋转查看。双方都确认后点「开始对战」。双摄模式下，按顺序面向各自的摄像头平举双臂，等绑定提示出现，再回到格斗站姿。**T** 可从对战返回选角。完整操作见[选场和选角说明](docs/arcade-selection.md)，角色资料见[角色目录](docs/character-roster.md)。
 

@@ -4,16 +4,16 @@ using UnityEngine;
 
 namespace DollFight
 {
-    // The arena or fighter carries the page. One amber action, ivory labels, ash hints.
+    // The arena or fighter carries the page. The same folded star marks focus, confirmation and the scan seam.
     // All coordinates are on a 1920x1080 safe canvas. The artwork bleeds to the device edges.
     internal sealed class FoyerArt : IDisposable
     {
         public static readonly Color Ink = new Color32(8, 14, 25, 255);
         public static readonly Color Ivory = new Color32(255, 249, 234, 255);
-        public static readonly Color Amber = new Color32(255, 176, 84, 255);
+        public static readonly Color Amber = new Color32(247, 205, 142, 255);
         public static readonly Color Ash = new Color32(203, 211, 220, 255);
-        public static readonly Color Copper = new Color32(255, 148, 104, 255);
-        public static readonly Color Ice = new Color32(137, 212, 242, 255);
+        public static readonly Color Copper = new Color32(255, 171, 138, 255);
+        public static readonly Color Ice = new Color32(142, 222, 231, 255);
         public static Color Side(int slot) => slot == 0 ? Copper : Ice;
         public static Color Alpha(Color c, float a) { c.a = Mathf.Clamp01(a); return c; }
         public static float Ease(float x) { x = Mathf.Clamp01(x); return x * x * (3 - 2 * x); }
@@ -44,7 +44,7 @@ namespace DollFight
         public FoyerArt()
         {
             text = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "Arial" }, 34);
-            display = Resources.Load<Font>("DollFight/Fonts/BarlowCondensed-ExtraBoldItalic") ?? text;
+            display = Font.CreateDynamicFontFromOSFont(new[]{"Times New Roman","Georgia","Cambria","Arial"},80);
             numbers = Resources.Load<Font>("DollFight/Fonts/Rajdhani-SemiBold") ?? text;
         }
 
@@ -61,6 +61,7 @@ namespace DollFight
 
         public void Dispose()
         {
+            if (display != null) UnityEngine.Object.Destroy(display);
             if (text != null) UnityEngine.Object.Destroy(text);
             foreach (var t in brand) if (t != null) UnityEngine.Object.Destroy(t);
         }
@@ -99,7 +100,8 @@ namespace DollFight
             var window=GetActiveWindow();
             if (window==IntPtr.Zero) return;
             SetWindowText(window,"Doll Fight");
-            var file=Path.GetFullPath(Path.Combine(Application.dataPath,"../../../DollFight.exe"));
+            var file=Path.GetFullPath(Path.Combine(Application.dataPath,"../../DollFight.exe"));
+            if (!File.Exists(file)) file=Path.GetFullPath(Path.Combine(Application.dataPath,"../../../DollFight.exe"));
             if (File.Exists(file) && ExtractIconEx(file,0,out var large,out var small,1)>0)
             {
                 // These two handles are shared by the player window for its whole lifetime.
@@ -139,22 +141,35 @@ namespace DollFight
             Stroke(new Vector2(x+dir*size*.48f, y-1), new Vector2(x-dir*size*.45f, y+size), 4, c);
         }
 
-        public void Action(Rect r, string text, bool solid = true)
+        public static void Gleam(float x,float y,float radius,Color color)
         {
-            bool over = r.Contains(Pointer);
-            float dx = over ? 6 : 0;
-            if (solid)
-            {
-                DuelUiArt.SkewFill(r, over ? Ivory : Amber, 22);
-                Label(new Rect(r.x + 12, r.y - 1, r.width - 62, r.height), text, 29, Ink, bold:true);
-                Chevron(r.xMax - 41 + dx, r.center.y, 11, 1, Ink);
-            }
-            else
-            {
-                var color = over ? Amber : Ivory;
-                Label(r, text, 32, color, TextAnchor.MiddleLeft, true);
-                Chevron(r.xMax - 24 + dx, r.center.y, 12, 1, color);
-            }
+            Draw(Center(x,y,radius*3,radius*3),DuelUiArt.Glow,Alpha(color,.34f*color.a));
+            Draw(Center(x,y,radius*6,3),DuelUiArt.Glow,color);
+            Draw(Center(x,y,radius*1.1f,radius*1.6f),DuelUiArt.Sparkle,color);
+        }
+
+        public static void Filigree(float x,float y,float length,int direction,Color color)
+        {
+            float a=x+length*direction*.5f;
+            DuelUiArt.Rotated(Center(a,y,length,1.8f),DuelUiArt.FadeH,color,direction>0?0:180);
+            Draw(Center(x,y,10,10),DuelUiArt.Diamond,color);
+            Draw(Center(x+direction*11,y,5,5),DuelUiArt.Diamond,color);
+        }
+
+        public void Action(Rect r,string value,bool solid=true)
+        {
+            bool over=r.Contains(Pointer);
+            var c=r.center;
+            float x=c.x,y=c.y;
+            float radius=over ? 1 : .55f+.1f*Mathf.Sin(Time.unscaledTime*3);
+            Draw(Center(x,y,r.width*1.36f,101),DuelUiArt.Glow,Alpha(Ink,.9f));
+            Draw(Center(x,y+29,r.width*1.16f,69),DuelUiArt.Glow,Alpha(Amber,.34f*radius));
+            Draw(Center(x,y+29,r.width,3),DuelUiArt.Glow,Alpha(Amber,.95f));
+            Gleam(x,y+29,10+radius*10,Ivory);
+            string spaced=string.Join(" ",Array.ConvertAll(value.ToCharArray(),a=>a.ToString()));
+            Label(Center(x,y-8,r.width,58),spaced,over ? 32 : 30,over ? Color.white : Ivory,bold:true);
+            for(int i=-1;i<=1;i+=2)
+                Filigree(x+i*(value.Length*19+23+6*radius),y-6,63,i,Alpha(Amber,.95f));
         }
 
         public static float Noise(int seed)

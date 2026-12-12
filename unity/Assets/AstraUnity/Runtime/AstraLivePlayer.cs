@@ -564,16 +564,15 @@ namespace AstraUnity
         void StartPreviewSlot(int slot)
         {
             var python = PipelinePython();
-            var root = ProjectRoot();
-            var script = Path.Combine(root, "tools", "hand_tracking", "run.py");
+            var script = Path.Combine(TrackingFolder(), "run.py");
             if (!File.Exists(python))
             {
-                SetSenderMessage("缺少 Python 环境，预览窗口未启动（tools\\hand_tracking\\install.cmd）");
+                SetSenderMessage("请检查识别运行库和 Python 文件是否解压完整");
                 return;
             }
             if (!File.Exists(script))
             {
-                SetSenderMessage("找不到 tools\\hand_tracking\\run.py，预览窗口未启动");
+                SetSenderMessage("未找到识别脚本 run.py，请完整解压游戏");
                 return;
             }
             // No --start-bridge: Unity owns both bridges. The picture comes from
@@ -736,9 +735,18 @@ namespace AstraUnity
         }
 
         /// <summary>Path of the interpreter that runs <c>run.py</c>.</summary>
+        static string TrackingFolder()
+        {
+            var root = ProjectRoot();
+            return Directory.Exists(Path.Combine(root,"Runtime","Tracking"))
+                ? Path.Combine(root,"Runtime","Tracking") : Path.Combine(root,"tools","hand_tracking");
+        }
+
         string PipelinePython()
         {
             var root = ProjectRoot();
+            if (Directory.Exists(Path.Combine(root,"Runtime","Tracking")))
+                return Path.Combine(root,"Runtime","Python","python.exe");
             return Path.Combine(root, "tools", "hand_tracking", ".venv", "Scripts", "python.exe");
         }
 
@@ -766,19 +774,18 @@ namespace AstraUnity
                     : "双摄发送程序未能启动";
                 return;
             }
-            var root = ProjectRoot();
-            var folder = Path.Combine(root, "tools", "hand_tracking");
+            var folder = TrackingFolder();
             var python = PipelinePython();
             var script = Path.Combine(folder, "run.py");
             if (!File.Exists(python))
             {
-                pipelineMessage = "缺少 Python 环境，请先运行 tools\\hand_tracking\\install.cmd";
+                pipelineMessage = "请检查识别运行库和 Python 文件是否解压完整";
                 UnityEngine.Debug.LogWarning("Astra 摄像头未启动：" + pipelineMessage);
                 return;
             }
             if (!File.Exists(script))
             {
-                pipelineMessage = "找不到 tools\\hand_tracking\\run.py";
+                pipelineMessage = "未找到识别脚本 run.py，请完整解压游戏";
                 UnityEngine.Debug.LogWarning("Astra 摄像头未启动：" + pipelineMessage);
                 return;
             }
@@ -952,6 +959,8 @@ namespace AstraUnity
         static string BridgePath()
         {
             var root = ProjectRoot();
+            if (Directory.Exists(Path.Combine(root,"Runtime","Tracking")))
+                return Path.Combine(root,"Runtime","Astra","AstraUnityBridge.exe");
             return Path.Combine(root, "integrations/astra-unity-bridge/build/bin/Release/AstraUnityBridge.exe");
         }
 

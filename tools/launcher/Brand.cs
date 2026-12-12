@@ -7,33 +7,78 @@ using System.Windows.Media.Imaging;
 // Source artwork for the Windows icon, aperture and two-line in-game title.
 static class Brand
 {
-    static readonly Brush Ink = Paint("#0B1220"), Paper = Paint("#FFF8E9"), Fire = Paint("#FFAE51");
-    static Brush Paint(string hex) { return (Brush)new BrushConverter().ConvertFromString(hex); }
+    static Brush Paint(string hex) { return (Brush)new BrushConverter().ConvertFromInvariantString(hex); }
+    static Brush Foil()
+    {
+        var brush=new LinearGradientBrush {StartPoint=new Point(0,0),EndPoint=new Point(.05,1)};
+        string[] colors={"#FFEAB0","#FFFFF5","#FFF2C5","#C48E53","#FFEAC0","#FFF7DB"};
+        double[] stops={0,.29,.54,.71,.93,1};
+        for(int i=0;i<colors.Length;i++) brush.GradientStops.Add(new GradientStop(
+            (Color)ColorConverter.ConvertFromString(colors[i]),stops[i]));
+        return brush;
+    }
     static void Shape(DrawingContext dc, Brush brush, string path)
     {
         dc.DrawGeometry(brush, null, Geometry.Parse(path));
     }
+    // A folded bird rising out of the four-point star.
+    static void Crane(DrawingContext dc)
+    {
+        for(int i=0;i<2;i++)
+        {
+            dc.PushTransform(new ScaleTransform(i==0 ? 1 : -1,1,128,128));
+            Shape(dc,Foil(),"M128 170 L7 55 76 80 128 136Z M112 167 L33 117 73 121Z");
+            Shape(dc,Paint(i==0?"#C08249":"#FDD283"),"M8 56 L96 106 128 169Z");
+            Shape(dc,Paint("#FFFFF3"),"M128 26 L114 106 128 130Z");
+            Shape(dc,Foil(),"M128 224 L111 148 128 163Z");
+            Shape(dc,Paint("#FFE3A5"),"M128 6 L121 31 128 44Z");
+            dc.Pop();
+        }
+        Shape(dc,Paint("#FFFFFF"),"M128 88 Q130 132 164 137 Q130 140 128 175 Q126 140 92 137 Q126 132 128 88Z");
+    }
     static void Mark(DrawingContext dc)
     {
-        Shape(dc, Ink, "M128,2 L254,128 128,254 2,128Z");
-        Shape(dc, Fire, "M128,3 L215,90 178,90 128,40 64,104 111,104 96,126 13,126Z");
-        Shape(dc, Paper, "M243,130 L128,253 44,169 80,169 128,217 191,153 140,153 155,130Z");
-        Shape(dc, Paper, "M152,62 L88,143 121,143 101,197 172,110 137,110Z");
+        dc.DrawEllipse(Paint("#071426"),new Pen(Foil(),4),new Point(128,128),122,122);
+        dc.PushTransform(new ScaleTransform(.86,.86,128,128));
+        Crane(dc);
+        dc.Pop();
+    }
+    static void Row(DrawingContext dc,string text,double x,double y,double w,double h,double tracking)
+    {
+        var group=new GeometryGroup {FillRule=FillRule.Nonzero};
+        double at=0;
+        foreach(char letter in text)
+        {
+            var font=new FormattedText(letter.ToString(),System.Globalization.CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight,new Typeface("Times New Roman"),150,Brushes.White,1);
+            var geometry=font.BuildGeometry(new Point(0,0));
+            var rect=geometry.Bounds;
+            geometry.Transform=new TranslateTransform(at-rect.Left,-rect.Top);
+            group.Children.Add(geometry);
+            at+=rect.Width+tracking;
+        }
+        var box=group.Bounds;
+        dc.PushTransform(new TranslateTransform(x,y));
+        dc.PushTransform(new ScaleTransform(w/box.Width,h/box.Height));
+        dc.PushTransform(new TranslateTransform(0,3));
+        dc.DrawGeometry(Paint("#86522B"),new Pen(Paint("#291928"),2),group);
+        dc.Pop();
+        dc.DrawGeometry(Foil(),new Pen(Paint("#FFF0CE"),.86),group);
+        dc.Pop();dc.Pop();
     }
     static void Title(DrawingContext dc)
     {
-        // Each glyph is cut separately so the two baselines meet at the central slash.
-        dc.PushTransform(new MatrixTransform(1, -.045, -.24, 1, 70, 25));
-        Shape(dc, Paper, "M0,0 H77 L99,19 V94 L77,114 H0Z M32,25 V89 H59 L67,81 V33 L58,25Z");
-        Shape(dc, Paper, "M127,0 H190 L209,18 V95 L190,114 H127 L107,96 V19Z M147,25 L140,32 V82 L147,89 H170 L177,82 V32 L170,25Z");
-        Shape(dc, Paper, "M218,0 H252 V86 H310 L291,114 H218Z M312,0 H346 V86 H405 L387,114 H312Z");
-        Shape(dc, Fire, "M-1,123 H87 L83,148 H31 V167 H76 L72,192 H31 V235 H-1Z M94,123 H125 V235 H94Z");
-        Shape(dc, Fire, "M152,123 H234 V149 H173 L166,156 V203 L173,210 H204 V191 H184 V169 H234 V235 H152 L134,217 V141Z");
-        Shape(dc, Fire, "M243,123 H275 V165 H307 V123 H339 V235 H307 V192 H275 V235 H243Z M348,123 H455 L437,150 H409 V235 H375 V150 H348Z");
-        Shape(dc, Paper, "M349,67 L379,20 425,20 395,67Z");
-        Shape(dc, Fire, "M390,104 L445,17 462,17 415,104Z M423,104 L450,62 461,62 439,104Z");
-        Shape(dc, Paper, "M-12,0 H-5 L-9,55Z M-25,0 H-16 L-20,28Z");
-        dc.Pop();
+        dc.PushTransform(new TranslateTransform(229,-3)); dc.PushTransform(new ScaleTransform(.555,.555));
+        Crane(dc);dc.Pop();dc.Pop();
+        Row(dc,"DOLL",89,125,422,92,9);
+        Row(dc,"FIGHT",47,230,506,105,7);
+        for(int i=0;i<2;i++)
+        {
+            dc.PushTransform(new ScaleTransform(i==0?1:-1,1,300,200));
+            Shape(dc,Foil(),"M72 81 L257 79 268 81 257 83Z M198 81 L216 76 226 81 216 86Z M33 359 Q163 355 280 358 L292 359 280 361 Q189 363 33 359Z M20 223 L84 222 103 223 84 224Z");
+            dc.Pop();
+        }
+        Shape(dc,Foil(),"M300 337 Q300 359 325 359 Q301 359 300 395 Q299 359 275 359 Q300 359 300 337Z");
     }
     static byte[] Png(int width, int height, Action<DrawingContext> draw, double scale)
     {
@@ -55,7 +100,7 @@ static class Brand
     {
         var mark = Png(256, 256, Mark, 1);
         File.WriteAllBytes(Path.Combine(args[0], "Mark.png"), mark);
-        File.WriteAllBytes(Path.Combine(args[0], "Wordmark.png"), Png(1590, 792, Title, 3));
+        File.WriteAllBytes(Path.Combine(args[0], "Wordmark.png"), Png(1800, 1200, Title, 3));
         using (var writer = new BinaryWriter(File.Create(args[1])))
         {
             writer.Write(new byte[] {0,0,1,0,1,0,0,0,0,0,1,0,32,0});
