@@ -4,9 +4,9 @@
 
 3D 视觉课程的双人体感格斗项目。我们负责骨骼处理与动作识别，以及 VRM 皮套与全身动作映射。**DollFight Unity v0.10** 接入原生引擎，**Motion Lab v0.9** 保留为浏览器算法实验与对照入口。
 
-Unity 现有街机美术升级：工业擂台、角色补光与接触阴影、面部头像、双色斜切 HUD、分段防守槽、开场/KO 演出及重赛界面；普通场地与教堂共用新版 UI，新增材质、字体和接触音效均本地加载。实现与素材来源见[对战画面说明](docs/combat-presentation.md)。
+Windows 游戏入口是根目录的 **`DollFight.exe`**。启动图标展开后会全屏显示封面。使用 `DollFight.exe -dollfightReplay` 可以离线体验完整的选场、选角和对战演示。
 
-启动后按 Enter 或 Space 进入选角，为 P1、P2 确认角色，再从雾港夜擂、余烬钟楼、风暴星台、临水土俵和星盘石厅中选择场地。**T** 可从对战返回选角。默认阵容为 **TRIPO / CHALLENGER**，支持同角色对战。选角操作见[街机选择说明](docs/arcade-selection.md)，模型、头像、名字和角色参数见[角色目录](docs/character-roster.md)。
+点击封面，滚动或左右拖动切换五座场地。进入选角后，分别点选 P1 和 P2 的头像，拖动模型可以旋转查看。双方都确认后点「开始对战」。双摄模式下，按顺序面向各自的摄像头平举双臂，等绑定提示出现，再回到格斗站姿。**T** 可从对战返回选角。完整操作见[选场和选角说明](docs/arcade-selection.md)，角色资料见[角色目录](docs/character-roster.md)。
 
 此前角色替换验收的[普通场地录像](outputs/character-review/studio-match/review.mp4)与[教堂录像](outputs/character-review/church-match/review.mp4)均完整到达真实 KO，约 48 秒；51 项 Unity 检查通过。实际测试、性能和自动退出清理边界见[新角色验收记录](docs/character-roster-validation.md)。
 
@@ -20,7 +20,7 @@ Unity 现有街机美术升级：工业擂台、角色补光与接触阴影、�
 
 ## Unity 入口
 
-双击 `Start-Unity.cmd` 可在 Unity 6000.3.27f2 打开双摄场景。按 Play 后先选角色和场地，绑定身体后开始倒数。Windows 版可双击 `Play-DollFight-Unity.cmd`。**V** 开关玩家视角，**B** 查看判定体，**Esc** 设置赛制和反馈，**T** 返回选角。离线演示可用 `Play-DollFight-Unity.cmd -dollfightReplay` 启动。[Unity 工程说明](unity/README.md)
+双击 `Start-Unity.cmd` 可在 Unity 6000.3.27f2 打开双摄场景。按 Play 后先选场地和角色，绑定身体后开始倒数。Windows 版可双击 `Play-DollFight-Unity.cmd`。**V** 开关玩家视角，**B** 查看判定体，**Esc** 设置赛制和反馈，**T** 返回选角。离线演示可用 `Play-DollFight-Unity.cmd -dollfightReplay` 启动。[Unity 工程说明](unity/README.md)
 
 历史 Unity 三回合录像（2026-10-25）：[组员模型](data/avatars/experiments/dollfight-unity-team-20261025.mp4) · [原双 VRM 对照](data/avatars/experiments/dollfight-unity-classic-20261025.mp4) · [原生验证报告](data/avatars/experiments/unity-review-20261025.json)。原生画面直接捕获，保留移动、出拳、侧踹、回旋踢、格挡和腾空旋踢的整段过程；是公开动捕的编辑排练，尚未接 Gemini 实机输入。
 

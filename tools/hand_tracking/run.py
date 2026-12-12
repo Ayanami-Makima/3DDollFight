@@ -1256,7 +1256,8 @@ def main() -> int:
             )
             print(f"手部坐标逐步写入 {args.trace_hands}")
 
-        if args.preview:
+        # Fullscreen sessions keep tracking and UDP running without a foreground OpenCV window.
+        if args.preview and os.environ.get("DOLLFIGHT_HIDE_CAMERA_PREVIEW") != "1":
             import cv2
 
             # Two rigs run side by side, so the titles have to differ: OpenCV

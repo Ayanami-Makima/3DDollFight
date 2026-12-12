@@ -1,0 +1,186 @@
+using System;
+using System.IO;
+using UnityEngine;
+
+namespace DollFight
+{
+    // The arena or fighter carries the page. One amber action, ivory labels, ash hints.
+    // All coordinates are on a 1920x1080 safe canvas. The artwork bleeds to the device edges.
+    internal sealed class FoyerArt : IDisposable
+    {
+        public static readonly Color Ink = new Color32(8, 14, 25, 255);
+        public static readonly Color Ivory = new Color32(255, 249, 234, 255);
+        public static readonly Color Amber = new Color32(255, 176, 84, 255);
+        public static readonly Color Ash = new Color32(203, 211, 220, 255);
+        public static readonly Color Copper = new Color32(255, 148, 104, 255);
+        public static readonly Color Ice = new Color32(137, 212, 242, 255);
+        public static Color Side(int slot) => slot == 0 ? Copper : Ice;
+        public static Color Alpha(Color c, float a) { c.a = Mathf.Clamp01(a); return c; }
+        public static float Ease(float x) { x = Mathf.Clamp01(x); return x * x * (3 - 2 * x); }
+        public static float Out(float x) => 1 - Mathf.Pow(1 - Mathf.Clamp01(x), 3);
+        public static float Scale => Mathf.Min(Screen.width / 1920f, Screen.height / 1080f);
+        public static Rect Canvas
+        {
+            get
+            {
+                float w = Screen.width / Scale, h = Screen.height / Scale;
+                return new Rect(960 - w * .5f, 540 - h * .5f, w, h);
+            }
+        }
+        public static Vector2 Pointer => new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y) / Scale + Canvas.position;
+        public static Matrix4x4 Matrix => Matrix4x4.TRS(-Canvas.position * Scale, Quaternion.identity, Vector3.one * Scale);
+        public static Rect Center(float x, float y, float w, float h) => new Rect(x - w/2, y - h/2, w, h);
+        public static void Draw(Rect rect, Texture tex, Color tint) => DuelUiArt.Draw(rect, tex, tint);
+        public static void Fill(Rect rect, Color tint) => DuelUiArt.Fill(rect, tint);
+
+        readonly Font text, display, numbers;
+        readonly GUIStyle style = new GUIStyle { clipping = TextClipping.Overflow, wordWrap = false };
+        readonly GUIContent content = new GUIContent();
+        readonly Texture2D[] brand = new Texture2D[3];
+        public Texture Key => brand[0] ?? (brand[0] = Load("KeyArt"));
+        public Texture Logo => brand[1] ?? (brand[1] = Load("Wordmark"));
+        public Texture Mark => brand[2] ?? (brand[2] = Load("Mark"));
+
+        public FoyerArt()
+        {
+            text = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "Arial" }, 34);
+            display = Resources.Load<Font>("DollFight/Fonts/BarlowCondensed-ExtraBoldItalic") ?? text;
+            numbers = Resources.Load<Font>("DollFight/Fonts/Rajdhani-SemiBold") ?? text;
+        }
+
+        static Texture2D Load(string name)
+        {
+            var path = Path.Combine(Application.streamingAssetsPath, "DollFight", "Interface", name + ".png");
+            if (!File.Exists(path)) return null;
+            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, true) {
+                name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear };
+            if (texture.LoadImage(File.ReadAllBytes(path), true)) return texture;
+            UnityEngine.Object.Destroy(texture);
+            return null;
+        }
+
+        public void Dispose()
+        {
+            if (text != null) UnityEngine.Object.Destroy(text);
+            foreach (var t in brand) if (t != null) UnityEngine.Object.Destroy(t);
+        }
+
+        public void Label(Rect r, string value, int size, Color color, TextAnchor align = TextAnchor.MiddleCenter,
+            bool bold = false, bool headline = false, bool numeric = false)
+        {
+            style.font = headline ? display : numeric ? numbers : text;
+            style.fontSize = size;
+            style.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            style.alignment = align;
+            style.normal.textColor = color;
+            content.text = value;
+            GUI.Label(r, content, style);
+        }
+
+        public void Display(Rect r, string value, int size, Color c, TextAnchor align = TextAnchor.MiddleCenter)
+            => Label(r, value, size, c, align, false, true);
+
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern IntPtr GetActiveWindow();
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern bool SetWindowText(IntPtr window, string title);
+        [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern uint ExtractIconEx(string file, int index, out IntPtr large, out IntPtr small, uint count);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+        static bool branded;
+#endif
+        // Keep the Windows task switcher consistent with the launcher, including older players.
+        public static void BrandPlayerWindow()
+        {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            if (branded || Application.isBatchMode) return;
+            var window=GetActiveWindow();
+            if (window==IntPtr.Zero) return;
+            SetWindowText(window,"Doll Fight");
+            var file=Path.GetFullPath(Path.Combine(Application.dataPath,"../../../DollFight.exe"));
+            if (File.Exists(file) && ExtractIconEx(file,0,out var large,out var small,1)>0)
+            {
+                // These two handles are shared by the player window for its whole lifetime.
+                if (large!=IntPtr.Zero) SendMessage(window,0x80,new IntPtr(1),large);
+                if (small!=IntPtr.Zero) SendMessage(window,0x80,IntPtr.Zero,small);
+            }
+            branded=true;
+#endif
+        }
+
+        public static void Backdrop(Texture texture, float zoom = 1, float offset = 0, float alpha = 1)
+        {
+            if (texture == null) return;
+            var full = Canvas;
+            float k = Mathf.Max(full.width / texture.width, full.height / texture.height) * zoom;
+            Draw(Center(960 + offset, 540, k * texture.width, k * texture.height), texture, Alpha(Color.white, alpha));
+        }
+
+        public static void Shade(float bottom, float top = 0)
+        {
+            Rect full = Canvas;
+            Draw(new Rect(full.x, full.y, full.width, full.height * .55f), DuelUiArt.Fade, Alpha(Ink, top));
+            DuelUiArt.Rotated(new Rect(full.x, full.yMax - full.height * .68f, full.width, full.height * .68f), DuelUiArt.Fade, Alpha(Ink, bottom), 180);
+        }
+
+        public static void Stroke(Vector2 a, Vector2 b, float thickness, Color tint)
+        {
+            var d = b - a;
+            var mid = (a + b) * .5f;
+            DuelUiArt.Rotated(Center(mid.x, mid.y, d.magnitude, thickness), Texture2D.whiteTexture,
+                tint, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
+        }
+
+        public static void Chevron(float x, float y, float size, int dir, Color c)
+        {
+            Stroke(new Vector2(x-dir*size*.45f, y-size), new Vector2(x+dir*size*.48f, y+1), 4, c);
+            Stroke(new Vector2(x+dir*size*.48f, y-1), new Vector2(x-dir*size*.45f, y+size), 4, c);
+        }
+
+        public void Action(Rect r, string text, bool solid = true)
+        {
+            bool over = r.Contains(Pointer);
+            float dx = over ? 6 : 0;
+            if (solid)
+            {
+                DuelUiArt.SkewFill(r, over ? Ivory : Amber, 22);
+                Label(new Rect(r.x + 12, r.y - 1, r.width - 62, r.height), text, 29, Ink, bold:true);
+                Chevron(r.xMax - 41 + dx, r.center.y, 11, 1, Ink);
+            }
+            else
+            {
+                var color = over ? Amber : Ivory;
+                Label(r, text, 32, color, TextAnchor.MiddleLeft, true);
+                Chevron(r.xMax - 24 + dx, r.center.y, 12, 1, color);
+            }
+        }
+
+        public static float Noise(int seed)
+        {
+            unchecked
+            {
+                uint h = (uint)(seed * 747796405 + 2891336453);
+                h = ((h >> (int)((h >> 28) + 4)) ^ h) * 277803737u;
+                return ((h >> 22) ^ h) / (float)uint.MaxValue;
+            }
+        }
+
+        public static void Embers(float t, int count, float alpha)
+        {
+            if (!DuelParticleDirector.Enabled) return;
+            var full = Canvas;
+            for (int i = 0; i < count; i++)
+            {
+                float z = Noise(i + 73), phase = Mathf.Repeat(Noise(i) + t * (.035f + .07f * z), 1);
+                float x = full.x + full.width * Mathf.Repeat(Noise(179 + i) + phase * .24f, 1);
+                float y = full.yMax - phase * full.height;
+                float radius = 2 + z*z*4;
+                float a = alpha * Mathf.Sin(Mathf.PI * phase) * (.6f + .4f * Mathf.Sin(4*t+i));
+                Draw(Center(x,y,radius*6,radius*6), DuelUiArt.Glow, Alpha(Amber,a*.4f));
+                DuelUiArt.Rotated(Center(x,y,radius * 1.7f,radius * .55f), Texture2D.whiteTexture, Alpha(Ivory,a), -51);
+            }
+        }
+    }
+}

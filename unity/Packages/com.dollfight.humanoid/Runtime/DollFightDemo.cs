@@ -123,6 +123,8 @@ namespace DollFight
         internal CharacterUltimate ActiveUltimateArt => liveDuel?.ActiveUltimateArt;
         public bool PlayerViewsVisible => showPlayerViews && liveDuel?.Cinematic != true;
         public bool LiveSingleCamera => LiveMode && liveDuel.SingleCamera;
+        internal int BindingVersion(int player) => LiveMode ? liveDuel.BindingVersion(player) : 0;
+        public bool ArmsExtended(int player) => LiveMode && liveDuel.ArmsExtended(player);
         public bool LivePlayerTracked(int player) => LiveMode && liveDuel.IsPlayerTracked(player);
         public void RegisterLiveInput(int slot, ILiveDuelInput input, bool dual)
         {
@@ -352,7 +354,7 @@ namespace DollFight
             Feedback.RestoreCamera(MainCamera);
             if (IntroLocked)
             {
-                DuelPresentationLayout.Apply(MainCamera, ArenaPixels, Screen.width, Screen.height);
+                DuelPresentationLayout.Apply(MainCamera, new Rect(0,0,Screen.width,Screen.height), Screen.width, Screen.height);
                 if (LiveMode) Feedback.TickLive(false);
                 else Feedback.Advance(time, time, timeline.contacts, false);
                 collisionOverlay.Show(CurrentFrame, false);
@@ -509,6 +511,19 @@ namespace DollFight
                 DuelSceneTransition.Begin(this, stage.sceneName, stage.id, SelectedCharacter(0).displayName, SelectedCharacter(1).displayName);
         }
 
+        internal void ShowHome()
+        {
+            OpenCharacterSelection();
+            initialMenu = true;
+            SelectionScreen?.ShowTitle();
+        }
+
+        internal void CancelEntrance()
+        {
+            initialMenu = true;
+            OpenCharacterSelection();
+        }
+
         public void OpenCharacterSelection()
         {
             if (SelectionScreen == null) return;
@@ -652,7 +667,8 @@ namespace DollFight
 
         void OnGUI()
         {
-            if (SelectionOpen) return;
+            if (SelectionOpen || ((IntroLocked || DuelSceneTransition.IsActive) &&
+                DuelSceneTransition.ReplayCountdown(this) <= 0)) return;
             Matrix4x4 matrix = GUI.matrix;
             Color color = GUI.color, background = GUI.backgroundColor, content = GUI.contentColor;
             bool enabled = GUI.enabled;

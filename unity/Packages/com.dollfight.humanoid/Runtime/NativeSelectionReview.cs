@@ -47,9 +47,17 @@ namespace DollFight
 
         IEnumerator Capture(string name)
         {
+            // Page wipes and camera easing are time-based even on high-refresh displays.
+            if (demo != null && demo.SelectionOpen) yield return new WaitForSecondsRealtime(.48f);
             yield return Settle();
             ScreenCapture.CaptureScreenshot(Path.Combine(folder, name + ".png"));
             yield return null;
+        }
+
+        IEnumerator WaitForPage(DuelSelectionScreen screen, bool characters)
+        {
+            float until = Time.realtimeSinceStartup + 4;
+            while (screen.CharactersPage != characters && Time.realtimeSinceStartup < until) yield return null;
         }
 
         IEnumerator Review()
@@ -84,13 +92,23 @@ namespace DollFight
             }
             Screen.SetResolution(960, 640, false);
             yield return Capture("stages-compact");
+            screen.ConfirmSelection();
+            yield return WaitForPage(screen, true);
             screen.Back();
-            bool backPassed = screen.CharactersPage;
-            report.AppendLine("stageBackToCharacters=" + screen.CharactersPage);
+            yield return WaitForPage(screen, false);
+            bool backPassed = !screen.TitlePage && !screen.CharactersPage;
+            report.AppendLine("charactersBackToStages=" + backPassed);
+            screen.ConfirmSelection();
+            yield return WaitForPage(screen, true);
             yield return Capture("characters-compact");
             Screen.SetResolution(1440, 900, false);
             screen.ShowStages(); screen.SelectStage("cloud");
             int previous = demo.GetInstanceID();
+            screen.ConfirmSelection();
+            yield return WaitForPage(screen, true);
+            screen.ConfirmSelection();
+            screen.ConfirmSelection();
+            backPassed &= screen.PlayerConfirmed(0) && screen.PlayerConfirmed(1);
             screen.ConfirmSelection();
             yield return WaitReady(previous);
             if (demo == null) yield break;

@@ -1,32 +1,34 @@
-# 街机选角、场地选择与云台
+# 启动、选场和双人准备
 
-**仓库不含教堂 / Cloud 扫描及其预览图。** 新克隆先拉取 LFS、准备动作，使用地下竞技场；其余场地的 `.unity` 文件已保留，恢复前缺少扫描，菜单图片显示占位。[地图恢复说明](map-assets.md)列出每个转换产物的放置位置和校验方法。`outputs/` 不随克隆分发，以下 `Play-*` 入口均要求已有本机构建。
-
-双击根目录 `Play-DollFight-Unity.cmd` 进入全屏选角界面，确认双方角色后选择场地，再开始对战。`Play-SaintMaurice.cmd` 使用同一流程，初始选中教堂；两种构建均包含地下竞技场、Saint Maurice 和 Cloud 三个场地，启动器使用 Direct3D 12。窗口默认 1440×900，可缩放。
-
-两个启动器共用最新的 `outputs/arcade-select/DollFight.exe`。教堂入口通过 `-dollfightMenuStage saint-maurice` 设置选场页默认值，不跳过选角或立即载入对战。`DemoBuild.BuildWindows` 默认写入这一新目录；自动化构建可加 `-dollfightBuildOutput <exe绝对路径>` 输出到另一个目录，保留用户正在运行的程序。
+双击仓库根目录的 `DollFight.exe`。透明启动窗口从游戏图标展开，收到游戏封面首帧就绪信号后淡出。默认使用全屏无边框窗口和两台独立摄像头。`Play-DollFight-Unity.cmd` 转到同一入口。`Play-SaintMaurice.cmd` 会预选余烬钟楼。
 
 ## 操作
 
-| 页面 | 操作 |
+| 步骤 | 鼠标和键盘 |
 | --- | --- |
-| 选角色 | P1 用 WASD 移动、F 确认；P2 用方向键移动。Tab 或鼠标点击玩家区切换当前玩家，Enter / Space 确认当前玩家；小键盘 Enter 直接确认 P2 |
-| 鼠标选角 | 点击角色卡给当前玩家选择；分别确认 P1、P2 后进入场地页。双方可选同一角色 |
-| 选场地 | A/D 或左右方向键切换，鼠标可点场地缩略图；Enter / Space 或“开始对战”确认 |
-| 返回 | Esc / Backspace：场地页回到选角并保留候选；角色页先取消确认。首次启动留在选角；从已有对战返回时，可继续按返回恢复先前的播放/暂停状态 |
-| 对战 | T 返回选角并暂停战斗；Esc 打开设置，设置内也有角色/场地入口。Space 暂停，R 重开当前阵容，V 切玩家窗，M/N 切音效/震屏 |
+| 封面 | 点击画面，或按 Enter / Space |
+| 选择场地 | 左右拖动、滚轮、缩略图或左右箭头切换。点「选择角色」或按 Enter 继续 |
+| 选择角色 | 点击对应一侧的头像，在人物上拖动旋转。P1 用 WASD、F，P2 用方向键、小键盘 Enter。双方可选同一角色 |
+| 准备 | 点击各自的「确认角色」，或 Tab 切换当前玩家、Enter 确认。再次点击已就绪可取消。双方就绪后再点「开始对战」 |
+| 绑定 | P1、P2 依次对着自己的摄像头，跟随示范伸直双臂至肩高。看到「绑定成功」后留在取景范围内。倒数开始时回到格斗姿势 |
+| 返回 | Esc、鼠标右键或 Backspace 可取消准备或退回上页。绑定中按 Esc 回到选角 |
+| 对战 | Space 暂停，R 重开，V 切换视角，T 返回选角，Esc 打开设置。F1 打开摄像头诊断 |
 
-菜单打开时，回放时间、命中反馈和战斗 HUD 暂停。角色模型使用各自的原生 Humanoid 资源生成选角立绘；场地图来自实际 Unity 场景的相机渲染。确认新对战会重新载入所选场景并直接进入战斗。角色和场地选择只在本次程序内保留。
+启动器默认隐藏两路 OpenCV 窗口。需要查看摄像头画面时，加 `-dollfightCameraPreview` 启动。单摄练习用 `-dollfightSingleCamera`，只绑定 P1。离线演示用 `-dollfightReplay`，不等待摄像头。
 
 ## 场地与构建
 
-| ID | 场景 | 预览 Resources 路径 |
+| ID | 场地 | Unity 场景 |
 | --- | --- | --- |
-| `underground` | `Assets/Scenes/DollFight.unity` | `DollFight/Selection/Stages/underground` |
-| `saint-maurice` | `Assets/Scenes/SaintMauriceDuel.unity` | `DollFight/Selection/Stages/saint-maurice` |
-| `cloud` | `Assets/Scenes/CloudDuel.unity` | `DollFight/Selection/Stages/cloud` |
+| `underground` | 雾港夜擂 | DollFight |
+| `saint-maurice` | 余烬钟楼 | SaintMauriceDuel |
+| `cloud` | 风暴星台 | CloudDuel |
+| `dohyo` | 临水土俵 | DollFight |
+| `orrery` | 星盘石厅 | DollFight |
 
-`StageCatalog` 是场地白名单。`DollFightDemo.StartMatch(p1Id, p2Id, stageId)` 先验证双方角色、场地 ID 和场景可加载性，再提交选择并载入场景。保留 `SelectCharacters(p1Id, p2Id)` 供既有工具重载当前场地。新克隆先准备动作和本地扫描数据，再通过 Unity 菜单 **DollFight → Build Windows Demo** 构建；教堂的 **Build Church Duel** 同样打包三个场地。
+`StageCatalog` 从 `DollFight/StageSets/Previews/<id>` 读取预览。教堂和云台缺少可选扫描时，游戏使用随项目提供的场景模型。详见[地图恢复说明](map-assets.md)。
+
+游戏主体由 Unity 菜单 **DollFight → Build Windows Demo** 生成到 `outputs/arcade-select`。Windows 启动器用 PowerShell 运行 `./tools/launcher/Build-Launcher.ps1` 重建。标题图、标志和封面保存在 `unity/Assets/StreamingAssets/DollFight/Interface`，构建启动器时也会同步到本机玩家目录。
 
 如果取回的是已转换的 `church.spz` / `cloud.spz`，直接放回[清单](../data/environments/restore-manifest.json)对应位置，用 `Start-Unity.cmd` 打开工程即可使用已有场景；无需原始 SOG / PLY，也无需再次转换或 Create 场景。地图和预览图恢复后、规则或动作更新后，都需重新构建才能更新 `outputs/` 中的独立程序。
 
@@ -51,7 +53,7 @@ uv run --locked python tools/prepare_cloud.py --source ..\cloud.ply
 
 ## 开发直达与快速复验
 
-启动器透传附加参数。正常展示从选角开始；开发可以直接进入默认阵容或指定云台：
+启动器透传附加参数。普通启动从封面开始。以下命令可以直达指定场地。
 
 ```powershell
 .\Play-DollFight-Unity.cmd -dollfightSkipSelection
@@ -62,16 +64,16 @@ uv run --locked python tools/prepare_cloud.py --source ..\cloud.ply
 角色参数和 `-dollfightStage` 只在当前会话首次解析，之后的菜单选择不会被旧参数覆盖。已有录像、截图、基准和几何审计入口会直接进入其诊断流程。对战设置中的“下一次命中”“跳至终局”和时间轴拖动可快速查看动作与真实终结一击，无须重新播放完整一局。
 
 ```powershell
-# 单张实际场地图片，无人物、接触阴影和战斗 HUD；依次替换三个 stage ID
+# 单张实际场地图片，无人物、接触阴影和战斗 HUD；依次替换五个场地 ID
 .\Play-DollFight-Unity.cmd -dollfightStage cloud -dollfightStagePreview "$PWD\outputs\selection-review\stage-cloud-native.png" -dollfightUnattendedReview -dollfightReviewQuit
 
-# 菜单选择、镜像、三个场地页、紧凑窗口、切入 Cloud 后定点动作和真实终结一击
+# 菜单选择、镜像、五个场地页、紧凑窗口、切入 Cloud 后定点动作和真实终结一击
 .\Play-DollFight-Unity.cmd -dollfightSelectionReview "$PWD\outputs\selection-review\native" -dollfightUnattendedReview -dollfightReviewQuit
 ```
 
 场地图片生成后复制到表中对应的 `unity/Assets/Resources/.../*.png`，再重新构建。贴图采用 sRGB、无 mipmaps、bilinear、clamp、最大 2048 像素。快速复验输出 `selection-grounding-report.txt`，逐脚记录由脚/脚趾蒙皮权重筛选的实际最低鞋底、脚骨高度、碰撞面高度和间距；抬脚、踢腿、腾空时的正间距应结合动作与截图判断。`selection-complete.txt` 表示流程到达真实 KO；原生视觉和接地结论需结合截图审阅。
 
-## 本次验证范围
+## 旧版验证记录
 
 2026-11-07 已通过 **22/22 项定向 Unity 测试**（`SelectionFlowTests`、`CharacterSelectionTests`），结果见 [`selection-tests.xml`](../outputs/selection-review/selection-tests.xml)。三个场地完成原生加载和空场地图捕获；Cloud 准备脚本与相关 Ruff 检查通过。新的三场地构建输出到 `outputs/arcade-select/`，构建进程正常退出。
 

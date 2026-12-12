@@ -356,9 +356,8 @@ namespace DollFight
         {
             if (demo == null || demo.Actors == null || demo.Actors.Length < 2) return;
             var frame = demo.CurrentFrame;
-            bool showForMatch = !demo.SelectionOpen && (demo.LiveMode
-                ? (frame == null || frame.roundState == "waiting" || frame.roundState == "ready")
-                : demo.time < 1.85f);
+            bool showForMatch = demo.LiveMode && !demo.IntroLocked && !demo.SelectionOpen &&
+                (frame == null || frame.roundState == "waiting");
             float now = Time.unscaledTime;
 
             for (int p = 0; p < 2; p++)

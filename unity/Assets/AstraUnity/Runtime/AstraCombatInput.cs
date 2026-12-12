@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 
 namespace AstraUnity
 {
-    public sealed partial class AstraLivePlayer : ILiveDuelInput
+    public sealed partial class AstraLivePlayer : ILiveDuelInput, ICalibrationGuide
     {
         // In the body protocol "Foot" is the measured ankle. Toes exist on the rig only.
         static readonly int[] sensorBone = { 9, 8, 1, 18, 0, 2, 3, 16, 5, 6, 17, 10, 11, 12, -1, 13, 14, 15, -1 };
@@ -15,6 +15,9 @@ namespace AstraUnity
         public int BindingVersion { get; private set; }
         public float SampleTime { get; private set; }
         public Vector2 StationStep { get; private set; }
+        // Require a fresh measured calibration pose on this player's own stream.
+        public bool ArmsExtended => Tracked && !stanceBound && Time.unscaledTime - lastBodyAt <= .18f &&
+            IsCalibrationPose(lastBody);
         public bool Tracked => isActiveAndEnabled && Calibrated && lastBody != null &&
             lastBody.id == CalibratedBodyId && lastBody.Joint(JointType.BaseSpine)?.status > 0 &&
             Time.unscaledTime - lastBodyAt <= .45f;

@@ -2,6 +2,11 @@ using UnityEngine;
 
 namespace DollFight
 {
+    public interface ICalibrationGuide
+    {
+        bool ArmsExtended { get; }
+    }
+
     public interface ILiveDuelInput
     {
         bool Tracked { get; }
@@ -259,6 +264,10 @@ namespace DollFight
         }
 
         bool IsTracked(int i) => (SingleCamera && i == 1) || inputs[i]?.Tracked == true;
+        internal int BindingVersion(int player) => inputs[player]?.BindingVersion ?? 0;
+        public bool ArmsExtended(int player) => IsPlayerTracked(player) &&
+            inputs[player] is ICalibrationGuide guide && guide.ArmsExtended;
+
         public bool IsPlayerTracked(int player) => player >= 0 && player < 2 && IsTracked(player);
 
         string WaitingHint()

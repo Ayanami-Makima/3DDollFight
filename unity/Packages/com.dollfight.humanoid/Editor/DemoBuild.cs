@@ -59,12 +59,13 @@ namespace DollFight.Editor
             EditorSettings.serializationMode = SerializationMode.ForceText;
             EditorSettings.externalVersionControl = "Visible Meta Files";
             PlayerSettings.companyName = "3DDollFight";
-            PlayerSettings.productName = "DollFight Unity";
+            PlayerSettings.productName = "Doll Fight";
+            PlayerSettings.SplashScreen.show = false;
             PlayerSettings.bundleVersion = "0.10.0";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.defaultScreenWidth = 1440;
             PlayerSettings.defaultScreenHeight = 900;
-            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
             PlayerSettings.runInBackground = true;
             PlayerSettings.resizableWindow = true;
             PlayerSettings.meshDeformation = MeshDeformation.GPUBatched;
@@ -84,6 +85,9 @@ namespace DollFight.Editor
             foreach (string scene in MatchScenes)
                 if (!File.Exists(scene)) throw new FileNotFoundException("Create every selection stage before building", scene);
             EditorBuildSettings.scenes = Array.ConvertAll(MatchScenes, path => new EditorBuildSettingsScene(path, true));
+            PlayerSettings.productName = "Doll Fight";
+            PlayerSettings.SplashScreen.show = false;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
             // Live scans use D3D12. D3D11 is also compiled for offline RenderTexture recordings.
             PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { GraphicsDeviceType.Direct3D12, GraphicsDeviceType.Direct3D11 });

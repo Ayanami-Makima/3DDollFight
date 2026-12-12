@@ -15,6 +15,11 @@ namespace DollFight
         readonly Dictionary<string, RenderTexture[]> images = new Dictionary<string, RenderTexture[]>(StringComparer.Ordinal);
         readonly Dictionary<string, RenderTexture> rosterImages = new Dictionary<string, RenderTexture>(StringComparer.Ordinal);
         readonly List<Material> materials = new List<Material>();
+        readonly Dictionary<string, HumanoidReplay> actors = new Dictionary<string, HumanoidReplay>(StringComparer.Ordinal);
+        readonly Dictionary<string, Vector2> framing = new Dictionary<string, Vector2>(StringComparer.Ordinal);
+        readonly RenderTexture[] tables = new RenderTexture[2];
+        Camera lens;
+        PortraitStudio studio;
         GameObject loadingActor;
         bool started, disposed;
         public bool Ready { get; private set; }
@@ -55,9 +60,9 @@ namespace DollFight
                 if (disposed || actor == null) yield break;
                 try { Capture(definition.id, actor); }
                 catch (Exception error) { Error = error.Message; Debug.LogException(error, this); }
-                Destroy(loadingActor); loadingActor = null;
-                foreach (var material in materials) if (material != null) Destroy(material);
-                materials.Clear();
+                actors[definition.id] = actor;
+                loadingActor.SetActive(false);
+                loadingActor = null;
                 yield return null;
             }
             Ready = images.Count == catalog.Characters.Count;
@@ -87,9 +92,10 @@ namespace DollFight
                 renderer.receiveShadows = false;
                 if (renderer is SkinnedMeshRenderer skin) skin.updateWhenOffscreen = true;
             }
+            int first = materials.Count;
             DuelFighterVisuals.ApplyLitSurfaces(actor,materials);
             actor.Apply(0); actor.ProcessSecondary();
-            foreach(var material in materials) material.SetVector("_FaceForward",DuelFighterVisuals.FaceDirection(actor));
+            for (int i = first; i < materials.Count; i++) materials[i].SetVector("_FaceForward",DuelFighterVisuals.FaceDirection(actor));
             return actor;
         }
 
@@ -115,40 +121,8 @@ namespace DollFight
                 if (silhouette.Count == 0) throw new InvalidOperationException("Portrait model has no upper-body surface: " + id);
                 float top = head.y;
                 foreach (var point in silhouette) top = Mathf.Max(top, point.y);
-                Vector3 target = Vector3.Lerp(hip, head, .36f); target.y = (top + bottom) * .5f;
-                camera.aspect = .75f;
-                var pair = new RenderTexture[2];
-                for (int side = 0; side < 2; side++)
-                {
-                    // Both views face the actual replay pose, with opposing three-quarter angles.
-                    camera.transform.position = target + new Vector3(-3.5f, .04f, side == 0 ? 1.5f : -1.5f);
-                    camera.transform.LookAt(target);
-                    // Fit the exact posed upper-body silhouette, including the complete hat.
-                    float minX = float.PositiveInfinity, maxX = float.NegativeInfinity;
-                    float maxY = float.NegativeInfinity;
-                    foreach (var point in silhouette)
-                    {
-                        float x = Vector3.Dot(point - target, camera.transform.right);
-                        minX = Mathf.Min(minX, x); maxX = Mathf.Max(maxX, x);
-                        maxY = Mathf.Max(maxY, Vector3.Dot(point - target, camera.transform.up));
-                    }
-                    float horizontalShift = (minX + maxX) * .5f;
-                    float halfWidth = (maxX - minX) * .5f;
-                    float bottomY = Vector3.Dot(new Vector3(target.x, bottom, target.z) - target, camera.transform.up);
-                    float verticalShift = (maxY + bottomY) * .5f;
-                    camera.transform.position += camera.transform.right * horizontalShift;
-                    camera.transform.position += camera.transform.up * verticalShift;
-                    float padding = height * .022f;
-                    camera.orthographicSize = Mathf.Max((maxY - bottomY) * .5f + padding, (halfWidth + padding) / camera.aspect);
-                    Debug.Log(FormattableString.Invariant($"DOLLFIGHT_SELECTION_FRAME id={id} side={side} upperHeight={maxY - bottomY:F3} upperWidth={halfWidth * 2:F3} frameHeight={camera.orthographicSize * 2:F3} upperFill={(maxY - bottomY) / (camera.orthographicSize * 2):F3} vertices={silhouette.Count}"));
-
-                    pair[side] = new RenderTexture(720, 960, 24, RenderTextureFormat.ARGB32) {
-                        name = id + " selection portrait " + side, antiAliasing = 4,
-                        filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp
-                    };
-                    pair[side].Create(); studio.Render(camera,pair[side]);
-                }
-                images[id] = pair;
+                framing[id] = new Vector2((top - floor) * .5f - height * .042f, (top - floor) + height * .20f);
+                images[id] = new RenderTexture[2];
                 // The small roster has its own face/shoulder composition. A wide hat must not
                 // shrink the identifiable face just because the large poster fits its silhouette.
                 camera.aspect = 1;
@@ -209,11 +183,62 @@ namespace DollFight
         static Vector3 WeightedPoint(Matrix4x4[] palette, int index, float weight, Vector3 vertex) =>
             weight > 0 && index >= 0 && index < palette.Length ? palette[index].MultiplyPoint3x4(vertex) * weight : Vector3.zero;
 
+        // Only the two visible views need full-size framebuffers. Re-use the loaded
+        // rigs even for a mirror match, with separate view and animation clocks.
+        public void Turntable(string id, int side, float yaw, float seconds, int index, bool locked)
+        {
+            if (!actors.TryGetValue(id, out var actor) || !framing.TryGetValue(id, out var span)) return;
+            if (lens == null)
+            {
+                var root = new GameObject("Roster light stage");
+                root.transform.SetParent(transform, false);
+                lens = root.AddComponent<Camera>();
+                lens.enabled = false;
+                lens.cameraType = CameraType.Preview;
+                lens.clearFlags = CameraClearFlags.SolidColor;
+                lens.backgroundColor = Color.clear;
+                lens.cullingMask = 1 << PortraitLayer;
+                lens.nearClipPlane = .05f; lens.farClipPlane = 16;
+                lens.aspect = 1; lens.fieldOfView = 24;
+                studio = new PortraitStudio(root.transform, lens.cullingMask, true);
+            }
+            if (tables[side] == null)
+            {
+                tables[side] = new RenderTexture(896,896,24,RenderTextureFormat.ARGB32) {
+                    name = "Selection view " + side, antiAliasing = 2, filterMode = FilterMode.Bilinear
+                };
+                tables[side].Create();
+            }
+
+            actor.gameObject.SetActive(true);
+            try
+            {
+                float t = Mathf.Clamp01(seconds / (locked ? 1.05f : 1.32f));
+                float accent = Mathf.Sin(Mathf.PI * t);
+                float breath = (.5f - .5f * Mathf.Cos(seconds * 1.86f)) * .48f;
+                float sample = breath + accent * accent * (locked ? 1.42f : .7f + index * .16f);
+                actor.Apply(sample);
+                var b = actor.Bones;
+                var shoulder = b[(index & 1) == 0 ? 5 : 8];
+                shoulder.rotation = Quaternion.AngleAxis(accent * (locked ? 26 : 16) * (index % 2 == 0 ? 1 : -1),Vector3.up) * shoulder.rotation;
+                actor.ProcessSecondary();
+                Vector3 target = b[0].position;
+                target.y = Mathf.Min(b[13].position.y,b[17].position.y) + span.x;
+                var view = Quaternion.Euler(0,yaw,0) * new Vector3(-1,.026f,side == 0 ? .38f : -.38f).normalized;
+                lens.transform.position = target + view * (span.y * .5f / Mathf.Tan(12 * Mathf.Deg2Rad));
+                lens.transform.LookAt(target);
+                studio.Render(lens, tables[side]);
+                images[id][side] = tables[side];
+            }
+            finally { actor.gameObject.SetActive(false); }
+        }
+
         void OnDestroy()
         {
             disposed = true; StopAllCoroutines();
             if (loadingActor != null) Destroy(loadingActor);
-            foreach (var pair in images.Values) foreach (var texture in pair)
+            studio?.Dispose();
+            foreach (var texture in tables)
                 if (texture != null) { texture.Release(); Destroy(texture); }
             foreach (var texture in rosterImages.Values) if (texture != null) { texture.Release(); Destroy(texture); }
             foreach (var material in materials) if (material != null) Destroy(material);
@@ -235,9 +260,11 @@ namespace DollFight
         readonly Transform parent;
         readonly Material grade;
 
-        public PortraitStudio(Transform parent,int mask)
+        readonly bool isolated;
+        public PortraitStudio(Transform parent,int mask, bool isolated = false)
         {
             this.parent=parent;
+            this.isolated=isolated;
             var shader=Resources.Load<Shader>("DollFight/Shaders/ScreenEffects");
             if (shader!=null && shader.isSupported && SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf))
                 grade=new Material(shader) { hideFlags=HideFlags.HideAndDontSave };
@@ -246,6 +273,7 @@ namespace DollFight
             key=Light("Portrait key",new Color(1,.96f,.92f),.96f,mask);
             fill=Light("Portrait fill",new Color(.76f,.88f,1),.26f,mask);
             back=Light("Portrait backlight",new Color(.86f,.96f,1),.88f,mask);
+            if (isolated) { key.enabled=fill.enabled=back.enabled=false; return; }
             RenderSettings.sun=key;
             RenderSettings.ambientMode=AmbientMode.Flat; RenderSettings.ambientLight=new Color(.36f,.40f,.52f);
             Shader.SetGlobalColor("_DuelShadowColor",new Color(.54f,.60f,.82f));
@@ -261,6 +289,8 @@ namespace DollFight
 
         public void Render(Camera camera, RenderTexture target)
         {
+            var oldRim=Shader.GetGlobalVector("_DuelRimDir");
+            if (isolated) key.enabled=fill.enabled=back.enabled=true;
             var rotation=camera.transform.rotation;
             key.transform.rotation=rotation*Quaternion.Euler(21,-30,0);
             fill.transform.rotation=rotation*Quaternion.Euler(8,48,0);
@@ -278,6 +308,11 @@ namespace DollFight
             }
             finally
             {
+                if (isolated)
+                {
+                    key.enabled=fill.enabled=back.enabled=false;
+                    Shader.SetGlobalVector("_DuelRimDir",oldRim);
+                }
                 camera.targetTexture=previous;
                 RenderTexture.active=active;
                 if (hdr!=null) RenderTexture.ReleaseTemporary(hdr);
@@ -289,6 +324,7 @@ namespace DollFight
             key.enabled=fill.enabled=back.enabled=false;
             if (grade!=null) UnityEngine.Object.Destroy(grade);
             foreach(var pair in sceneMasks) if(pair.Key!=null) pair.Key.cullingMask=pair.Value;
+            if (isolated) return;
             RenderSettings.sun=sun;
             RenderSettings.ambientLight=ambient;
             RenderSettings.ambientSkyColor=sky; RenderSettings.ambientEquatorColor=equator; RenderSettings.ambientGroundColor=ground;
