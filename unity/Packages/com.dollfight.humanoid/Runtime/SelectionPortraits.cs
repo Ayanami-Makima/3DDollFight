@@ -213,6 +213,16 @@ namespace DollFight
         // rigs even for a mirror match, with separate view and animation clocks.
         public void Turntable(string id, int side, float yaw, float seconds, float inspection)
         {
+            RenderPose(id,side,yaw,seconds,inspection,false);
+        }
+
+        internal void CoverPose(string id,int side,float yaw,float seconds)
+        {
+            RenderPose(id,side,yaw,seconds,0,true);
+        }
+
+        void RenderPose(string id,int side,float yaw,float seconds,float inspection,bool cover)
+        {
             if (!actors.TryGetValue(id, out var actor) || !framing.TryGetValue(id, out var span)) return;
             if (lens == null)
             {
@@ -250,9 +260,18 @@ namespace DollFight
                 target.y = floor + span.x + span.y*.035f*(1-inspection);
                 var view=Quaternion.Euler(0,yaw,0)*new Vector3(side==0?.52f:-.52f,.023f,1).normalized;
                 float scale=Mathf.LerpUnclamped(1f,1.32f,inspection);
+                if(cover)
+                {
+                    // Anchor the composition on the eyes, leaving the lower
+                    // half outside the frame. The camera still orbits a 3D rig.
+                    target=Vector3.Lerp(target,b[4].position,.82f);
+                    target.y=floor+span.y*.581f;
+                    view.y=-.052f;
+                    scale=.79f;
+                }
                 lens.transform.position=target+view*(span.y*.5f*scale/Mathf.Tan(12*Mathf.Deg2Rad));
                 lens.transform.LookAt(target);
-                studio.Render(lens, tables[side]);
+                studio.Render(lens, tables[side],poster:cover);
                 images[id][side] = tables[side];
             }
             finally { actor.gameObject.SetActive(false); }
@@ -312,12 +331,20 @@ namespace DollFight
             return light;
         }
 
-        public void Render(Camera camera, RenderTexture target, SurfaceAssembly assembly=null, float progress=1)
+        public void Render(Camera camera, RenderTexture target, SurfaceAssembly assembly=null, float progress=1, bool poster=false)
         {
             var oldRim=Shader.GetGlobalVector("_DuelRimDir");
             if (isolated) key.enabled=fill.enabled=back.enabled=true;
+            var previousShadow=Shader.GetGlobalColor("_DuelShadowColor");
+            if(poster)
+            {
+                key.intensity=1.23f;
+                fill.intensity=.39f;
+                back.intensity=1.01f;
+                Shader.SetGlobalColor("_DuelShadowColor",new Color(.81f,.66f,.70f));
+            }
             var rotation=camera.transform.rotation;
-            key.transform.rotation=rotation*Quaternion.Euler(21,-30,0);
+            key.transform.rotation=rotation*(poster?Quaternion.Euler(15,-12,0):Quaternion.Euler(21,-30,0));
             fill.transform.rotation=rotation*Quaternion.Euler(8,48,0);
             back.transform.rotation=rotation*Quaternion.Euler(15,155,0);
             Shader.SetGlobalVector("_DuelRimDir",-back.transform.forward);
@@ -333,6 +360,11 @@ namespace DollFight
             }
             finally
             {
+                if(poster)
+                {
+                    key.intensity=.96f; fill.intensity=.26f; back.intensity=.88f;
+                    Shader.SetGlobalColor("_DuelShadowColor",previousShadow);
+                }
                 if (isolated)
                 {
                     key.enabled=fill.enabled=back.enabled=false;

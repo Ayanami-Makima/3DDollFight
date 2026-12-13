@@ -19,7 +19,7 @@ $work = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath())
 try {
     $baker = Join-Path $work.FullName 'Brand.exe'
     $icon = Join-Path $work.FullName 'DollFight.ico'
-    & $csc /nologo /target:winexe /optimize+ $references "/out:$baker" $crane (Join-Path $PSScriptRoot 'Brand.cs') (Join-Path $PSScriptRoot 'DuelPrint.cs')
+    & $csc /nologo /target:winexe /optimize+ $references "/out:$baker" $crane (Join-Path $PSScriptRoot 'Brand.cs') (Join-Path $PSScriptRoot 'DuelPrint.cs') (Join-Path $PSScriptRoot 'PaperPrint.cs')
     if ($LASTEXITCODE) { throw 'Brand compilation failed' }
     $process = Start-Process -FilePath $baker -ArgumentList ('"' + $art + '" "' + $icon + '"') -Wait -PassThru -WindowStyle Hidden
     if ($process.ExitCode) { throw 'Artwork generation failed' }

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace DollFight
 {
-    // The arena or fighter carries the page. The same folded star marks focus, confirmation and the scan seam.
+    // Printed layers shared by the menu, round verdict and match podium.
     // All coordinates are on a 1920x1080 safe canvas. The artwork bleeds to the device edges.
     internal sealed class FoyerArt : IDisposable
     {
@@ -39,12 +39,53 @@ namespace DollFight
             battleFace=Resources.Load<Font>("DollFight/Fonts/BarlowCondensed-ExtraBoldItalic");
         readonly GUIStyle style = new GUIStyle { clipping = TextClipping.Overflow, wordWrap = false };
         readonly GUIContent content = new GUIContent();
-        readonly Texture2D[] brand = new Texture2D[4];
-        public Texture Key => brand[0] ?? (brand[0] = Load("KeyArt"));
+        readonly Texture2D[] brand = new Texture2D[6];
+        public Texture Sky => brand[0] ?? (brand[0] = Load("Valley"));
         public Texture Logo => brand[1] ?? (brand[1] = Load("Wordmark"));
         public Texture Mark => brand[2] ?? (brand[2] = Load("Mark"));
 
         public Texture Flight => brand[3] ?? (brand[3] = Load("Flight"));
+        public Texture Ridge => brand[4] ?? (brand[4]=Load("Ridge"));
+        public Texture Silk => brand[5] ?? (brand[5]=Load("Silk"));
+        public static readonly Rect Disc = new Rect(4,4,496,496);
+        public static readonly Rect MapleBranch = new Rect(515,3,506,347);
+        public static readonly Rect Swipe = new Rect(509,354,512,145);
+        public static readonly Rect Banner = new Rect(1,849,803,174);
+        public static readonly Rect Victory = new Rect(5,504,1016,182);
+        public static readonly Rect Drawn = new Rect(3,697,495,145);
+        public static readonly Rect Wins = new Rect(508,697,513,145);
+
+        public void Print(Rect target,Rect tile,Color tint,float rotation=0)
+        {
+            if(tint.a<=.001f || target.width<.01f || !Silk) return;
+            var saved=GUI.color;
+            var matrix=GUI.matrix;
+            if(rotation!=0) GUI.matrix=DuelUiArt.RotateLocal(matrix,target.center,rotation);
+            GUI.color=saved*tint;
+            GUI.DrawTextureWithTexCoords(target,Silk,
+                new Rect(tile.x/1024,1-tile.yMax/1024,tile.width/1024,tile.height/1024));
+            GUI.matrix=matrix;
+            GUI.color=saved;
+        }
+
+        public void Leaves(Rect field,float t,float strength,float wind,int count)
+        {
+            if (!DuelParticleDirector.Enabled || strength<=0) return;
+            for(int i=0;i<count;i++)
+            {
+                float z=Noise(17+i),v=t*(.051f+.048f*z);
+                float fall=Mathf.Repeat(Noise(50+i)+v,1);
+                float wave=t*(1.4f+z)+i*5;
+                float u=Mathf.Repeat(Noise(221+i)-v*.58f+.026f*Mathf.Cos(wave)-wind*(.36f+.63f*z),1);
+                float x=field.x+u*field.width;
+                float y=field.y+field.height*fall+19*Mathf.Sin(wave);
+                float size=14+58*z*z*z;
+                float a=strength*Mathf.Min(1,Mathf.Sin(fall*Mathf.PI)*5)*Mathf.Min(1,Mathf.Sin(u*Mathf.PI)*8);
+                Print(Center(x,y,size,size*(.25f+.64f*Mathf.Abs(Mathf.Cos(wave)))),
+                    new Rect(i%3==0?909:800,894,109,96),Alpha(Color.white,a),38*wave+wind*179);
+            }
+        }
+
         public void Bird(float x,float y,float size,float time,float opacity)
         {
             if (opacity<=.001f) return;
@@ -52,7 +93,7 @@ namespace DollFight
             var box=Center(x,y-7*Mathf.Cos(time*5.15f),size,size);
             if (!Flight) { Draw(box,Mark,Alpha(Color.white,opacity)); return; }
             var saved=GUI.color;
-            GUI.color=Alpha(Color.white,opacity);
+            GUI.color=saved*Alpha(Color.white,opacity);
             GUI.DrawTextureWithTexCoords(box,Flight,new Rect((frame%8)/8f,(3-frame/8)/4f,1/8f,1/4f));
             GUI.color=saved;
         }

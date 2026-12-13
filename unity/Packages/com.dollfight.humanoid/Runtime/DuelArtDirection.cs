@@ -11,6 +11,7 @@ namespace DollFight
     {
         readonly List<Object> owned = new List<Object>();
         readonly RenderTexture[] portraits = new RenderTexture[2];
+        readonly RenderTexture[] podium = new RenderTexture[2];
         readonly Transform[,] shadows = new Transform[2, 2];
         readonly Material[,] shadowMaterials = new Material[2, 2];
         readonly Transform[] primaryShadows = new Transform[2];
@@ -46,6 +47,7 @@ namespace DollFight
         bool portraitCaptureStarted;
         bool splatContactShadows;
 
+        public Texture Podium(int player) => player >= 0 && player < podium.Length ? podium[player] : null;
         public Texture Portrait(int player) => player >= 0 && player < portraits.Length ? portraits[player] : null;
 
         public void Initialize(DollFightDemo owner, Shader surface, Shader unlit)
@@ -737,6 +739,19 @@ namespace DollFight
                     portraits[p] = new RenderTexture(320, 400, 24, RenderTextureFormat.ARGB32)
                     { name = "P" + (p + 1) + " transparent portrait", antiAliasing = 4, useMipMap = true, filterMode = FilterMode.Trilinear };
                     portraits[p].Create(); studio.Render(camera,portraits[p]);
+
+                    // A separate three-quarter composition for the final screen.
+                    // Never zoom a cropped HUD headshot or re-pose live players.
+                    float height=Mathf.Max(.72f,head.y-Mathf.Min(actor.Bones[13].position.y,actor.Bones[17].position.y));
+                    target=head-Vector3.up*(height*.105f);
+                    camera.aspect=1;
+                    camera.farClipPlane=12;
+                    camera.fieldOfView=29;
+                    camera.transform.position=target+(facing+side*.54f-Vector3.up*.052f).normalized*(height*2.17f);
+                    camera.transform.LookAt(target);
+                    podium[p]=new RenderTexture(1024,1024,24,RenderTextureFormat.ARGB32)
+                        { name="P"+(p+1)+" podium",antiAliasing=2,filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp };
+                    podium[p].Create(); studio.Render(camera,podium[p],poster:true);
                 }
             }
             finally { camera.targetTexture = null; RenderTexture.active = previousActive; Destroy(cameraObject); }
@@ -747,6 +762,7 @@ namespace DollFight
             if (feedback != null) { feedback.Impacted -= OnImpact; feedback.Cleared -= OnCleared; }
             StopAllCoroutines();
             foreach (var portrait in portraits) if (portrait != null) { portrait.Release(); Destroy(portrait); }
+            foreach (var hero in podium) if (hero != null) { hero.Release(); Destroy(hero); }
             foreach (var item in owned) if (item != null) Destroy(item);
             if (artRoot != null) Destroy(artRoot.gameObject);
         }

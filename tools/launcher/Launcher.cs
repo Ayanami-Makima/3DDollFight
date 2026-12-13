@@ -21,9 +21,20 @@ sealed class LaunchWindow : Window
     IntPtr playerWindow;
     double closingAt = -1, coveredAt = -1, openingAt = -1, shownAt = -1;
     bool done, leaveRunning;
-    const double CloseDuration = .29, OpenDuration = .54;
-    static readonly Brush Ink = new SolidColorBrush(Color.FromRgb(6,13,26));
-    static readonly Brush Blue = new SolidColorBrush(Color.FromRgb(16,31,52));
+    const double CloseDuration = .82, OpenDuration = .94;
+    static readonly Brush Lacquer=Fold(0x7d1823,0xe23523,0xff7541);
+    static readonly Brush Carmine=Fold(0xe63424,0x971527,0x59122a);
+    static readonly Brush Paper=Fold(0xe8c696,0xfff4d8,0xfffbee);
+    static readonly Brush Ochre=Fold(0xbd663a,0xffc55e,0xfff4cc);
+    static readonly Brush Ink=Fold(0x0d182c,0x22354a,0x162133);
+    static readonly Brush Tide=Fold(0x325361,0x192e45,0x0e192d);
+    static Color Rgb(int c) { return Color.FromRgb((byte)(c>>16),(byte)(c>>8),(byte)c); }
+    static Brush Fold(int a,int b,int c)
+    {
+        var paint=new LinearGradientBrush(Rgb(a),Rgb(c),22);
+        paint.GradientStops.Add(new GradientStop(Rgb(b),.52));
+        paint.Freeze(); return paint;
+    }
     [DllImport("user32.dll",SetLastError=true)] static extern int SetWindowRgn(IntPtr h,IntPtr region,bool repaint);
     delegate bool VisitWindow(IntPtr h,IntPtr extra);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr handle);
@@ -180,52 +191,107 @@ sealed class LaunchWindow : Window
         if(coveredAt<0 && closingAt>=0 && time-closingAt>=CloseDuration)
             coveredAt=time;
     }
-    static void Field(DrawingContext dc,double x,double y,double r,Brush brush,bool hole)
+    static void Panel(DrawingContext dc,Brush paint,double x,double y,double a,double b,double u,double v)
     {
-        var g=new StreamGeometry {FillRule=FillRule.EvenOdd};
+        var g=new StreamGeometry();
         using(var p=g.Open())
         {
-            if(hole)
-            {
-                p.BeginFigure(new Point(-1,-1),true,true);
-                p.LineTo(new Point(x*2+1,-1),true,false);
-                p.LineTo(new Point(x*2+1,y*2+1),true,false);
-                p.LineTo(new Point(-1,y*2+1),true,false);
-            }
-            p.BeginFigure(new Point(x+r*.16,y-r),true,true);
-            p.LineTo(new Point(x+r*1.6,y),true,false);
-            p.LineTo(new Point(x-r*.16,y+r),true,false);
-            p.LineTo(new Point(x-r*1.6,y),true,false);
+            p.BeginFigure(new Point(x,y),true,true);
+            p.LineTo(new Point(a,b),true,false);
+            p.LineTo(new Point(u,v),true,false);
         }
-        g.Freeze(); dc.DrawGeometry(brush,null,g);
+        g.Freeze(); dc.DrawGeometry(paint,null,g);
     }
+
+    // Both leaves overlap at the crease until the player's first live frames
+    // have arrived. The smaller facets follow the bend at different speeds.
+    static void Leaf(DrawingContext dc,double r,double lift,double turn,bool upper)
+    {
+        double sign=upper?-1:1;
+        double corner=upper?.24:-.31;
+        double hinge=.18*Math.Sin(turn*1.7);
+        dc.PushTransform(new TranslateTransform(sign*lift*.24,sign*lift));
+        dc.PushTransform(new ScaleTransform(r,sign*r));
+        double seam=-1.6/r;
+        Panel(dc,upper?Paper:Ink,-1.5,seam,1.5,seam,corner,1);
+        Panel(dc,upper?Ochre:Tide,-1.5,0,hinge-.21,0,corner,1);
+        Panel(dc,upper?Lacquer:Paper,-1.5,0,hinge-.38,0,corner,1);
+        Panel(dc,upper?Carmine:Ochre,-1.5,0,hinge-.38,0,hinge-.05,.44);
+        Panel(dc,upper?Ink:Lacquer,hinge+.24,0,1.5,0,corner,1);
+        Panel(dc,upper?Tide:Carmine,hinge+.24,0,1.5,0,hinge+.51,.42);
+        Panel(dc,upper?Ochre:Paper,hinge+.44,0,1.5,0,hinge+.43,.033);
+        Panel(dc,upper?Paper:Lacquer,-1.5,0,hinge,0,hinge-.02,.045);
+        Panel(dc,upper?Lacquer:Ochre,hinge-.33,0,hinge+.12,0,hinge+.04,.134);
+        dc.Pop(); dc.Pop();
+    }
+
     internal void DrawOpening(DrawingContext dc,double time,double w,double h,double closing,double opening)
     {
+        if(w<=0 || h<=0) return;
+        double t=closing<0?0:Clamp((time-closing)/CloseDuration);
+        double u=opening<0?0:Clamp((time-opening)/OpenDuration);
+        double diagonal=Math.Sqrt(w*w+h*h);
+        double fold=Ease(t);
+        double lift=Ease(u);
+        double phase=time*.82;
+        double arc=2*Math.PI*phase;
+        double beat=8*Math.Cos(arc);
         double x=w*.5,y=h*.5;
-        double close=closing<0?0:Ease((time-closing)/CloseDuration);
-        double open=opening<0?0:1-Math.Pow(1-Clamp((time-opening)/OpenDuration),3);
-        double radius=x*.79+y*1.36;
-        if(close>0)
+        // The vertex follows the crane through its short anticipation arc.
+        double dip=Math.Sin(t*Math.PI);
+        double dx=-dip*.043*Math.Min(w,h)+6*Math.Sin(time*2.3)*(1-fold);
+        double dy=dip*.027*Math.Min(w,h)-beat*(1-fold);
+        if(t>0)
         {
-            if(open==0)
+            double r=diagonal*.78*Math.Pow(fold,1.8);
+            if(r>.5)
             {
-                Field(dc,x,y,radius*close,Blue,false);
-                Field(dc,x,y,radius*Math.Pow(close,1.6),Ink,false);
-            }
-            else
-            {
-                Field(dc,x,y,radius*open,Blue,true);
-                Field(dc,x,y,radius*Math.Min(1,open*1.24),Ink,true);
+                // In local coordinates the diamond is |x|/1.5 + |y| <= r.
+                // The whole display fits inside for any rotation at full fold.
+                double drift=Math.Sin((time-closing)*1.82);
+                dc.PushTransform(new TranslateTransform(x+dx,y+dy));
+                dc.PushTransform(new RotateTransform(-33+14*fold+5*drift+9*lift));
+                double separation=lift*(diagonal*.56+4);
+                Leaf(dc,r,separation,t+drift*.42+lift,true);
+                Leaf(dc,r,separation,t+drift*.42+lift,false);
+                dc.Pop(); dc.Pop();
             }
         }
-        double phase=time*.82;
-        double size=(132+9*Math.Sin(phase*Math.PI*2)+close*48)*(1+1.2*open)/256;
-        dc.PushOpacity(Ease(time/.21)*(1-Ease(open*1.7)));
-        dc.PushTransform(new TranslateTransform(x+open*154,y-8*Math.Cos(phase*Math.PI*2)-open*150));
+        // No pause at the hand-off. A short bank carries the same crane up
+        // the crease and out of view while the foreground paper peels back.
+        double flight=u*u;
+        double scale=Math.Min(w,h)/920;
+        double size=(128+8*Math.Sin(arc)+fold*57+flight*180)*scale/256;
+        double flyX=x+dx+w*.83*flight;
+        double flyY=y+dy-h*(.28*u+.56*flight);
+        // Loose tips in the slipstream carry a little of the paper's colour
+        // into the newly exposed picture. All travel ends before the last frame.
+        if(u>0 && u<1)
+        {
+            for(int i=0;i<17;i++)
+            {
+                double f=Clamp((u-i*.019)/.68);
+                if(f<=0 || f>=1) continue;
+                double side=i%2==0?-1:1;
+                double speed=.67+.31*Math.Sin(i*4.4);
+                double px=x+side*speed*f*w*.68;
+                double py=y+side*f*h*(.34*Math.Sin(i*2.3)-.33)-h*.14*f;
+                double angle=i*43+f*186;
+                double k=(3+i%5)*scale*Math.Pow(Math.Sin(Math.PI*f),.72);
+                dc.PushTransform(new TranslateTransform(px,py));
+                dc.PushTransform(new RotateTransform(angle));
+                Panel(dc,i%3==0?Lacquer:Ochre,-k*2,0,0,-k*.78,k*2,0);
+                Panel(dc,i%3==0?Carmine:Paper,-k*2,0,k*.5,k*.44,k*2,0);
+                dc.Pop(); dc.Pop();
+            }
+        }
+        dc.PushOpacity(Ease(time/.24));
+        dc.PushTransform(new TranslateTransform(flyX,flyY));
+        dc.PushTransform(new RotateTransform(7*dip-17*fold+9*Math.Sin(u*Math.PI)));
         dc.PushTransform(new ScaleTransform(size,size));
-        dc.PushTransform(new TranslateTransform(-128,-118));
+        dc.PushTransform(new TranslateTransform(-128,-129));
         PaperCrane.Draw(dc,phase);
-        dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop();
+        dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop();
     }
     // Keep the original command line intact, including quoted paths.
     [STAThread]

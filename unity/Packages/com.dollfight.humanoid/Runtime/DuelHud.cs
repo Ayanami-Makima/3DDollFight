@@ -25,8 +25,8 @@ namespace DollFight
         readonly GUIContent labelContent = new GUIContent();
         DuelArtDirection cachedArt;
         DollFightDemo cachedArtDemo;
-        bool debugOpen, wasFinished;
-        float settingsFade, finishAge, powerSparkClock, victoryPetalClock;
+        bool debugOpen, wasFinished, resultsPrimed;
+        float settingsFade, finishAge, roundAge, powerSparkClock;
 
         public bool SettingsOpen { get; set; }
         public bool DebugOpen { get => debugOpen; set => debugOpen = value; }
@@ -37,7 +37,7 @@ namespace DollFight
         public void Reset(DuelFrame frame)
         {
             for (int i = 0; i < 2; i++) { trail[i] = previous[i] = Value(frame?.health, i); hold[i] = hitFlash[i] = 0; }
-            wasFinished = false; finishAge = 0;
+            wasFinished = false; roundAge = finishAge = 0;
             hudParticles.Clear();
         }
 
@@ -68,6 +68,7 @@ namespace DollFight
                 previous[i] = health;
             }
 
+            roundAge=frame?.roundState=="finished" ? roundAge+Time.unscaledDeltaTime : 0;
             bool finished = frame?.matchState == "finished";
             if (finished && !wasFinished && DuelParticleDirector.Enabled)
             {
@@ -80,7 +81,7 @@ namespace DollFight
 
             if (DuelParticleDirector.Enabled)
             {
-                if (frame != null && frame.power != null)
+                if (!finished && frame != null && frame.power != null)
                 {
                     powerSparkClock += dt * 10f;
                     while (powerSparkClock >= 1f)
@@ -100,22 +101,6 @@ namespace DollFight
                                 hudParticles.Range(4.5f, 9f), hudParticles.Range(.40f, .82f),
                                 Color.Lerp(Gold, new Color(1f, .52f, .14f), hudParticles.Range(0f, .45f)));
                         }
-                    }
-                }
-                if (finished && finishAge < 8f)
-                {
-                    victoryPetalClock += dt * 14f;
-                    Color winTint = frame?.matchWinner >= 0 ? PlayerColor(frame.matchWinner) : Gold;
-                    while (victoryPetalClock >= 1f)
-                    {
-                        victoryPetalClock -= 1f;
-                        bool petal = hudParticles.Range(0f, 1f) < .58f;
-                        hudParticles.Emit(petal ? DuelUiParticles.Kind.Petal : DuelUiParticles.Kind.Sparkle,
-                            new Vector2(hudParticles.Range(120f, 1320f), -16f),
-                            new Vector2(hudParticles.Range(-28f, 28f), hudParticles.Range(55f, 110f)),
-                            hudParticles.Range(7f, 13f), hudParticles.Range(3.2f, 5.5f),
-                            Color.Lerp(winTint, Gold, hudParticles.Range(0f, .55f)),
-                            spin: hudParticles.Range(-90f, 90f));
                     }
                 }
                 hudParticles.Update(dt);
@@ -235,14 +220,15 @@ namespace DollFight
             return $"{whole / 60:00}:{whole % 60:00}";
         }
 
-        bool IsRematchVisible(DollFightDemo demo)
+        const float VerdictHold=1.15f, ButtonsAt=.39f;
+        float ResultAge(DollFightDemo demo,DuelFrame frame)
         {
-            var frame = demo.CurrentFrame;
-            bool finished = demo.LiveMode ? frame?.matchState == "finished" : demo.MatchFinished;
-            if (!finished || frame == null) return false;
-            bool knockout = frame.IsRoundKnockout || (!demo.LiveMode && demo.KnockoutMode);
-            return !(knockout && finishAge < 1.15f);
+            bool knockout=frame.IsRoundKnockout || (!demo.LiveMode && demo.KnockoutMode);
+            return finishAge-(knockout?VerdictHold:0);
         }
+
+        bool IsRematchVisible(DollFightDemo demo) =>
+            demo.MatchFinished && ResultAge(demo,demo.CurrentFrame)>=ButtonsAt;
 
         public void Draw(DollFightDemo demo, Rect arena)
         {
@@ -312,6 +298,12 @@ namespace DollFight
             var frame = demo.CurrentFrame;
             if (frame == null) return;
             if (demo.MatchFinished) { Result(demo, frame); return; }
+            if(!resultsPrimed)
+            {
+                var paper=demo.SelectionScreen.Artwork;
+                _=paper.Silk; _=paper.Ridge;
+                resultsPrimed=true;
+            }
             bool live = demo.LiveMode;
             float countIn = DuelSceneTransition.ReplayCountdown(demo);
             bool ready = countIn>0 || (live && frame.roundState == "ready");
@@ -337,7 +329,7 @@ namespace DollFight
             string clock = waiting || ready ? "" : frame.overtime && demo.LivePartyMode ? "OT" :
                 seconds >= 60 ? Clock(seconds) : Mathf.CeilToInt(Mathf.Max(0,seconds)).ToString("00");
             string title=frame.overtime ? "OVERTIME" : demo.KnockoutMode ? "KNOCKOUT" : "ROUND   "+frame.round;
-            if(!waiting && !ready)
+            if(!waiting && !ready && frame.roundState!="finished")
             {
                 Print(new Rect(623,-1,194,103),new Rect(610,815,219,108),Color.white);
                 bool urgent=seconds<=10 || frame.overtime;
@@ -352,7 +344,7 @@ namespace DollFight
 
             if (frame.roundState == "finished")
             {
-                if (!demo.ShowingRoundKnockout) RoundResult(frame);
+                if (!demo.ShowingRoundKnockout) RoundResult(demo,frame);
                 return;
             }
             if (demo.LivePaused || waiting)
@@ -608,86 +600,254 @@ namespace DollFight
             GUI.color=old;
         }
 
+        static Color Lacquer(int player) => player==0 ? new Color32(225,52,35,255) :
+            player==1 ? new Color32(16,141,178,255) : new Color32(204,143,65,255);
+        static string Slot(int p) => p==0?"P1":"P2";
+
+        static string VerdictReason(DuelFrame frame)
+        {
+            return frame.roundReason switch
+            {
+                "time" => "生命比例领先",
+                "ring_out" => "击出擂台",
+                "sudden_death" => "加时决胜",
+                "double_ko" => "双方同时倒下",
+                "knockout" or "ko" => "击倒获胜",
+                "draw" => "加时平局",
+                _ => string.IsNullOrEmpty(frame.roundLabel)?frame.matchLabel??"":frame.roundLabel
+            };
+        }
+
+        // The same ink plate is visible under the score and the winner. Only
+        // the sweep and portrait move. Scores remain in P1 / P2 reading order.
         void Result(DollFightDemo demo, DuelFrame frame)
         {
-            if (!IsRematchVisible(demo))
+            float age=ResultAge(demo,frame);
+            if(age<0)
             {
-                Impact(frame.roundReason=="double_ko"?"DOUBLE K.O.":"K.O.",finishAge/1.15f,Gold);
+                Impact(frame.roundReason=="double_ko"?"DOUBLE K.O.":"K.O.",finishAge/VerdictHold,Gold);
                 return;
             }
-            var old=GUI.color;
-            float enter=FoyerArt.Out(finishAge/.3f);
-            GUI.color=old*new Color(1,1,1,enter);
-            Fill(screen,Alpha(Ink,.86f));
+            var original=GUI.color;
             var matrix=GUI.matrix;
-            GUI.matrix *= Matrix4x4.Translate(Vector3.up * ((screen.height-810)*.5f));
+            float dy=(screen.height-810)*.5f;
+            GUI.matrix*=Matrix4x4.Translate(Vector3.up*dy);
+            var field=new Rect(screen.x,-dy,screen.width,screen.height);
+            var paper=demo.SelectionScreen.Artwork;
+            float enter=FoyerArt.Ease(age/.24f);
+            float slide=FoyerArt.Out(age/.67f);
+            int who=frame.matchWinner;
+            Color ink=Lacquer(who);
+            GUI.color=original*Alpha(Color.white,enter);
+
+            // Leave a hint of the arena in the lower shadows behind the paper.
+            Fill(field,Alpha(Ink,.91f));
+            DuelUiArt.Draw(new Rect(field.x,field.y,field.width,field.height*.87f),DuelUiArt.Fade,
+                new Color32(31,53,68,193));
+            float cx=341+(slide-1)*262;
+            float sun=620+56*slide;
+            paper.Print(FoyerArt.Center(cx,407,sun,sun),FoyerArt.Disc,ink);
+            paper.Print(FoyerArt.Center(cx-165,473,1162,452),FoyerArt.Banner,Alpha(ink,.77f),-24);
+            paper.Print(FoyerArt.Center(cx-209,469,1254,168),FoyerArt.Banner,Alpha(Gold,.72f),-24);
+            float width=Mathf.Max(1620,field.width+40);
+            DuelUiArt.Draw(new Rect(720-width/2,field.yMax-width*.25f,width,width*.25f),paper.Ridge,Color.white);
+            paper.Print(new Rect(field.x-43,field.y-20,443,304),FoyerArt.MapleBranch,Alpha(Gold,.14f),180);
+            paper.Leaves(field,age,.65f,.12f*(1-slide),26);
+            var studio=ArtDirection(demo);
+            if(who>=0)
+            {
+                float size=Mathf.Max(1038,field.height+135)+117*(1-slide)+14*Mathf.Sin(age*.79f);
+                var hero=FoyerArt.Center(cx-10,468,size,size);
+                var edge=hero;
+                edge.position+=new Vector2(-8,7);
+                DuelUiArt.Draw(edge,studio?.Podium(who),Alpha(Ink,.54f));
+                DuelUiArt.Draw(hero,studio?.Podium(who),Color.white);
+            }
+            else
+            {
+                float size=Mathf.Max(898,field.height+94);
+                for(int p=1;p>=0;p--)
+                    DuelUiArt.Draw(FoyerArt.Center(cx+(p==0?-149:158),412,size,size),studio?.Podium(p),Color.white);
+            }
+            // One broad painted edge carries the left portrait into the dark
+            // scoreboard. It also hides the outer ends of any outstretched arms.
+            float border=701+165*(1-slide);
+            paper.Print(FoyerArt.Center(border+162,396,1545,543),FoyerArt.Banner,Ink,-77);
+            Fill(new Rect(border+159,field.y,Mathf.Max(0,field.xMax-border-159),field.height),Ink);
+            DuelUiArt.Draw(new Rect(720-width*.5f,field.yMax-width*.23f,width,width*.23f),paper.Ridge,Alpha(Color.white,.25f));
+            DuelUiArt.Rotated(new Rect(field.x,field.yMax-241-dy,field.width,241+dy),DuelUiArt.Fade,Alpha(Ink,.81f),180);
+            var dark=Color.Lerp(ink,Ink,.29f);
+            paper.Leaves(new Rect(field.x,field.y,705-field.x,field.height),age+2,.88f,.17f*(1-slide),12);
+
             var left=demo.MatchStats(0); var right=demo.MatchStats(1);
-            var art=ArtDirection(demo);
-            string verdict=frame.matchWinner<0 ? "DRAW" : "P"+(frame.matchWinner+1)+" WINS";
-            Display(new Rect(0,28,1440,136),verdict,111,White,TextAnchor.MiddleCenter);
-            if (frame.wins?.Length==2) Number(new Rect(570,155,300,72),frame.wins[0]+"   –   "+frame.wins[1],64,Gold);
-            Text(new Rect(300,233,840,42),frame.roundLabel,19,Muted,TextAnchor.MiddleCenter);
-            for (int p=0;p<2;p++)
+            float legend=FoyerArt.Out((age-.15f)/.49f);
+            float center=cx-26-159*(1-legend);
+            GUI.color=original*Alpha(Color.white,legend);
+            paper.Print(FoyerArt.Center(center,651,853,202),FoyerArt.Banner,Ink,-7);
+            paper.Print(FoyerArt.Center(center,702,768,115),FoyerArt.Banner,dark,-7);
+            var pose=GUI.matrix;
+            GUI.matrix=DuelUiArt.RotateLocal(pose,new Vector2(center,656),-7);
+            var best=who==0?left:right;
+            string title=who<0 ? "" : best?.Title(true);
+            string name=who<0 ? "P1   /   P2" : Slot(who)+"   "+demo.SelectedCharacter(who).displayName.ToUpperInvariant();
+            Display(FoyerArt.Center(center,641,643,116),name,name.Length>15 ? 62:name.Length>11?77:94,White,TextAnchor.MiddleCenter);
+            string result=VerdictReason(frame);
+            Text(FoyerArt.Center(center,703,640,52),string.IsNullOrEmpty(title)?result:title+"    /    "+result,
+                22,White,TextAnchor.MiddleCenter,true);
+            GUI.matrix=pose;
+
+            float stamp=FoyerArt.Out((age-.08f)/.38f);
+            float x=1025+284*(1-stamp);
+            GUI.color=original*Alpha(Color.white,stamp);
+            paper.Print(FoyerArt.Center(x-11,163,745*stamp,97),FoyerArt.Banner,dark,-4);
+            paper.Print(FoyerArt.Center(x,157,762*stamp,86),FoyerArt.Banner,ink,-4);
+            paper.Print(FoyerArt.Center(x,117,who<0?424:642,120),who<0?FoyerArt.Drawn:FoyerArt.Victory,Color.white,-4);
+
+            float stats=FoyerArt.Out((age-.26f)/.38f);
+            GUI.color=original*Alpha(Color.white,stats);
+            GUI.matrix=pose*Matrix4x4.Translate(Vector3.up*(29*(1-stats)));
+            Score(demo,frame,1025,258);
+            if(left!=null && right!=null)
             {
-                float x=p==0 ? 202:1238;
-                var tint=PlayerColor(p);
-                var portrait=art?.Portrait(p);
-                DuelUiArt.Draw(FoyerArt.Center(x,366,638,745),DuelUiArt.Glow,Alpha(tint,.28f));
-                if (portrait!=null) DuelUiArt.Draw(FoyerArt.Center(x,364,306,380),portrait,Color.white,ScaleMode.ScaleToFit);
-                var stats=p==0?left:right;
-                Display(FoyerArt.Center(x,600,383,74),demo.SelectedCharacter(p).displayName.ToUpperInvariant(),39,White,TextAnchor.MiddleCenter);
-                if (stats!=null) Text(FoyerArt.Center(x,661,362,39),stats.Title(p==frame.matchWinner),22,tint,TextAnchor.MiddleCenter,true);
+                ComparisonRow(336,"总伤害",left.TotalDamage,right.TotalDamage,stats);
+                ComparisonRow(378,"最高连击",left.MaxCombo,right.MaxCombo,stats);
+                ComparisonRow(420,"精准拨挡",left.Parries,right.Parries,stats);
+                ComparisonRow(462,"完美闪避",left.PerfectDodges,right.PerfectDodges,stats);
+                ComparisonRow(504,"头部命中",left.Headshots,right.Headshots,stats);
+                ComparisonRow(546,"破防次数",left.GuardBreaks,right.GuardBreaks,stats);
+                ComparisonRow(588,"出拳命中率",left.PunchAccuracy,right.PunchAccuracy,stats,AccuracyLabel(left),AccuracyLabel(right));
             }
-            if (left!=null && right!=null)
+            else
             {
-                ComparisonRow(298,"最高连击",left.MaxCombo,right.MaxCombo,0);
-                ComparisonRow(342,"精准拨挡",left.Parries,right.Parries,0);
-                ComparisonRow(386,"完美闪避",left.PerfectDodges,right.PerfectDodges,0);
-                ComparisonRow(430,"头部命中",left.Headshots,right.Headshots,0);
-                ComparisonRow(474,"破防次数",left.GuardBreaks,right.GuardBreaks,0);
-                ComparisonRow(518,"总伤害",left.TotalDamage,right.TotalDamage,0);
-                ComparisonRow(562,"出拳命中率",left.PunchAccuracy,right.PunchAccuracy,0,AccuracyLabel(left),AccuracyLabel(right),1);
+                // Older recordings may have no per-player statistics.
+                paper.Bird(1025,433,204,age,1);
+                Text(FoyerArt.Center(1025,553,620,58),result,27,Gold,TextAnchor.MiddleCenter);
             }
-            RematchButton(demo);
+            GUI.matrix=pose;
+            GUI.color=original;
+            if(IsRematchVisible(demo)) RematchButton(demo);
+            GUI.color=original;
             GUI.matrix=matrix;
-            GUI.color=old;
+        }
+
+        void Score(DollFightDemo demo,DuelFrame frame,float center,float y)
+        {
+            bool scored=frame.wins?.Length==2;
+            for(int p=0;p<2;p++)
+            {
+                float dir=p==0?-1:1;
+                string name=demo.SelectedCharacter(p).displayName.ToUpperInvariant();
+                float x=center+dir*192;
+                bool best=frame.matchWinner==p;
+                var paper=demo.SelectionScreen.Artwork;
+                if(best) paper.Print(FoyerArt.Center(x,y-19,109,46),FoyerArt.Swipe,Lacquer(p),-4);
+                Display(FoyerArt.Center(x,y-22,110,45),Slot(p),32,best?White:PlayerColor(p),TextAnchor.MiddleCenter);
+                Display(FoyerArt.Center(x,y+17,229,48),name,name.Length>11 ? 24:31,PlayerLight(p),TextAnchor.MiddleCenter);
+                if(scored) Display(FoyerArt.Center(center+dir*50,y-6,88,107),frame.wins[p].ToString(),90,
+                    best?Gold:White,TextAnchor.MiddleCenter);
+            }
+            Display(FoyerArt.Center(center,y-4,68,69),scored?"–":"VS",scored?54:37,Muted,TextAnchor.MiddleCenter);
         }
 
         void RematchButton(DollFightDemo demo)
         {
-            if (Button(new Rect(456,672,249,60),"更换角色    T")) demo.OpenCharacterSelection();
-            if (Button(new Rect(734,672,249,60),"再战一局    R",primary:true)) demo.Restart();
+            var paper=demo.SelectionScreen.Artwork;
+            var frame=demo.CurrentFrame;
+            float u=FoyerArt.Out((ResultAge(demo,frame)-ButtonsAt)/.28f);
+            var old=GUI.color;
+            GUI.color=old*Alpha(Color.white,u);
+            bool change=ResultAction(paper,FoyerArt.Center(851,708,272,86),"更换角色","T",false,u);
+            bool rematch=ResultAction(paper,FoyerArt.Center(1174,708,330,86),"再来一局","R",true,u);
+            GUI.color=old;
+            if(rematch) demo.Restart();
+            else if(change) demo.OpenCharacterSelection();
+        }
+
+        bool ResultAction(FoyerArt paper,Rect rect,string action,string key,bool primary,float reveal)
+        {
+            bool chosen=GUI.Button(rect,GUIContent.none,GUIStyle.none);
+            if(!IsRepaint) return chosen;
+            bool focus=GUI.enabled && rect.Contains(Event.current.mousePosition);
+            float dx=focus?9:0;
+            float x=rect.center.x,y=rect.center.y;
+            var face=primary||focus?Ink:White;
+            float w=(rect.width+22+dx)*reveal;
+            if(primary)
+                paper.Print(FoyerArt.Center(x-8,y+6,w+10,107),FoyerArt.Swipe,new Color32(203,60,27,255),-2);
+            paper.Print(FoyerArt.Center(x,y,w,112),FoyerArt.Swipe,
+                focus?White:primary?Gold:new Color32(42,61,79,255),-1);
+            var old=GUI.color;
+            GUI.color=old*Alpha(Color.white,FoyerArt.Ease((reveal-.51f)/.48f));
+            Text(FoyerArt.Center(x-19,y,rect.width-74,60),action,primary?30:25,face,TextAnchor.MiddleCenter,true);
+            Display(FoyerArt.Center(x+(primary?81:69)+dx,y-1,44,48),key,28,Alpha(face,.75f),TextAnchor.MiddleCenter);
+            if(primary) FoyerArt.Chevron(x+112+dx,y,9,1,face);
+            GUI.color=old;
+            return chosen;
         }
 
         static string AccuracyLabel(DuelMatchStats stats) => stats.PunchAttempts == 0
             ? "未出拳"
-            : $"{Mathf.RoundToInt(stats.PunchAccuracy * 100f)}% ({stats.PunchHits}/{stats.PunchAttempts})";
+            : $"{Mathf.RoundToInt(stats.PunchAccuracy*100f)}% ({stats.PunchHits}/{stats.PunchAttempts})";
 
-        void ComparisonRow(float y, string name, float left, float right, int leftPlayer,
-            string leftLabel = null, string rightLabel = null, float scale = 0)
+        void ComparisonRow(float y,string name,float left,float right,float u,string labelL=null,string labelR=null)
         {
-            float maximum = scale > 0 ? scale : Mathf.Max(1f, Mathf.Max(left, right));
-            float leftWidth = 154f * Mathf.Clamp01(left / maximum);
-            float rightWidth = 154f * Mathf.Clamp01(right / maximum);
-            float barY = y + 14;
-            Fill(new Rect(500, barY, 154, 6), Alpha(White, .14f));
-            Fill(new Rect(786, barY, 154, 6), Alpha(White, .14f));
-            if (leftWidth > 0) Fill(new Rect(654 - leftWidth, barY, leftWidth, 6), PlayerColor(leftPlayer));
-            if (rightWidth > 0) Fill(new Rect(786, barY, rightWidth, 6), PlayerColor(1 - leftPlayer));
-            Text(new Rect(655, y, 130, 33), name, 17, White, TextAnchor.MiddleCenter);
-            Text(new Rect(375, y, 115, 33), leftLabel ?? left.ToString("0"), leftLabel == null ? 21 : 15,
-                PlayerLight(leftPlayer), TextAnchor.MiddleRight, true);
-            Text(new Rect(950, y, 115, 33), rightLabel ?? right.ToString("0"), rightLabel == null ? 21 : 15,
-                PlayerLight(1 - leftPlayer), TextAnchor.MiddleLeft, true);
+            float max=labelL!=null ? 1 : Mathf.Max(1,Mathf.Max(left,right));
+            for(int p=0;p<2;p++)
+            {
+                int dir=p==0?-1:1;
+                float value=p==0?left:right;
+                float tx=1025+dir*198;
+                float w=121*Mathf.Clamp01(value/max)*u;
+                float edge=1025+dir*76;
+                Fill(FoyerArt.Center(edge+dir*60.5f,y,121,3),Alpha(Muted,.13f));
+                if(w>0) Slash(FoyerArt.Center(edge+dir*w*.5f,y,w,6),PlayerColor(p),Mathf.Min(3,w*.5f));
+                var box=FoyerArt.Center(tx+dir*70,y,120,39);
+                var align=p==0?TextAnchor.MiddleRight:TextAnchor.MiddleLeft;
+                string custom=p==0?labelL:labelR;
+                if(custom==null) Number(box,value.ToString("0"),29,PlayerLight(p),align);
+                else Text(box,custom,17,PlayerLight(p),align);
+            }
+            Text(FoyerArt.Center(1025,y,140,40),name,20,White,TextAnchor.MiddleCenter);
         }
 
-        void RoundResult(DuelFrame frame)
+        void RoundResult(DollFightDemo demo,DuelFrame frame)
         {
-            Fill(screen,Alpha(Ink,.4f));
-            string verdict = frame.roundReason=="double_ko" ? "DOUBLE K.O." :
-                frame.roundWinner<0 ? "DRAW" : "P"+(frame.roundWinner+1)+" WINS";
-            Display(new Rect(0,240,1440,198),verdict,145,White,TextAnchor.MiddleCenter);
-            Text(new Rect(0,460,1440,55),frame.roundLabel,27,Gold,TextAnchor.MiddleCenter,true);
+            float age=Mathf.Max(0,roundAge-(frame.IsRoundKnockout?DuelCameraDirector.RoundKnockoutSeconds:0));
+            float appear=FoyerArt.Out(age/.31f);
+            float trail=FoyerArt.Out((age-.09f)/.32f);
+            float release=demo.LiveMode?FoyerArt.Ease(1-frame.roundRemaining/.25f):0;
+            float vis=appear*(1-release);
+            if(vis<.001f) return;
+            var paper=demo.SelectionScreen.Artwork;
+            int p=frame.roundWinner;
+            Color accent=Lacquer(p);
+            float dir=p==1?-1:1;
+            var old=GUI.color;
+            var matrix=GUI.matrix;
+            GUI.color=old*Alpha(Color.white,vis);
+            Fill(screen,Alpha(Ink,.23f));
+            float x=720+dir*(431*(appear-1)+211*release);
+            float y=screen.center.y-11;
+            GUI.matrix=DuelUiArt.RotateLocal(matrix,new Vector2(x,y),-5);
+            paper.Print(FoyerArt.Center(x-27*dir,y+21,1297*appear,247),FoyerArt.Banner,accent,-3);
+            paper.Print(FoyerArt.Center(x,y,1210*appear,264),FoyerArt.Banner,Ink);
+            paper.Print(FoyerArt.Center(x+91*dir,y-82,833*appear,35),FoyerArt.Banner,Gold);
+            if(p<0)
+                paper.Print(FoyerArt.Center(x,y,410,122),FoyerArt.Drawn,Color.white);
+            else
+            {
+                Display(FoyerArt.Center(x-215,y-14,221,186),Slot(p),164,PlayerLight(p),TextAnchor.MiddleCenter);
+                paper.Print(FoyerArt.Center(x+78,y-6,427,123),FoyerArt.Wins,Color.white);
+            }
+            GUI.matrix=matrix;
+            GUI.color=old*Alpha(Color.white,trail*(1-release));
+            string score=frame.wins?.Length==2 ? frame.wins[0]+"  –  "+frame.wins[1] : "";
+            float ty=y+142+14*(1-trail);
+            paper.Print(FoyerArt.Center(720,ty,717*trail,96),FoyerArt.Banner,Alpha(Ink,.9f));
+            string sub=p<0?frame.roundLabel:demo.SelectedCharacter(p).displayName+"   /   "+VerdictReason(frame);
+            Display(FoyerArt.Center(502,ty,132,62),score,41,Gold,TextAnchor.MiddleCenter);
+            Text(FoyerArt.Center(779,ty,458,49),sub,sub?.Length>24?18:22,White,TextAnchor.MiddleCenter,true);
+            GUI.color=old;
         }
 
         void Loading(DollFightDemo demo, float viewH)

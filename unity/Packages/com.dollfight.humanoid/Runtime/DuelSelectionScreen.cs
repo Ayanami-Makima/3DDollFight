@@ -19,12 +19,15 @@ namespace DollFight
         static readonly Rect NextButton = new Rect(1515, 898, 302, 84);
         static readonly Rect StartButton = Center(960, 948, 300, 86);
         static readonly Rect ExitButton = new Rect(1780, 40, 84, 84);
-        static readonly Rect PlayButton = Center(960,775,380,88);
+        static readonly Rect PlayButton = Center(467,786,392,106);
         readonly Rect[] places = new Rect[StageCatalog.All.Count];
         DollFightDemo demo;
         CharacterCatalog catalog;
         SelectionPortraits portraits;
         FoyerArt art;
+        internal FoyerArt Artwork => art ??= new FoyerArt();
+        float coverClock, coverHover;
+        Vector2 wind;
         StageVisit visit;
         readonly float[] inspection=new float[2], readyZoom=new float[2];
         float age, clock, slide, previousSlide, draggingOffset, clickTime, lastWheel;
@@ -118,7 +121,7 @@ namespace DollFight
             // Warm actual menu assets, including the isolated 3D turntables.
             // Cameras that have no player in view must never stall the title.
             var preview=Venue(stageIndex);
-            var artwork=art.Key; var logo=art.Logo; var paper=art.Flight;
+            _ = art.Sky; _ = art.Logo; _ = art.Flight; _ = art.Ridge; _ = art.Silk;
             if (TitlePage) PaintVenue(0,true);
             while(!demo.Ready || !demo.EnvironmentReady || !PortraitsReady)
             {
@@ -131,11 +134,9 @@ namespace DollFight
             }
             if (TitlePage)
             {
-                for(int p=0;p<2;p++)
-                {
-                    portraits.Turntable(SelectedCharacterId(p),p,0,0,0);
-                    yield return null;
-                }
+                PoseCover(0);
+                yield return null;
+                PoseCover(1);
             }
             primed=true;
             var presented=new WaitForEndOfFrame();
@@ -438,9 +439,32 @@ namespace DollFight
             }
         }
 
+        // Curated moments in the same CMU takes as the selection studio.
+        // Keep the cast independent from a previous match's picks.
+        string Lead(int side) => catalog.Characters[Mathf.Min(side,catalog.Characters.Count-1)].id;
+
+        void PoseCover(int side)
+        {
+            float t=coverClock;
+            if(side==0)
+                portraits.CoverPose(Lead(0),0,-54+5*Mathf.Sin(.53f*t)+wind.x*5,.185f+.071f*Mathf.Sin(1.45f*t));
+            else
+                portraits.CoverPose(Lead(1),1,63+4*Mathf.Sin(.61f*t+1)+wind.x*5,.43f+.116f*Mathf.Sin(1.36f*t));
+        }
+
         void LateUpdate()
         {
-            if (!IsOpen || (TitlePage && !turningPage)) return;
+            if (!IsOpen) return;
+            if((TitlePage || (turningPage && destination==Page.Title)) && StartReady)
+            {
+                float delta=Mathf.Min(Time.unscaledDeltaTime,.06f);
+                coverClock+=delta;
+                Vector2 aim=Vector2.ClampMagnitude((Pointer-new Vector2(960,540))/760,1);
+                wind=Vector2.Lerp(wind,aim,1-Mathf.Exp(-4*delta));
+                coverHover=Mathf.MoveTowards(coverHover,PlayButton.Contains(Pointer)?1:0,delta*6);
+                for(int p=0;p<2;p++) PoseCover(p);
+            }
+            if(TitlePage && !turningPage) return;
             bool showingCast=CharactersPage || (turningPage && destination==Page.Fighters);
             PaintVenue(slide+draggingOffset,showingCast);
             if (!showingCast || portraits == null) return;
@@ -480,8 +504,8 @@ namespace DollFight
                     if(PortraitError!=null) art.Label(Center(960,680,900,72),"角色资源加载失败",32,Ivory);
                     return;
                 }
-                // The title pushes into the horizon. The cast steps in front of
-                // the same moving stage while its depth of field changes.
+                // Peel the cover off the stage. The cast steps in front of
+                // that same camera when the player confirms a venue.
                 bool cover=TitlePage || (turningPage && destination==Page.Title);
                 bool cast=CharactersPage || (turningPage && destination==Page.Fighters);
                 float t=TurnProgress;
@@ -515,32 +539,63 @@ namespace DollFight
 
         void Cover(float t)
         {
-            float z=(1+.017f*(.5f-.5f*Mathf.Cos(age*.51f)))*(1+.36f*t);
-            var transform=GUI.matrix;
-            GUI.matrix=transform*Matrix4x4.Translate(new Vector3(0,-t*197,0));
-            Backdrop(art.Key,z);
             var full=FoyerArt.Canvas;
-            float k=Mathf.Max(full.width/1920,full.height/1080)*z;
-            float sun=540+394*k;
-            Draw(Center(973,sun,530,96),DuelUiArt.Glow,Alpha(Amber,.27f+.11f*Mathf.Sin(age*2.3f)));
-            for(int j=0;j<19;++j)
+            float time=coverClock, drift=Mathf.Sin(time*.59f);
+            float zoom=1+.013f*drift+.29f*t;
+            float dx=wind.x*20+drift*6,dy=wind.y*10;
+            var paper=new Color32(255,241,212,255);
+            var red=new Color32(226,51,33,255);
+            var blue=new Color32(18,33,50,255);
+            Fill(full,paper);
+            Backdrop(art.Sky,1.05f*zoom,-dx*.4f);
+            float r=913*zoom;
+            art.Print(Center(1367+dx*.46f+380*t,555+dy*.62f-t*44,r,r),Disc,red);
+            float edge=full.yMin-8+dy*.46f;
+            art.Print(new Rect(full.xMax-560+dx*.6f,edge,621,426),MapleBranch,Color.white);
+            art.Leaves(full,time,.69f,t,28);
+            float fade=1-Ease(t/.92f);
+            var matrix=GUI.matrix;
+            for(int p=1;p>=0;p--)
             {
-                float wave=Mathf.Repeat(Noise(j)+age*.095f,1);
-                Draw(Center(973+18*Mathf.Sin(8*wave+j),sun+55+wave*132,23+46*Noise(199+j),3),DuelUiArt.Glow,
-                    Alpha(Ivory,.58f*Mathf.Sin(Mathf.PI*wave)));
+                float size=Mathf.Max(p==0?1510:1360,full.yMax+78)*(1+.1f*t);
+                float x=(p==0?1110:1547)+(p==0?1.42f:.87f)*dx+(p==0?423:700)*t;
+                float y=(p==0?-63:-69)+dy*(p==0?1.47f:.73f)-t*210;
+                var pose=portraits.Get(Lead(p),p);
+                var box=new Rect(x-size*.5f,y,size,size);
+                var shadow=box;
+                shadow.position+=new Vector2(-7,7);
+                Draw(shadow,pose,Alpha(blue,.33f*fade));
+                Draw(box,pose,Alpha(Color.white,fade));
             }
-            float fade=1-Ease(t/.61f);
-            float width=749*(1+.16f*t);
-            if(art.Logo) Draw(Center(960,396-96*t,width,width*2/3),art.Logo,Alpha(Color.white,fade));
-            else art.Display(Center(960,418,900,200),"DOLL FIGHT",105,Alpha(Ivory,fade));
-            Embers(clock,48,.76f*fade);
-            GUI.matrix=transform;
-            if (t>.001f) return;
-            art.Action(PlayButton,"点击开始");
-            var x=ExitButton.center;
-            var exit=ExitButton.Contains(Pointer) ? Amber : Alpha(Ivory,.79f);
-            Stroke(x-new Vector2(12,12),x+new Vector2(12,12),2.5f,exit);
-            Stroke(x+new Vector2(-12,12),x+new Vector2(12,-12),2.5f,exit);
+
+            float span=Mathf.Max(full.width+174,2120);
+            Draw(new Rect(960-span*.5f+dx*2,full.yMax-span*.25f+54+168*t,span,span*.25f),art.Ridge,Color.white);
+            art.Leaves(full,time*.91f+.5f,.88f*fade,t,11);
+
+            float push=1-Ease(t/.62f);
+            GUI.matrix=matrix*Matrix4x4.Translate(new Vector3(-t*675-dx*.22f,-t*59-dy*.25f,0));
+            var logo=Center(468,413,882,573);
+            if(art.Logo) Draw(logo,art.Logo,Alpha(Color.white,push));
+            else art.Label(logo,"DOLL FIGHT",151,blue,battle:true);
+            float hover=Ease(coverHover);
+            float beat=.5f+.5f*Mathf.Sin(time*2.81f);
+            float cx=PlayButton.center.x, cy=PlayButton.center.y;
+            art.Print(Center(cx-9,cy+5,413+24*hover,113),Swipe,Alpha(red,push),-2);
+            art.Print(Center(cx+4,cy,380+40*hover,102),Swipe,Alpha(Color.Lerp(blue,red,hover),push));
+            art.Bird(cx-121-4*hover,cy,65,time,push);
+            art.Label(Center(cx+4,cy-1,230,75),"点 击 开 始",33,Alpha(Ivory,push),bold:true);
+            Chevron(cx+122+6*beat+11*hover,cy-2,10,1,Alpha(Amber,push));
+            GUI.matrix=matrix;
+            if(t>0) return;
+            var point=ExitButton.center;
+            art.Print(Center(point.x,point.y,110,80),Swipe,Alpha(blue,.93f),-9);
+            var exit=ExitButton.Contains(Pointer) ? Amber : Ivory;
+            for(int i=0;i<2;i++)
+            {
+                var d=new Vector2(12,i==0?12:-12);
+                Stroke(point-d,point+d,6,Alpha(Ink,.55f));
+                Stroke(point-d,point+d,3,exit);
+            }
         }
 
         void DrawBack()
@@ -561,15 +616,46 @@ namespace DollFight
             return new Vector2(960+550*Mathf.Sin(slot*.44f),947-109*(1-Mathf.Cos(slot*.44f)));
         }
 
+        // Carry the title's red slash across the live stage. Only draw the
+        // exposed portion so faces never dissolve into the buildings.
+        void RevealStage(Texture scene,float t)
+        {
+            var full=FoyerArt.Canvas;
+            float zoom=Mathf.Max(full.width/scene.width,full.height/scene.height)*(1.01f+.19f*(1-t));
+            var plate=Center(960,540,scene.width*zoom,scene.height*zoom);
+            float margin=full.height*.26f;
+            float seam=Mathf.Lerp(full.xMax+margin,full.x-margin,t);
+            const int strips=48;
+            float step=full.height/strips;
+            for(int i=0;i<strips;i++)
+            {
+                float y=full.y+i*step;
+                float start=Mathf.Max(full.x,seam-(y+step*.5f-540)*.231f);
+                if(start>=full.xMax) continue;
+                float w=full.xMax-start;
+                GUI.DrawTextureWithTexCoords(new Rect(start,y,w,step+.6f),
+                    scene,new Rect((start-plate.x)/plate.width,(plate.yMax-y-step-.6f)/plate.height,
+                        w/plate.width,(step+.6f)/plate.height));
+            }
+            float length=full.height*1.62f;
+            art.Print(Center(seam-31,540,length,215),Banner,new Color32(211,46,30,255),-77);
+            art.Print(Center(seam,540,length,144),Banner,Ink,-77);
+            art.Print(Center(seam+38,540,length,19),Banner,Amber,-77);
+        }
+
         void Stages(float entry,float cast)
         {
             float scroll=slide+draggingOffset;
             Texture backdrop=visit?.View ?? Venue(stageIndex);
             float u=Ease(blend);
-            if(visit!=null && u<1) Backdrop(visit.Outgoing,1.18f,-previousSlide*132*u,entry);
-            Backdrop(backdrop,1.01f+.16f*(1-u)+.11f*(1-entry)+cast*.08f,previousSlide*126*(1-u),u*entry);
+            if(entry<1 && backdrop!=null) RevealStage(backdrop,entry);
+            else
+            {
+                if(visit!=null && u<1) Backdrop(visit.Outgoing,1.18f,-previousSlide*132*u);
+                Backdrop(backdrop,1.01f+.16f*(1-u)+cast*.08f,previousSlide*126*(1-u),u);
+            }
             var oldMatrix=GUI.matrix;
-            float presence=Ease((entry-.3f)/.7f)*(1-Ease(cast/.71f));
+            float presence=Ease((entry-.54f)/.46f)*(1-Ease(cast/.71f));
             // The lamp lies beyond the lens. Drifting shafts cross the stage as it turns.
             var sun=(stageIndex==1 || stageIndex==3) ? new Color(1,.74f,.38f) : new Color(.52f,.77f,1);
             float spot=stageIndex==2 ? 325 : 1390;
