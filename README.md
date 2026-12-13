@@ -1,24 +1,21 @@
-# DOLL FIGHT　·　V4
+# DOLL FIGHT　·　V5
 
-### [▶ 五张地图与对战开场 · 49 秒](https://media.githubusercontent.com/media/PoesisQ/3DDollFight/d162f2836ee1412adef3fb1beccaeccee3387bb6/docs/media/v4/dollfight-v4.mp4)　 [▶ 四名角色大招 · 46 秒](https://media.githubusercontent.com/media/PoesisQ/3DDollFight/d162f2836ee1412adef3fb1beccaeccee3387bb6/docs/media/v4/ultimates.mp4)
+## [▶ 观看 V5 演示　折纸开场与对战结算　·　34 秒](https://media.githubusercontent.com/media/PoesisQ/3DDollFight/db937d0a07002c7d7e1d9a368fcb6eb17efdef84/docs/media/v5/dollfight-v5.mp4)
 
-[![观看 V4 实机演示。星盘石厅逐层成形，双方角色绑定后倒数开战。](docs/media/v4/preview.webp)](https://media.githubusercontent.com/media/PoesisQ/3DDollFight/d162f2836ee1412adef3fb1beccaeccee3387bb6/docs/media/v4/dollfight-v4.mp4)
+[![点击观看完整演示。纸鹤展开，两名角色出现在山水封面上，随后展示回合胜负和整场结算。](docs/media/v5/preview.webp)](https://media.githubusercontent.com/media/PoesisQ/3DDollFight/db937d0a07002c7d7e1d9a368fcb6eb17efdef84/docs/media/v5/dollfight-v5.mp4)
 
-## 五张地图与对战开场
+**00:00** 纸鹤展开　·　**00:08** 选图与选角　·　**00:15** 回合胜负　·　**00:21** 蓝方获胜　·　**00:28** 红方获胜与再战
 
-**00:09** 雾港夜擂　·　**00:12** 余烬钟楼　·　**00:14** 风暴星台　·　**00:17** 星盘石厅　·　**00:20** 临水土俵
+封面上的两名角色由 Unity 实时渲染。对局结束后，按 **R** 再来一局，按 **T** 更换角色。
 
-[观看或下载 720p 原片 · 49 秒](https://media.githubusercontent.com/media/PoesisQ/3DDollFight/d162f2836ee1412adef3fb1beccaeccee3387bb6/docs/media/v4/dollfight-v4.mp4)
+[打开视频文件](docs/media/v5/dollfight-v5.mp4)　·　[启动与换机说明](docs/arcade-selection.md)　·　[回看 V4 地图与大招](https://github.com/PoesisQ/3DDollFight/tree/5a3164f8dbdf0c496f390566c677e9577f1b54b9#readme)　·　[回看 V3](docs/media/v3/README.md)
 
-## 四名角色大招
+<details>
+<summary>演示录制说明</summary>
 
-**00:00** 震地投　·　**00:13** 落岳　·　**00:25** 霜连　·　**00:37** 岚掌
+视频为 720p 静音剪辑。开头用启动器的绘制代码和实测帧时间重现转场，缩短了预加载等待。蓝方胜利由测试程序触发，用于检查胜负展示。红方胜利来自游戏内置对战回放，包含命中统计和点击再战的过程。
 
-[观看或下载 720p 原片 · 46 秒](https://media.githubusercontent.com/media/PoesisQ/3DDollFight/d162f2836ee1412adef3fb1beccaeccee3387bb6/docs/media/v4/ultimates.mp4)
-
-两段视频均为游戏内录制，使用独立的双人骨架回放。测试程序触发大招，命中、扣血及回到对战均由游戏处理。视频无声。
-
-[操作与换机说明](docs/arcade-selection.md)　·　[回看 V3 演示](docs/media/v3/README.md)
+</details>
 
 ## 项目与启动
 
@@ -26,7 +23,7 @@
 
 3D 视觉课程的双人体感格斗项目。我们负责骨骼处理与动作识别，以及 VRM 皮套与全身动作映射。**DollFight Unity v0.10** 接入原生引擎，**Motion Lab v0.9** 保留为浏览器算法实验与对照入口。
 
-双击根目录的 **`DollFight.exe`**。纸鹤振翅时游戏在后台加载，封面展开后即可点击开始。第三版支持[打包与换机验证](docs/arcade-selection.md#换机与打包)，可携带独立的识别运行环境。使用 `DollFight.exe -dollfightReplay` 可以离线体验完整的选场、选角和对战演示。
+双击根目录的 **`DollFight.exe`**。纸鹤振翅时游戏在后台加载，封面展开后即可点击开始。本版支持[打包与换机验证](docs/arcade-selection.md#换机与打包)，可携带独立的识别运行环境。使用 `DollFight.exe -dollfightReplay` 可以离线体验完整的选场、选角和对战演示。
 
 点击封面，滚动或左右拖动切换五座场地。进入选角后，分别点选 P1 和 P2 的头像，拖动模型可以旋转查看。双方都确认后点「开始对战」。双摄模式下，按顺序面向各自的摄像头平举双臂，等绑定提示出现，再回到格斗站姿。**T** 可从对战返回选角。完整操作见[选场和选角说明](docs/arcade-selection.md)，角色资料见[角色目录](docs/character-roster.md)。
 
@@ -134,4 +131,4 @@ Python 3.10.19、uv ≥0.9.17、依赖由 `uv.lock` 固定。Node 22+ 用于投�
 - [跨组协议](docs/contracts.md)、[JSON Schema](src/dollfight/schemas/)、[协议样例](tests/fixtures/)
 - [动捕来源与致谢](data/samples/README.md)
 
-远端为 [PoesisQ/3DDollFight](https://github.com/PoesisQ/3DDollFight)；本分支为 `梅大帅`，在 `menuscene` 的游戏工程基础上继续接入 Astra 摄像头。
+本分支为 [PoesisQ/3DDollFight](https://github.com/PoesisQ/3DDollFight) 的 `codex/UI-V5-折纸开场与对战结算`。
