@@ -1,16 +1,24 @@
-# 3DDollFight · V3 游戏演示
+# DOLL FIGHT　·　V4
 
-### [▶ 完整演示 · 47 秒](#完整演示)　 [粒子进场 · 10 秒](docs/media/v3/README.md#粒子进场)　 [双人慢放 · 9 秒](docs/media/v3/README.md#双人慢放)
+### [▶ 五张地图与对战开场 · 49 秒](https://media.githubusercontent.com/media/PoesisQ/3DDollFight/d162f2836ee1412adef3fb1beccaeccee3387bb6/docs/media/v4/dollfight-v4.mp4)　 [▶ 四名角色大招 · 46 秒](https://media.githubusercontent.com/media/PoesisQ/3DDollFight/d162f2836ee1412adef3fb1beccaeccee3387bb6/docs/media/v4/ultimates.mp4)
 
-[![点击观看完整演示。纸鹤开场，滑动选场，角色登台，粒子从地面汇聚成形，双人开战。](docs/media/v3/preview.webp)](#完整演示)
+[![观看 V4 实机演示。星盘石厅逐层成形，双方角色绑定后倒数开战。](docs/media/v4/preview.webp)](https://media.githubusercontent.com/media/PoesisQ/3DDollFight/d162f2836ee1412adef3fb1beccaeccee3387bb6/docs/media/v4/dollfight-v4.mp4)
 
-## 完整演示
+## 五张地图与对战开场
 
-https://github.com/user-attachments/assets/c2684319-47fd-4954-88a4-126ada597f49
+**00:09** 雾港夜擂　·　**00:12** 余烬钟楼　·　**00:14** 风暴星台　·　**00:17** 星盘石厅　·　**00:20** 临水土俵
 
-[下载原画质 MP4 · 720p](https://media.githubusercontent.com/media/PoesisQ/3DDollFight/765ce5176b22fa4174e327ddf3ef66fe29deedb2/docs/media/v3/dollfight-v3.mp4)　·　[观看三段演示](docs/media/v3/README.md)　·　[操作与换机说明](docs/arcade-selection.md)
+[观看或下载 720p 原片 · 49 秒](https://media.githubusercontent.com/media/PoesisQ/3DDollFight/d162f2836ee1412adef3fb1beccaeccee3387bb6/docs/media/v4/dollfight-v4.mp4)
 
-演示使用两路独立骨架回放。片头单独录制并缩短了等待时间，选场、选角、进场和对战均由游戏实时渲染。视频无声。
+## 四名角色大招
+
+**00:00** 震地投　·　**00:13** 落岳　·　**00:25** 霜连　·　**00:37** 岚掌
+
+[观看或下载 720p 原片 · 46 秒](https://media.githubusercontent.com/media/PoesisQ/3DDollFight/d162f2836ee1412adef3fb1beccaeccee3387bb6/docs/media/v4/ultimates.mp4)
+
+两段视频均为游戏内录制，使用独立的双人骨架回放。测试程序触发大招，命中、扣血及回到对战均由游戏处理。视频无声。
+
+[操作与换机说明](docs/arcade-selection.md)　·　[回看 V3 演示](docs/media/v3/README.md)
 
 ## 项目与启动
 
