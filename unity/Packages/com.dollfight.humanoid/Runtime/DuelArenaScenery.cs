@@ -12,7 +12,7 @@ namespace DollFight
         Material surfaces;
         StageCraftSet modeledSet;
         static readonly Color Iron=C(53,65,74), Steel=C(105,121,127), Brass=C(177,127,65);
-        static readonly Color Limestone=C(141,119,102), Basalt=C(85,101,104), Wine=C(121,42,50);
+        static readonly Color Basalt=C(85,101,104);
         static Color C(byte r,byte g,byte b) => new Color32(r,g,b,255);
         static Vector3 P(float x,float y,float z) => new Vector3(x,y,z);
         static float Hash(int n) { uint x=(uint)n*747796405u+2891336453u; x=((x>>((int)(x>>28)+4))^x)*277803737u; return ((x>>22)^x)/4294967295f; }
@@ -36,6 +36,9 @@ namespace DollFight
             {
                 bool dohyo = stage == "dohyo";
                 modeledSet = new StageCraftSet(transform, dohyo ? "QuakeDohyo" : "StoneOrrery", gameObject.layer);
+                // The shared harbour camera looks towards -Z. Face the open pier and the village
+                // into that sightline, preserving the panoramic sky and the combat coordinate frame.
+                if (dohyo) modeledSet.ModelRoot.localRotation = Quaternion.Euler(0,180,0);
                 var vista = Resources.Load<Texture2D>("DollFight/StageCraft/Horizon/" + (dohyo ? "harbor-dusk" : "vault-night"));
                 if (vista != null)
                 {
@@ -138,6 +141,8 @@ namespace DollFight
             if (surfaces != null) surfaces.SetVector("_SideGlow",dockGlow);
         }
 
+        internal void Impact(Vector3 world,float strength) => modeledSet?.Impact(world,strength);
+        internal void ResetCues() => modeledSet?.ResetCues();
         internal void SampleModel(float seconds) => modeledSet?.Ambient(seconds);
         void Update() => SampleModel(Time.time);
 

@@ -15,7 +15,7 @@ namespace DollFight
         readonly Dictionary<string,Material> finishes = new Dictionary<string,Material>();
         readonly List<Fixture> fixtures = new List<Fixture>();
         readonly Dictionary<string,Bounds> propBounds = new Dictionary<string,Bounds>();
-        readonly bool quake, stone;
+        readonly bool quake, stone, church, summit;
         readonly int layer;
         readonly Shader shader;
         readonly Vector4 key, sky;
@@ -23,23 +23,23 @@ namespace DollFight
         readonly Dictionary<string,Transform> seats = new Dictionary<string,Transform>();
         HarbourWater water;
         Material floor;
+        Material carvedStone;
         Vector3 Seat(string name) => root.transform.InverseTransformPoint(seats["Seat_"+name].position);
         Vector3 strike;
-        float lastAge = -1, eventAt = -8;
-        int strikeIndex;
+        float eventAt=-8, impulse;
         public bool HasStructure { get; private set; }
         public Transform ModelRoot => root.transform;
         public bool Visible { set => root.SetActive(value); }
-        enum Motion { Drum, Tassel, Pendulum, Wheel, Pinion, Hook, Armillary }
+        enum Motion { Drum, Tassel, Pendulum, Wheel, Pinion, Hook, Armillary, Lantern, Hands, Cage, Bell, Boat, Meridian }
         readonly struct Fixture
         {
             public readonly Transform part;
             public readonly Quaternion bind;
-            public readonly Vector3 scale;
+            public readonly Vector3 scale, origin;
             public readonly Motion motion;
             public readonly float phase;
             public Fixture(Transform t, Motion type, int index)
-            { part=t;bind=t.localRotation;scale=t.localScale;motion=type;phase=index*.81f; }
+            { part=t;origin=t.localPosition;bind=t.localRotation;scale=t.localScale;motion=type;phase=index*.81f; }
         }
 
         public StageCraftSet(Transform parent,string id,int renderLayer)
@@ -48,7 +48,7 @@ namespace DollFight
             root=new GameObject(id+" | modelled set"){layer=layer};
             root.transform.SetParent(parent,false);
             shader=Resources.Load<Shader>("DollFight/Shaders/StageCraft");
-            bool dock=id=="QuayMachinery", church=id=="BelfryVault";
+            bool dock=id=="QuayMachinery";church=id=="BelfryVault";summit=id=="SummitSanctum";
             var sun = RenderSettings.sun;
             key = sun != null ? (Vector4)(sun.color.linear * sun.intensity) : new Vector4(1.2f,.8f,.55f,1);
             sky = RenderSettings.ambientSkyColor;
@@ -56,11 +56,20 @@ namespace DollFight
             var structure=Resources.Load<GameObject>(Path+"Sets/"+id);
             if(structure==null || shader==null) { Debug.LogError("Missing authored stage "+id); return; }
             var model=Object.Instantiate(structure,root.transform,false);
+            if(dock)
+            {
+                // Keep the inset glazing, mast, cabin and roof rigidly tied to the waterline.
+                var parts=model.GetComponentsInChildren<Transform>(true);
+                var hull=Array.Find(parts,t=>t.name=="Workboat");
+                if(hull!=null)
+                    foreach(var part in parts)
+                        if(part.name=="Wheelhouse" || part.name=="WheelhouseRoof")
+                            part.SetParent(hull,true);
+            }
             long triangles=Prepare(model,true);
             HasStructure=triangles>0;
             if(quake)
             {
-                triangles+=Prop("dutch_ship_medium",new Vector3(1.1f,-1.65f,12.1f),14.6f,-15,true);
                 triangles+=Prop("wooden_crate_01",new Vector3(-4.83f,-.581f,3.57f),.61f,19);
                 triangles+=Prop("wooden_crate_01",new Vector3(-4.32f,-.581f,4.11f),.45f,-11);
                 triangles+=Prop("barrel_03",new Vector3(4.21f,-.581f,3.88f),.79f,19);
@@ -69,13 +78,6 @@ namespace DollFight
             }
             else if(stone)
             {
-                foreach(int sign in new[]{-1,1})
-                {
-                    triangles+=Prop("gothic_statue",new Vector3(sign*4.39f,.448f,3.75f),2.22f,sign*-38+168);
-                    triangles+=Prop("gothic_statue",new Vector3(sign*4.40f,.448f,-3.88f),1.95f,sign*39);
-                    triangles+=Prop("brass_diya_lantern",new Vector3(sign*3.21f,3.99f,-3.96f),.96f,sign*16,false,true);
-                    triangles+=Prop("lantern_chandelier_01",new Vector3(sign*2.18f,4.45f,5.2f),1.29f,sign*22,false,true);
-                }
                 floor=Finish("basalt");
             }
             else if(dock)
@@ -91,10 +93,9 @@ namespace DollFight
             {
                 foreach(int sign in new[]{-1,1})
                 {
-                    triangles+=Prop("gothic_statue",Seat(sign<0?"WestFront":"EastFront")-Vector3.up*.021f,1.74f,180-sign*24);
-                    triangles+=Prop("gothic_statue",Seat(sign<0?"WestRear":"EastRear")-Vector3.up*.023f,1.90f,180-sign*31);
+                    triangles+=Prop("gothic_statue",Seat(sign<0?"WestFront":"EastFront")-Vector3.up*.021f,1.98f,180-sign*24);
                 }
-                triangles+=Prop("lantern_chandelier_01",Seat("LampFront"),1.25f,21,false,true);
+                triangles+=Prop("lantern_chandelier_01",Seat("LampFront"),1.06f,21,false,true);
                 triangles+=Prop("lantern_chandelier_01",Seat("LampRear"),.97f,-24,false,true);
             }
             else
@@ -114,6 +115,9 @@ namespace DollFight
                 if(t.name.StartsWith("Seat_",StringComparison.Ordinal))seats.Add(t.name,t);
                 Motion? motion=t.name.StartsWith("QuakeDrum")?Motion.Drum:t.name.StartsWith("QuakePendant")?Motion.Tassel:
                     t.name.StartsWith("StonePendulum")?Motion.Pendulum:t.name.StartsWith("ClockWheel")?Motion.Wheel:
+                    t.name.StartsWith("FestivalLight")?Motion.Lantern:t.name.StartsWith("DialHands")?Motion.Hands:
+                    t.name.StartsWith("PlanetCage")?Motion.Cage:t.name=="BellCasting"?Motion.Bell:
+                    t.name=="Workboat"?Motion.Boat:t.name=="InnerMeridian"?Motion.Meridian:
                     t.name.StartsWith("ClockPinion")?Motion.Pinion:t.name=="CraneTackle"?Motion.Hook:t.name=="ArmillaryRotor"?Motion.Armillary:null;
                 if(motion.HasValue)fixtures.Add(new Fixture(t,motion.Value,fixtures.Count));
             }
@@ -163,8 +167,14 @@ namespace DollFight
                 case "weave": scale=2.1f;relief=.32f;break;
                 case "hide": scale=1.7f;relief=.36f;break;
                 case "brass": tex="iron";scale=1.32f;relief=.22f;rough=.33f;metal=.67f;break;
-                case "glass": tex="basalt";scale=.53f;relief=.09f;rough=.22f;metal=.34f;glow=.13f;break;
-                case "lamp": tex="weave";relief=.02f;glow=1.1f;break;
+                case "glass": tex="basalt";scale=.53f;relief=.09f;rough=.22f;metal=.34f;glow=.38f;break;
+                case "lamp": tex="weave";relief=.02f;glow=church?.64f:quake?.58f:stone?.82f:1.1f;break;
+                case "needles": tex="weave";scale=.98f;relief=.39f;break;
+                case "paper": tex="weave";scale=3;relief=.11f;glow=.79f;break;
+                case "grisaille": tex="basalt";scale=.96f;relief=.08f;glow=church?.38f:.19f;rough=.49f;break;
+                case "clerestory": tex="basalt";scale=.97f;relief=.08f;glow=.47f;rough=.54f;break;
+                case "gilt": tex="iron";scale=1.3f;relief=.28f;metal=.69f;rough=.43f;break;
+                case "signal": tex="iron";relief=.1f;glow=2.25f;break;
                 case "masonry": scale=.65f;break;
             }
             string path=Path+"Surfaces/"+tex+"-";
@@ -178,6 +188,11 @@ namespace DollFight
             material.SetFloat("_Tile",scale);material.SetVector("_KeyDir",lightDirection);
             material.SetVector("_KeyTint",key);material.SetVector("_SkyTint",sky);
             material.SetFloat("_Room",stone?1:0);
+            material.SetFloat("_Nave",church?1:0);
+            material.SetFloat("_Summit",summit?1:0);
+            material.SetFloat("_Canopy",name=="needles"?1:0);
+            material.SetFloat("_Signal",name=="signal"?1:0);
+            material.SetFloat("_Festival",quake?1:0);
             material.SetFloat("_Floor",quake && name=="earth" || stone && name=="basalt"?1:0);
             finishes.Add(name,material);return material;
         }
@@ -213,62 +228,97 @@ namespace DollFight
         long Prop(string name,Vector3 p,float size,float yaw,bool longest=false,bool top=false)
         {
             var (item,b,count)=Model(name);Vector3 v=b.size;
+            if(name=="gothic_statue")
+            {
+                // Preserve the scan's albedo and normal detail, soften the metallic highlights.
+                foreach(var renderer in item.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if(carvedStone==null)
+                    {
+                        carvedStone=new Material(renderer.sharedMaterial) { name="Worn choir bronze" };
+                        carvedStone.DisableKeyword("_METALLICGLOSSMAP");
+                        carvedStone.SetFloat("_Metallic",.12f);
+                        carvedStone.SetFloat("_Glossiness",.24f);
+                        carvedStone.SetFloat("_GlossMapScale",.22f);
+                        carvedStone.SetFloat("_BumpScale",.53f);
+                        carvedStone.color=new Color(.78f,.68f,.57f,1);
+                    }
+                    renderer.sharedMaterial=carvedStone;
+                }
+            }
             float extent=longest?Mathf.Max(v.x,v.y,v.z):v.y;
             Place(item.transform,b,p,Vector3.one*(size/Mathf.Max(.001f,extent)),yaw,top);return count;
         }
+        // A landing is local to the selected set, independent of the character or move.
+        public void Impact(Vector3 world, float strength)
+        {
+            strike=world;
+            impulse=Mathf.Clamp01(strength);
+            eventAt=Time.time;
+        }
+
         public void ResetCues()
         {
-            lastAge=-1;eventAt=-8;strikeIndex=0;
-            if(stone)foreach(var finish in finishes.Values)finish.SetVector("_SetOrigin",root.transform.position);
-            foreach(var f in fixtures){f.part.localRotation=f.bind;f.part.localScale=f.scale;}
+            eventAt=-8;
+            impulse=0;
+            if(floor!=null)floor.SetVector("_Strike", new Vector4(0,0,0,9));
         }
-        public void Performance(float age,Transform[] fighter,Transform[] rival,Vector4 feetA,Vector4 feetB,Vector4 weights,Vector3 origin)
-        {
-            water?.SetTime(age);
-            if(floor==null)return;
-            if(age<lastAge)ResetCues();
-            lastAge=age;
-            float early=quake?DuelSkillAnimation.HeelPlant:DuelSkillAnimation.SwingSlam;
-            float late=quake?DuelSkillAnimation.QuakeImpact:DuelSkillAnimation.SwingImpact;
-            int cue=age>=late?2:age>=early?1:0;
-            if(cue>strikeIndex)
-            {
-                eventAt=cue==2?late:early;
-                strike=cue==2?rival[0].position:quake?fighter[17].position:rival[4].position;strikeIndex=cue;
-            }
-            float elapsed=age-eventAt;
-            floor.SetFloat("_GroundY",origin.y);
-            floor.SetVector("_Strike",new Vector4(strike.x,origin.y,strike.z,elapsed));
-            var offset=new Vector4(origin.x,origin.z,origin.x,origin.z);
-            floor.SetVector("_ContactA",feetA+offset);floor.SetVector("_ContactB",feetB+offset);
-            floor.SetVector("_ContactWeights",weights);
-            float ring=Mathf.Exp(-elapsed*2.6f)*Mathf.Sin(elapsed*18f);
-            float pendulum=Mathf.Exp(-elapsed*1.13f)*Mathf.Sin(elapsed*5.3f);
-            float turn=Mathf.SmoothStep(0,1,Mathf.InverseLerp(4.64f,7.32f,age));
-            foreach(var f in fixtures)
-            {
-                switch(f.motion)
-                {
-                    case Motion.Drum: f.part.localScale=f.scale*(1+.036f*ring);break;
-                    case Motion.Tassel: f.part.localRotation=f.bind*Quaternion.Euler(2*Mathf.Sin(age*1.7f+f.phase)+10*pendulum,0,3.0f*Mathf.Sin(age+f.phase));break;
-                    case Motion.Pendulum: f.part.localRotation=f.bind*Quaternion.Euler(2*Mathf.Sin(age+f.phase),0,13*pendulum+1.8f*Mathf.Sin(.85f*age+f.phase));break;
-                    case Motion.Wheel: f.part.localRotation=f.bind*Quaternion.AngleAxis(age*3.3f+turn*92,Vector3.forward);break;
-                    case Motion.Pinion: f.part.localRotation=f.bind*Quaternion.AngleAxis(-age*6.6f-turn*184,Vector3.forward);break;
-                }
-            }
-        }
+
         public void Ambient(float age)
         {
             water?.SetTime(age);
+            float t=age-eventAt;
+            bool reacting=t>=0 && t<4 && impulse>0;
+            float kick=reacting ? impulse*Mathf.Exp(-t*2.1f)*Mathf.Sin(t*8.3f) : 0;
+            if(floor!=null && impulse>0)
+            {
+                floor.SetVector("_Strike",new Vector4(strike.x,0,strike.z,reacting?t:9));
+                if(!reacting)impulse=0;
+            }
+            // Pair the 36 and 18 tooth gears at a fixed 2:1 ratio. The initial
+            // pinion offset is baked into the mesh at half a tooth pitch.
+            float angle=age*4.5f;
             foreach(var f in fixtures)
-                if(f.motion==Motion.Armillary) f.part.localRotation=f.bind*Quaternion.AngleAxis(age*5.5f,Vector3.right);
-                else if(f.motion==Motion.Hook) f.part.localRotation=f.bind*Quaternion.Euler(.94f*Mathf.Sin(age*.64f),0,1.7f*Mathf.Sin(age*.83f));
+            {
+                float sway=Mathf.Sin(1.86f*age+f.phase);
+                Quaternion spin;
+                switch(f.motion)
+                {
+                    case Motion.Drum:
+                        float vibration=reacting ? impulse*.022f*Mathf.Exp(-8*t)*Mathf.Sin(48*t) : 0;
+                        f.part.localScale=f.scale*(1+vibration);
+                        continue;
+                    case Motion.Tassel:
+                        spin=Quaternion.Euler(5*sway+13*kick,0,6*Mathf.Sin(age*2.3f+f.phase)); break;
+                    case Motion.Lantern:
+                        spin=Quaternion.Euler(2*sway+6*kick,0,4*Mathf.Sin(age*1.67f+.5f*f.phase)); break;
+                    case Motion.Wheel: spin=Quaternion.AngleAxis(angle,Vector3.forward); break;
+                    case Motion.Pinion: spin=Quaternion.AngleAxis(-2*angle,Vector3.forward); break;
+                    case Motion.Hands: spin=Quaternion.AngleAxis(-age*1.3f,Vector3.forward); break;
+                    case Motion.Cage: spin=Quaternion.AngleAxis(age*14+f.phase*20,Vector3.up); break;
+                    case Motion.Pendulum:
+                        spin=Quaternion.AngleAxis(7*Mathf.Sin(2.44f*age)+7*kick,Vector3.forward); break;
+                    case Motion.Bell:
+                        spin=Quaternion.AngleAxis(4*Mathf.Sin(age*1.97f)+14*kick,Vector3.right); break;
+                    case Motion.Armillary: spin=Quaternion.AngleAxis(age*5.5f,Vector3.right); break;
+                    // Oscillate the elevation ring through a limited arc so the two bands
+                    // cannot both disappear edge-on from the fighting camera.
+                    case Motion.Meridian: spin=Quaternion.AngleAxis(34+39*Mathf.Sin(age*.33f),Vector3.right); break;
+                    case Motion.Boat:
+                        f.part.localPosition=f.origin+Vector3.up*(.041f*Mathf.Sin(age*1.21f)+.012f*Mathf.Sin(age*2.24f));
+                        spin=Quaternion.Euler(1.16f*Mathf.Sin(age*1.45f),0,.46f*Mathf.Sin(age*1.08f)); break;
+                    case Motion.Hook: spin=Quaternion.Euler(.94f*Mathf.Sin(age*.64f),0,1.7f*Mathf.Sin(age*.83f)+2*kick); break;
+                    default:continue;
+                }
+                f.part.localRotation=f.bind*spin;
+            }
         }
         public void Dispose()
         {
             Object.Destroy(root);
             foreach(var mat in finishes.Values)Object.Destroy(mat);
             finishes.Clear();
+            if(carvedStone!=null)Object.Destroy(carvedStone);
         }
     }
 }

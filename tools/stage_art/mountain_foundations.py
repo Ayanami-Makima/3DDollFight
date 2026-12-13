@@ -50,11 +50,20 @@ def terrace(s,label,x,z,top,rx,rz,count):
     # A split-face battered plinth penetrates the local rock even on the downslope face.
     s.group(label,(x,top,z))
     def pos(a,r,y):return (x+r*rx*math.cos(a),y,z+r*rz*math.sin(a))
+    # Share the toe vertices across adjacent faces. Unequal rock heights used to
+    # leave hairline slits in the battered masonry when viewed from below.
+    def toe(k):
+        angle=(k%count+.5)*TAU/count
+        u=pos(angle,1.06,0)
+        return pos(angle,1.06,min(height(u[0],u[2]),top-.44)-.46)
     for k in range(count):
         a=(k+.5)*TAU/count;b=(k+1.5)*TAU/count
-        u=pos(a,1.06,0);v=pos(b,1.06,0)
-        low=min(height(u[0],u[2]),height(v[0],v[2]),top-.44)-.37
-        s.face([pos(a,1.06,low),pos(b,1.06,low),pos(b,.98,top-.14),pos(a,.98,top-.14)],'masonry',dye(SHALE,.85+.17*noise(k)),polar(1,(a+b)/2))
+        face=polar(1,(a+b)/2)
+        capA=pos(a,.98,top-.14);capB=pos(b,.98,top-.14)
+        tint=dye(SHALE,.85+.17*noise(k))
+        s.face([toe(k),toe(k+1),capB],'masonry',tint,face)
+        s.face([toe(k),capB,capA],'masonry',tint,face)
+        s.face([capA,capB,pos(b,1.018,top-.16),pos(a,1.018,top-.16)],'basalt',SHALE,(0,-1,0))
         s.face([pos(a,1.018,top-.16),pos(b,1.018,top-.16),pos(b,1.018,top-.045),pos(a,1.018,top-.045)],'basalt',GRANITE,polar(1,(a+b)/2))
         s.face([pos(a,1.018,top-.045),pos(b,1.018,top-.045),pos(b,.99,top),pos(a,.99,top)],'masonry',GRANITE,UP)
         s.face([(x,top,z),pos(a,.99,top),pos(b,.99,top)],'masonry',dye(GRANITE,.88+.09*noise(k)),UP)
@@ -87,10 +96,19 @@ def instrument(s):
     s.ring(axis,X,UP,.832,.039,'brass',GILT,80,12)
     tilt=unit((0,.58,.815));other=unit(cross(X,tilt))
     s.ring(axis,X,tilt,.825,.030,'brass',VERDIGRIS,80,10)
-    s.ring(axis,tilt,other,.705,.037,'brass',GILT,80,10)
+
     for k in range(60):
         a=k*TAU/60;d=add(mul(X,math.cos(a)),mul(UP,math.sin(a)))
         s.beam(add(axis,mul(d,.799)),add(axis,mul(d,.732 if k%5==0 else .773)),.016 if k%5==0 else .009,.014,'brass',GILT,.003,Z)
+    s.group('InnerMeridian',axis)
+    s.ring(axis,X,other,.686,.032,'gilt',GILT,64,8)
+    for side in [-1,1]:
+        s.lathe(add(axis,(side*.686,0,0)),X,[(-.05,.07),(.05,.07)],'brass',COPPER,12)
+    for j in range(12):
+        a=j*TAU/12
+        p=add(axis,add(mul(X,math.cos(a)*.685),mul(other,math.sin(a)*.685)))
+        s.lathe(p,UP,[(-.051,.001),(0,.054),(.051,0)],'gilt',GILT,8)
+    s.group('ArmillaryRotor',axis)
     s.pipe([add(axis,mul(tilt,-.817)),add(axis,mul(tilt,.817))],.022,'brass',GILT,14)
     profile=[(.192*math.sin(-PI/2+j*PI/18),.192*math.cos(-PI/2+j*PI/18)) for j in range(19)]
     s.lathe(axis,UP,profile,'brass',VERDIGRIS,36)

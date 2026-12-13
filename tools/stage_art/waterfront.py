@@ -9,6 +9,10 @@ IRON=(.49,.54,.56)
 CONCRETE=(.73,.73,.68)
 PAINT=[(.47,.28,.20),(.26,.48,.49),(.43,.50,.54),(.63,.43,.25)]
 CARGO_LENGTH,CARGO_DEPTH,CARGO_HEIGHT=3.04,1.24,1.22
+# Cross sections shared by the deck fittings and the waterline foam mask.
+BOAT_ORIGIN=(-.45,-.64,8.0)
+BOAT_STATIONS=[(-4.43,.035,.90),(-3.96,.57,.73),(-3.17,.99,.60),(-1.9,1.17,.56),
+               (.90,1.19,.58),(2.65,1.09,.65),(3.82,.84,.81)]
 YARDS=[("West",-6.49,4.93,2,0),("WestRear",-6.49,6.40,2,2),
        ("East",5.52,4.65,2,1),("EastRear",5.52,6.13,3,2)]
 QUAY_WATER=-.70
@@ -124,7 +128,20 @@ def container(s,label,x,z,bottom,paint):
                 for yy in [.24,.72,1.00]:
                     s.box(p(xxbar,yy,k),(.054,.037,.069),steel,IRON,.007)
                 s.pipe([p(xxbar,.42,k),p(xxbar+end*.022,.397,k+leaf*.089)],.012,steel,IRON,7)
-    # A small seam under the door separates the twin doors from the lower sill.
+    # Steel ID panels at the trailing end of each box, including the reverse angle.
+    for side in (-1,1):
+        zface=side*(d*.5-.016)
+        def label_rect(x,y,w,t,col):
+            s.face([p(x,y,zface),p(x+w,y,zface),p(x+w,y+t,zface),p(x,y+t,zface)],'iron',col,(0,0,side))
+        s.billet(p(-1.32,.873,side*(d*.5-.036)),p(-.67,.873,side*(d*.5-.036)),.037,.27,'iron',(.19,.23,.27),Z)
+        for j in range(10):
+            label_rect(-1.28+.056*j,.806,.02+(j*7+paint)%3*.007,.086+.026*(j%2),(.94,.91,.78))
+        label_rect(-1.28,.945,.33,.017,(1,.76,.21))
+        for edge in [-1,1]:
+            xx=edge*(l*.5-.069)
+            for h0 in [.185,h-.305]:
+                s.billet(p(xx,h0,-d/2),p(xx,h0+.105,-d/2),.11,.01,'brass',(.99,.74,.27),X)
+
     s.group('Structure')
 
 def cargo_wharves(s):
@@ -169,6 +186,14 @@ def quay_crane(s):
     for dx in (-.21,.21):
         s.box(add(cab,(dx,.08,-.27)),(.37,.38,.028),'glass',(.29,.64,.61),.012)
 
+    # Folded steel walkway and handrails fixed to the outside of the turret.
+    s.box(p(0,deck-.084,-.997),(1.89,.105,.371),'iron',IRON,.018)
+    for x in (-.88,-.49,.12,.88):
+        s.pipe([p(x,deck-.12,-1.119),p(x,deck+.43,-1.119)],.022,'iron',ochre,6)
+    for a,b in [(-.88,-.49),(.12,.88)]:
+        for h in [.188,.43]:
+            s.pipe([p(a,deck+h,-1.119),p(b,deck+h,-1.119)],.021,'iron',ochre,6)
+    s.lathe(add(cab,(0,.383,0)),UP,[(0,.081),(.065,.078),(.14,.061),(.152,0)],'signal',(1,.13,.05),12)
     for x in (-.36,-.08):
         s.pipe([p(x,.06,-.66),p(x,deck,-.66)],.021,'iron',IRON,8)
         for t in (.48,1):

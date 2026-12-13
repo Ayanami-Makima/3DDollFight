@@ -81,6 +81,15 @@ class Scene:
   self.face(rings[0],mat,color,mul(axis,-1));self.face(rings[-1],mat,color,axis)
  def box(self,c,size,mat,color=WHITE,b=.025):
   h=(0,size[1]/2,0);self.beam(sub(c,h),add(c,h),size[0],size[2],mat,color,b)
+ def billet(self,a,b,w,h,mat,color,side=None):
+  """Closed square-cut timber or metal strip with twelve triangles, for small details."""
+  axis=unit(sub(b,a))
+  u,v=basis(axis) if side is None else (unit(side),unit(cross(axis,side)))
+  corners=[add(mul(u,x*w*.5),mul(v,y*h*.5)) for x,y in [(-1,-1),(1,-1),(1,1),(-1,1)]]
+  lo=[add(a,c) for c in corners];hi=[add(b,c) for c in corners]
+  for i in range(4):
+   self.face([lo[i-1],lo[i],hi[i],hi[i-1]],mat,color,add(corners[i],corners[i-1]))
+  self.face(lo,mat,color,mul(axis,-1));self.face(hi,mat,color,axis)
  def lathe(self,o,axis,profile,mat,color=WHITE,sides=32):
   """Turned profile. Entries are (axial distance, radius), which also allows overhangs."""
   axis=unit(axis);u,v=basis(axis);angles=[i*TAU/sides for i in range(sides+1)]

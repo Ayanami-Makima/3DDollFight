@@ -20,8 +20,9 @@ def shore_house(scene, angle, radius, half_width, height, seed):
     scene.beam(p(-w-.65,-.31,-1.75),p(w+.65,-.31,-1.75),.26,.19,'wood',CEDAR,.024,radial)
     for x in [-w,0,w]:
         scene.beam(p(x,-1.41,-1.75),p(x,-.12,-1.75),.17,.16,'wood',CEDAR,.022,side)
-    scene.beam(p(-w-.02,.54,0),p(w+.02,.54,0),depth*2,1.78,'wood',dye((.76,.59,.41),.84+.16*noise(seed)),.035,radial)
+    scene.beam(p(-w-.02,height/2-.08,0),p(w+.02,height/2-.08,0),depth*2,height+.54,'wood',dye((.76,.59,.41),.84+.16*noise(seed)),.035,radial)
     for sign in [-1,1]:
+        scene.face([p(w*sign,height+.13,-depth),p(w*sign,height+.13,depth),p(w*sign,height+.84,0)],'wood',CEDAR,(sign,0,0))
         roof=[p(-w-.43,height+.17,sign*(depth+.36)),p(w+.43,height+.17,sign*(depth+.36)),
               p(w+.25,height+.85,0),p(-w-.25,height+.85,0)]
         scene.face(roof,'basalt',(.43,.51,.55),UP)
@@ -49,9 +50,10 @@ def harbour(scene):
             for j in range(4):
                 for pts in [[left[j],right[j],right[j+1]],[left[j],right[j+1],left[j+1]]]:
                     scene.face(pts,'basalt',dye([(.43,.49,.51),(.48,.51,.48),(.46,.50,.49),(.47,.53,.55)][j],.87+.14*noise(i//3+j)),UP)
-    for i,(angle,r,w,h) in enumerate([(-2.55,13.5,1.52,1.57),(-2.25,15.1,1.92,1.72),(-2.01,16.7,1.32,1.52),(.35,14.1,1.72,1.51),(.61,15.2,1.64,1.69),(.91,17.0,2.02,1.70),(2.02,16.1,1.73,1.55)]):
+    for i,(angle,r,w,h) in enumerate([(-2.55,13.5,1.52,1.57),(-2.25,15.1,1.92,1.72),(-2.01,16.7,1.32,1.52),(.35,14.1,1.72,1.51),(2.78,15.2,1.64,1.69)]):
         shore_house(scene,angle,r,w,h,i)
     for quadrant in range(4):
+        if quadrant==1:continue
         centre=quadrant*PI/2+.18
         start=polar(7.55,centre-.34,2.76)
         end=polar(7.55,centre+.34,2.76)
@@ -65,8 +67,8 @@ def harbour(scene):
             scene.pipe([p,add(p,(0,-.135,0))],.011,'weave',DARK,6)
             o=add(p,(0,-.39,0))
             scene.lathe(o,UP,[(-.24,.06),(-.21,.115),(-.15,.145),(0,.161),(.15,.145),(.21,.115),(.24,.06)],'lamp',PAPER if j%2 else (.83,.25,.14),22)
-            for k in range(-3,4):
-                scene.ring(add(o,(0,k*.051,0)),X,Z,.161-.025*(k/3)**2,.007,'wood',(.42,.27,.18),22,5)
+            for k in (-2,0,2):
+                scene.ring(add(o,(0,k*.051,0)),X,Z,.161-.025*(k/3)**2,.007,'wood',(.42,.27,.18),12,4)
             for sign in [-1,1]:
                 scene.lathe(add(o,(0,sign*.219,0)),UP,[(-.014,.12),(.014,.12),(.015,.001)],'iron',DARK,20)
 
@@ -74,7 +76,7 @@ def stone_walls(scene):
     # Narrow openings are left in the actual blocks, with a second plane of reveals and leaded glass behind them.
     bays=10
     for bay in range(bays):
-        centre=bay*TAU/bays
+        centre=(bay+.5)*TAU/bays
         radial=polar(1,centre)
         tangent=unit(cross(UP,radial))
         def p(x,y,rad):
@@ -101,8 +103,8 @@ def stone_walls(scene):
                 for sign in [-1,1]:
                     y=1.73+h*.287;x=.133*sign
                     diamond=[p(x-.142,y,8.41),p(x,y+.285,8.41),p(x+.142,y,8.41),p(x,y-.285,8.41)]
-                    scene.face(diamond,'glass',[(.27,.55,.69),(.75,.50,.22),(.38,.52,.61)][(h+bay)%3],mul(radial,-1))
-                    scene.pipe(diamond+[diamond[0]],.013,'iron',DARK,7)
+                    scene.face(diamond,'grisaille',[(.44,.47,.47),(.46,.52,.55),(.36,.40,.46)][(h+bay)%3],mul(radial,-1))
+                    scene.pipe(diamond+[diamond[0]],.013,'iron',DARK,4)
         # Paired consoles with long brackets and turned bowls in front of the stone.
         for sign in [-1,1]:
             x=sign*.96

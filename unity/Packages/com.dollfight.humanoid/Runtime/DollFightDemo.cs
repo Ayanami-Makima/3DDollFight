@@ -697,7 +697,8 @@ namespace DollFight
                 MainCamera.rect = new Rect(0, 0, 1, 1); MainCamera.targetTexture = target;
                 MainCamera.Render(); RenderTexture.active = target;
                 image.ReadPixels(new Rect(0, 0, width, height), 0, 0); image.Apply();
-                File.WriteAllBytes(path, image.EncodeToPNG());
+                bool jpeg=string.Equals(Path.GetExtension(path),".jpg",StringComparison.OrdinalIgnoreCase);
+                File.WriteAllBytes(path, jpeg ? image.EncodeToJPG(96) : image.EncodeToPNG());
             }
             finally
             {
