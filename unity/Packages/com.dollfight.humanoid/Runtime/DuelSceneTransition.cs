@@ -43,7 +43,7 @@ namespace DollFight
         PortraitStudio lighting;
         static readonly int[] ArmBones = { 5, 6, 8, 9 };
         SurfaceAssembly assembly;
-        const float VenueTime = 2.42f, BuildTime = 1.68f, LiftAt = .48f + BuildTime;
+        const float VenueTime = 2.64f, BuildTime = 1.68f, LiftAt = .48f + BuildTime;
 
         public static void Begin(DollFightDemo demo, string targetScene, string targetStage, string playerOne, string playerTwo)
         {
@@ -98,7 +98,15 @@ namespace DollFight
             isolate.fieldOfView=homeFov+8;
             isolate.cullingMask=main.cullingMask;
             isolate.backgroundColor=Ink;
-            assembly=new SurfaceAssembly(transform,isolate,null,Amber);
+            Color light=stage switch
+            {
+                "saint-maurice" => new Color32(255,193,105,255),
+                "cloud" => new Color32(126,232,210,255),
+                "dohyo" => new Color32(255,129,86,255),
+                "orrery" => new Color32(176,157,255,255),
+                _ => new Color32(85,201,255,255)
+            };
+            assembly=new SurfaceAssembly(transform,isolate,null,light);
         }
 
         void RenderVenue()
@@ -344,7 +352,7 @@ namespace DollFight
                     {
                         // A distant sky dome cannot be sliced like nearby geometry.
                         // Let the matching live camera take over the horizon.
-                        float cover=1-Ease((age/VenueTime-.87f)/.13f);
+                        float cover=1-Ease((age/VenueTime-.82f)/.18f);
                         if (cover>=1) Fill(full,Ink);
                         Backdrop(fighter,alpha:cover);
                     }
@@ -383,18 +391,25 @@ namespace DollFight
             float y=451+29*(1-alpha);
             Draw(Center(x,y+82,1060,729),DuelUiArt.Glow,Alpha(Ink,.84f));
             Draw(Center(x,y+66,845,290),DuelUiArt.Glow,Alpha(Ink,.66f));
-            art.Display(Center(x,y-80,250,67),"P"+(player+1),42,tint);
+            float drift=player==0 ? -1:1;
+            float inset=drift*72*(1-alpha);
+            art.Label(Center(x+inset,y-77,250,59),"P"+(player+1),43,tint,battle:true);
             var name=names[player].ToUpperInvariant();
-            art.Display(Center(x,y,861,104),name,name.Length>11?62:87,Ivory);
+            int size=name.Length>11 ? 86:106;
+            art.Label(Center(x-inset,y+5,920,131),name,size,Alpha(Ink,.84f),battle:true);
+            art.Label(Center(x-inset,y,920,131),name,size,Ivory,battle:true);
             if (owner.LiveMode)
             {
-                art.Label(Center(x,y+118,620,98),ready ? "已 就 绪" : "双 臂 平 举",46,ready ? tint:Ivory,bold:true);
-                float bar=y+194;
+                art.Label(Center(x,y+122,620,84),ready ? "已就绪" : "双臂平举",41,ready ? tint:Ivory,bold:true);
+                // Two short folds extend like the demonstrating fighter's arms.
+                float spread=Out(amount);
                 for(int d=-1;d<=1;d+=2)
                 {
-                    Filigree(x,bar,255,d,Alpha(Ash,.58f));
-                    Stroke(new Vector2(x,bar),new Vector2(x+203*d*amount,bar),3,tint);
-                    Gleam(x+203*d*amount,bar,amount>0?25:13,tint);
+                    float length=18+spread*136;
+                    var from=new Vector2(x+7*d,y+181);
+                    var tip=new Vector2(x+length*d,y+181-(1-spread)*5);
+                    Stroke(from,tip,5,tint);
+                    DuelUiArt.Rotated(Center(tip.x+d*6,tip.y,22,10),DuelUiArt.Diamond,tint,-12*d*(1-spread));
                 }
                 if(!ready && age>5)
                 {

@@ -19,6 +19,7 @@ namespace DollFight
         {
             public Vector3 p,n;
             public float distance,seed,angle;
+            public int tile;
         }
         readonly List<Sample> surface = new List<Sample>(MaxSamples);
         readonly List<Vector3> vertices = new List<Vector3>(48000);
@@ -30,6 +31,12 @@ namespace DollFight
         readonly bool upright;
         readonly Color tint;
         readonly float low, high, farthestSkin;
+        // For scenery the cut still travels along a single world-space axis.
+        // Sample the first visible layer of each view tile to spend more time
+        // where there is actual architecture, less in the gaps between sets.
+        const int Columns=128, Rows=72, Bins=196;
+        readonly float[] nearest, schedule;
+        readonly float range;
         int seen;
         uint random = 1462913;
         float Unit()
@@ -43,7 +50,14 @@ namespace DollFight
             upright = model != null;
             origin = upright ? Vector3.zero : lens.transform.position;
             axis = upright ? Vector3.up : lens.transform.forward;
-            tint = upright ? accent : new Color(.32f,.78f,1);
+            tint = accent;
+            range=Mathf.Min(64,lens.farClipPlane);
+            if(!upright)
+            {
+                nearest=new float[Columns*Rows];
+                for(int i=0;i<nearest.Length;i++) nearest[i]=range;
+                schedule=new float[Bins+1];
+            }
             right=lens.transform.right; up=lens.transform.up; eye=lens.transform.position;
             var shader = Resources.Load<Shader>("DollFight/Shaders/AnimeParticle");
             if (shader && DuelParticleDirector.Enabled)
@@ -92,7 +106,7 @@ namespace DollFight
                         farthestSkin=Mathf.Max(farthestSkin,Vector3.Dot(p-eye,viewDirection));
                     }
                 }
-                if (sparks == null) continue;
+                if (sparks == null && upright) continue;
                 for (int s=0; s<mesh.subMeshCount; s++)
                 {
                     if (mesh.GetTopology(s) != MeshTopology.Triangles) continue;
@@ -103,12 +117,68 @@ namespace DollFight
             }
             if (!upright)
             {
-                // Keep a constant, near-to-far axis during the lens push-in.
-                low = 1.46f;
-                high = Mathf.Clamp(Vector3.Distance(lens.transform.position,Vector3.zero) + 9f,10,25);
+                BuildSchedule(lens);
+                low=schedule[0];
+                high=schedule[Bins];
             }
             else if (high-low < .1f) { low = 0; high = 2; }
-            Debug.Log($"DOLLFIGHT_SCAN axis={axis} from={low:F2} to={high:F2} samples={surface.Count} sky={vista.Count}");
+            Debug.Log($"DOLLFIGHT_SCAN axis={axis} from={low:F2} to={high:F2} samples={surface.Count} sky={vista.Count} mid={(upright ? (low+high)*.5f : Section(.5f)):F2}");
+        }
+
+        void BuildSchedule(Camera lens)
+        {
+            // Interior surfaces must not send shards through a nearer facade.
+            int kept=0;
+            for(int i=0;i<surface.Count;i++)
+            {
+                var sample=surface[i];
+                if(sample.distance<=nearest[sample.tile]*1.055f+.18f)
+                    surface[kept++]=sample;
+            }
+            surface.RemoveRange(kept,surface.Count-kept);
+            int occupied=0;
+            for(int i=0;i<nearest.Length;i++)
+                if(nearest[i]<range) nearest[occupied++]=nearest[i];
+            if(occupied<64)
+            {
+                // E.g. a custom stage containing only non-readable meshes.
+                for(int i=0;i<=Bins;i++) schedule[i]=Mathf.Lerp(lens.nearClipPlane,range,(float)i/Bins);
+                return;
+            }
+            Array.Sort(nearest,0,occupied);
+            float start=Mathf.Max(lens.nearClipPlane+.01f,nearest[occupied/300]-.14f);
+            float end=Mathf.Min(range,Mathf.Max(start+1,nearest[occupied-1-occupied/400]+.27f));
+            var weights=new float[Bins+1];
+            for(int i=0;i<occupied;i++)
+            {
+                int k=Mathf.Clamp(Mathf.RoundToInt((nearest[i]-start)*Bins/(end-start)),0,Bins);
+                // Smooth dense, flat walls across a small physical neighbourhood.
+                for(int j=Mathf.Max(0,k-6);j<=Mathf.Min(k+6,Bins);j++)
+                    weights[j]+=7-Mathf.Abs(j-k);
+            }
+            float sum=0;
+            for(int i=0;i<=Bins;i++) sum+=weights[i];
+            float mass=0;
+            for(int i=0;i<=Bins;i++)
+            {
+                mass+=weights[i];
+                weights[i]=Mathf.Lerp((float)i/Bins,mass/sum,.72f);
+            }
+            int cursor=1;
+            for(int i=0;i<=Bins;i++)
+            {
+                float goal=(float)i/Bins;
+                while(cursor<Bins && weights[cursor]<goal) cursor++;
+                float blend=Mathf.InverseLerp(weights[cursor-1],weights[cursor],goal);
+                schedule[i]=Mathf.Lerp(start,end,(cursor-1+blend)/Bins);
+            }
+        }
+
+        float Section(float time)
+        {
+            float at=Mathf.Clamp01(time)*Bins;
+            int i=Mathf.Min((int)at,Bins-1);
+            return Mathf.Lerp(schedule[i],schedule[i+1],at-i);
         }
 
         void Scatter(Vector3 a,Vector3 b,Vector3 c,Camera lens)
@@ -120,10 +190,10 @@ namespace DollFight
             if (!upright)
             {
                 float depth=Vector3.Dot((a+b+c)/3-origin,axis);
-                if (depth < -10 || depth > 55) return;
-                density *= Mathf.Clamp(55f/(1+depth*depth),.18f,4);
+                if (depth < -10 || depth > range+10) return;
+                density *= Mathf.Clamp(76f/(1+depth*depth),.08f,4);
                 if (Mathf.Abs(cross.y)>1.95f*area && Mathf.Abs(a.y)<.05f)
-                    density*=2.4f;
+                    density*=1.15f;
             }
             int count = Mathf.Min(5000, Mathf.FloorToInt(area*density+Unit()));
             if (count==0) return;
@@ -134,13 +204,17 @@ namespace DollFight
                 float u=Unit(),v=Unit();
                 if (u+v>1) { u=1-u; v=1-v; }
                 var p=a+ab*u+ac*v;
+                int tile=0;
                 if (!upright)
                 {
                     var uv=lens.WorldToViewportPoint(p);
-                    if (uv.z<.25f || uv.z>25 || uv.x<-.12f || uv.x>1.12f || uv.y<-.12f || uv.y>1.12f) continue;
+                    if (uv.z<.25f || uv.z>=range || uv.x<-.04f || uv.x>1.04f || uv.y<-.04f || uv.y>1.04f) continue;
+                    tile=Mathf.Clamp((int)(uv.y*Rows),0,Rows-1)*Columns+Mathf.Clamp((int)(uv.x*Columns),0,Columns-1);
+                    nearest[tile]=Mathf.Min(uv.z,nearest[tile]);
+                    if(sparks==null) continue;
                 }
                 // Reservoir sampling prevents dense costumes from starving the face.
-                var point=new Sample {p=p,n=normal,distance=Vector3.Dot(p-origin,axis),seed=Unit(),angle=Unit()*6.28318f};
+                var point=new Sample {p=p,n=normal,tile=tile,distance=Vector3.Dot(p-origin,axis),seed=Unit(),angle=Unit()*6.28318f};
                 if (++seen<=MaxSamples) surface.Add(point);
                 else { int index=(int)(Unit()*seen); if (index<MaxSamples) surface[index]=point; }
             }
@@ -251,7 +325,9 @@ namespace DollFight
             sparks.Clear();
             flakes?.Begin(lens);
             float span=high-low;
-            float global=Ease(progress*9)*Ease((1-progress)*13);
+            float global=Ease(progress*14)*Ease((1-progress)*14);
+            float ahead=upright ? span*.30f : Mathf.Clamp(Section(progress+.245f)-leading,.55f,Mathf.Max(1,leading*.62f));
+            float seam=upright ? span*.015f : Mathf.Max(.06f,leading-painted);
             if(global>.001f)
             for(int i=0;i<surface.Count;i++)
             {
@@ -259,9 +335,9 @@ namespace DollFight
                 float seed=a.seed;
                 // Spread arrival times to leave a dense, stable shell at the
                 // leading edge. The colouring front follows within a few frames.
-                float lead=span*(upright?.30f:.355f)*(.62f+.64f*seed);
+                float lead=ahead*(.62f+.64f*seed);
                 float v=(a.distance-leading)/lead;
-                float edge=(a.distance-painted)/span;
+                float edge=(a.distance-painted)*.015f/seam;
                 if(v>1 || edge<-.008f) continue;
                 float r=Mathf.Max(0,v);
                 float phase=Mathf.Max(0,r-.075f);
@@ -274,12 +350,12 @@ namespace DollFight
                 // sides and fold inwards, with only a little individual drift.
                 float lane=(i&2)==0 ? -1 : 1;
                 float rayDistance=upright ? 1 : Mathf.Max(.3f,a.distance*.15f);
-                float extent=upright ? 1.27f : 2.7f*rayDistance;
+                float extent=upright ? 1.27f : 1.95f*rayDistance;
                 Vector3 spread=Path(a,phase,lane,progress);
                 Vector3 p=a.p+spread*(extent*flight);
-                float length=(upright?.009f:.036f*rayDistance)*(.58f+.8f*seed);
+                float length=(upright?.009f:.044f*rayDistance)*(.58f+.8f*seed);
                 bool carry=i%17==0;
-                if(v>-.016f && (i%2==0 || carry || !upright && i%5==3))
+                if(v>-.016f && (i%2==0 || carry || !upright))
                 {
                     float side=length*(.76f+1.18f*settle+1.35f*flight);
                     if(carry) side*=1+Ease(phase*3.8f)*(upright ? 2.25f : .98f);
@@ -292,7 +368,7 @@ namespace DollFight
                 // A few glancing highlights follow the actual curved approach
                 // of a larger fragment. Sample the path back in time so each
                 // trail points inwards even while the current is turning.
-                if(i%289==0 && phase>.11f && phase<.81f)
+                if(i%(upright ? 289 : 149)==0 && phase>.11f && phase<.81f)
                 {
                     float light=global*body*Ease((phase-.11f)*4);
                     Vector3 from=p;
@@ -313,13 +389,13 @@ namespace DollFight
                     }
                 }
                 bool comet=i%59==0 && phase>.14f;
-                bool glint=i%359==0;
-                if(i%5!=1 && !glint && !comet) continue;
-                float weight=global*(upright?.57f:.85f);
+                bool glint=i%(upright ? 359 : 241)==0;
+                if(i%(upright ? 5 : 3)!=1 && !glint && !comet) continue;
+                float weight=global*(upright?.57f:1.06f);
                 float release=Ease((edge+.008f)/.015f);
-                float energy=body*(.105f+.16f*seed-.073f*settle)*release + .17f*contact;
+                float energy=body*(.105f+.16f*seed-.073f*settle)*release + (upright ? .17f : .35f)*contact;
                 float theta=a.angle+phase*3.5f;
-                Color c=Color.Lerp(tint,new Color(.18f,.54f,1),.17f+.23f*Mathf.Sin(theta));
+                Color c=Color.Lerp(tint,new Color(.18f,.54f,1),.13f+.18f*Mathf.Sin(theta));
                 if(i%7<2) c=Color.Lerp(new Color(1,.32f,.1f),Amber,seed);
                 c=Color.Lerp(c,Ivory,contact*.24f);
                 if(glint) c=Color.Lerp(Amber,Ivory,seed);
@@ -366,12 +442,21 @@ namespace DollFight
             float far=lens.farClipPlane;
             var projection=lens.projectionMatrix;
             float t=Mathf.Clamp01(progress);
-            float front=Mathf.LerpUnclamped(low,high,t*1.27f-.165f);
-            float ink=front-(high-low)*(upright ? .017f : .021f);
-            if (!upright)
+            float front,ink;
+            if(upright)
             {
-                front=Mathf.Lerp(front,far,Ease((t-.84f)/.16f));
-                ink=Mathf.Lerp(ink,far,Ease((t-.86f)/.14f));
+                front=Mathf.LerpUnclamped(low,high,t*1.27f-.165f);
+                ink=front-(high-low)*.017f;
+            }
+            else
+            {
+                float u=(t-.065f)/.82f;
+                front=Section(u)-Mathf.Max(0,-u)*(high-low)*.72f;
+                ink=front-Mathf.Clamp(.60f*(front-Section(u-.035f)),.045f,.22f);
+                // Finish the back of the set before the distant panorama fades in.
+                float horizon=Ease((t-.885f)/.09f);
+                front=Mathf.Lerp(front,far,horizon);
+                ink=Mathf.Lerp(ink,far,horizon);
             }
             try
             {
@@ -386,7 +471,8 @@ namespace DollFight
                     lens.RenderWithShader(clay,"");
                     lens.clearFlags=CameraClearFlags.Depth;
                 }
-                foreach(var r in air) if(r) r.enabled=true;
+                // Mist, rain and aerial lights arrive with the panorama. Their
+                // transparent billboards have no physical cross-section.
                 Slice(lens,ink);
                 lens.Render();
                 lens.ResetProjectionMatrix();

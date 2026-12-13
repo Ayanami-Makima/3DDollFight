@@ -1,6 +1,6 @@
 # 启动、选场和双人准备
 
-双击仓库根目录的 `DollFight.exe`。启动时桌面上只显示一只折纸鹤。游戏在后台准备好首张场地、四名角色、两侧展示镜头和可点击的封面。启动器核对游戏窗口尺寸后再展开画面。默认使用全屏无边框窗口和两台独立摄像头。`Play-DollFight-Unity.cmd` 转到同一入口。`Play-SaintMaurice.cmd` 会预选余烬钟楼。
+双击仓库根目录的 `DollFight.exe`。启动时桌面上只显示一只折纸鹤。游戏在后台准备好首张场地、四名角色、两侧展示镜头和可点击的封面。游戏绘制出可交互的首帧后，启动器才展开画面。默认使用全屏无边框窗口和两台独立摄像头。`Play-DollFight-Unity.cmd` 转到同一入口。`Play-SaintMaurice.cmd` 会预选余烬钟楼。
 
 ## 操作
 
@@ -16,9 +16,11 @@
 
 启动器默认隐藏两路 OpenCV 窗口。需要查看摄像头画面时，加 `-dollfightCameraPreview` 启动。单摄练习用 `-dollfightSingleCamera`，只绑定 P1。离线演示用 `-dollfightReplay`，不等待摄像头。
 
-## 第三版的镜头和动作
+## 第四版的启动与进场
 
-启动器和游戏通过一次性的启动标识交接。游戏使用 [Unity Windows Player 的延迟显示参数](https://docs.unity.com/en-us/engine/6000.0/manual/unity-editor/command-line-arguments/player) 在后台渲染。封面收到输入的条件与启动器收到的就绪条件相同。桌面尺寸的画面实际渲染后，折纸鹤飞出并露出封面。启动器随即隐藏并停止绘制。游戏仍会检查启动窗口是否存在，因此启动器随游戏一起退出。摄像头绑定留在角色确认后，启动时不需要站在镜头前。
+启动器绘制透明的折纸鹤和开场转场。`DollFightHost.exe` 在独立的顶层窗口中加载随包提供的 Unity 引擎和 `DollFight_Data`。启动器和游戏通过一次性标识完成交接。加载时，游戏窗口按最终尺寸渲染，可见区域为空。封面就绪后，启动器先绘制完整的折纸过渡，再恢复游戏窗口的可见区域。游戏连续提交两帧后，折纸展开，启动器退出。摄像头绑定留在角色确认后，启动时不需要站在镜头前。
+
+排查启动问题时可查看 `%USERPROFILE%\AppData\LocalLow\3DDollFight\DollFight Unity\Player.log`。双击顶层启动器后，`DOLLFIGHT_MENU_READY` 表示封面资源就绪，`DOLLFIGHT_MENU_LIVE` 表示游戏窗口已显示。点击或按回车后，`DOLLFIGHT_MENU_PAGE page=Stages` 记录选场页的帧号和焦点状态。
 
 点击开始时镜头推向封面远处的港口。选场时，`StageVisit` 用单独的相机拍摄场景模型。缩略图沿弧线转动，拖动会改变镜头角度。选角时沿用场地画面并降低背景清晰度。角色展示台使用独立模型。拖动期间，角色朝向镜头的一面跟随指针移动。松手后短暂保留旋转惯性，确认时推近，动作连续播放。
 
@@ -33,9 +35,11 @@
 
 选角专用的动作文件在 `Interface/<角色 ID>.json`，按 30 Hz 播放。烘焙时消除场地上的累计水平位移，在收势处对齐循环首尾。前踢用连续肢段方向传递小腿和脚的旋转，减少伸直时的翻转。对战输入和实时骨骼解算沿用原有逻辑。动作素材来自项目的 [CMU 动捕库](http://mocap.cs.cmu.edu/)样本。
 
-进场使用 `SurfaceAssembly`。场地以镜头前向的距离为轴，人物以世界坐标 Y 为轴。在真实三角面上按面积采样，每次最多保留 56,000 个落点。蒙皮顶点按当前骨骼权重换算到世界坐标。进场时额外保留程序生成的地板与建筑顶点，演出结束后释放。碎片沿弧线向面片聚拢，颜色取自同一镜头预先渲染的材质画面。少量高光沿飞行轨迹留下短尾迹。粒子关闭时仍保留几何扫描和上色。
+进场使用 `SurfaceAssembly`。扫描前把当前视野分成 128 × 72 个小区，统计每区最近的可见表面。扫描平面穿过细节密集的建筑时放慢，通过空隙时加速。五张地图都根据当前镜头计算起点、终点和速度。场地以镜头前向的距离为轴，人物以世界坐标 Y 为轴。在真实三角面上按面积采样，每次最多保留 56,000 个落点。蒙皮顶点按当前骨骼权重换算到世界坐标。进场时额外保留程序生成的地板与建筑顶点，演出结束后释放。碎片沿弧线向面片聚拢，颜色取自同一镜头预先渲染的材质画面。少量高光沿飞行轨迹留下短尾迹。粒子关闭时仍保留几何扫描和上色。
 
 人物的无色截面约为身高的 1.7%，其余表面使用角色自己的材质，透明衣料下方不会铺满素模。场地由近到远，天空在最后交给实景镜头。扫描展示的是已经载入内存的模型，绑定完成后清除临时演示模型。P1、P2 分别等自己的骨架，掉线重连时会重新检查绑定。
+
+倒计时、开战字样、计时器和血条共用 `DuelPrint.png`。数字切换由回合时钟控制。大招特写开始时战斗栏收起，招式名短暂出现。血条按各自招式的命中时间回到画面。
 
 ## 换机与打包
 
@@ -43,13 +47,13 @@
 
 体感模式需要在目标机器上安装对应的 Orbbec USB 驱动，按设备和 SDK 要求提供有效授权。支持 `Licenses/astra-body-license.txt` 或环境变量 `ASTRA_BODY_LICENSE` 指向授权文件。包内不含个人授权、调试日志、摄像头图片和实验记录。运行时使用自带的 Python、识别脚本、手部模型与 Astra 桥接程序。目标机无需安装 Unity 编辑器、开发环境或系统 Python。
 
-开发机上使用项目 Python 环境烘焙动作，准备好 Unity Windows Player、识别虚拟环境、手部模型和桥接程序的 Release 版本后，可在仓库根目录执行以下命令。打包脚本拒绝覆盖已有文件，请为每个版本指定独立的输出文件名。
+重建启动器的开发机需要 Visual Studio 的 C++ x64 构建工具和 Windows SDK。使用项目 Python 环境烘焙动作，准备好 Unity Windows Player、识别虚拟环境、手部模型和桥接程序的 Release 版本后，可在仓库根目录执行以下命令。打包脚本拒绝覆盖已有文件，请为每个版本指定独立的输出文件名。
 
 ```powershell
 & .venv/Scripts/python.exe tools/launcher/bake_performances.py
 & ./tools/launcher/Build-Launcher.ps1
-& tools/hand_tracking/.venv/Scripts/python.exe tools/launcher/package_windows.py --output outputs/releases/DollFight-V3.zip
-Expand-Archive -LiteralPath outputs/releases/DollFight-V3.zip -DestinationPath 'outputs/releases/换机 验证'
+& tools/hand_tracking/.venv/Scripts/python.exe tools/launcher/package_windows.py --output outputs/releases/DollFight-V4.zip
+Expand-Archive -LiteralPath outputs/releases/DollFight-V4.zip -DestinationPath 'outputs/releases/换机 验证'
 & .venv/Scripts/python.exe tools/launcher/verify_windows.py 'outputs/releases/换机 验证/DollFight'
 ```
 
@@ -67,7 +71,7 @@ Expand-Archive -LiteralPath outputs/releases/DollFight-V3.zip -DestinationPath '
 
 实时地标镜头无法创建时使用 `DollFight/StageSets/Previews/<id>` 里的预览图。教堂和云台缺少可选扫描时，游戏使用随项目提供的场景模型。详见[地图恢复说明](map-assets.md)。
 
-游戏主体由 Unity 菜单 **DollFight → Build Windows Demo** 生成到 `outputs/arcade-select`。Windows 启动器用 PowerShell 运行 `./tools/launcher/Build-Launcher.ps1` 重建。标题图、标志和封面保存在 `unity/Assets/StreamingAssets/DollFight/Interface`，构建启动器时也会同步到本机玩家目录。
+游戏主体由 Unity 菜单 **DollFight → Build Windows Demo** 生成到 `outputs/arcade-select`。Windows 启动器用 PowerShell 运行 `./tools/launcher/Build-Launcher.ps1` 重建。启动器构建时会生成独立入口 `DollFightHost.exe`，并用 `DuelPrint.cs` 绘制战斗图集。战斗图集、标题图、标志和封面保存在 `unity/Assets/StreamingAssets/DollFight/Interface`，构建启动器时也会同步到本机玩家目录。
 
 如果取回的是已转换的 `church.spz` / `cloud.spz`，直接放回[清单](../data/environments/restore-manifest.json)对应位置，用 `Start-Unity.cmd` 打开工程即可使用已有场景；无需原始 SOG / PLY，也无需再次转换或 Create 场景。地图和预览图恢复后、规则或动作更新后，都需重新构建才能更新 `outputs/` 中的独立程序。
 

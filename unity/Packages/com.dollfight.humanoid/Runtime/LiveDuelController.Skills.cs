@@ -13,6 +13,8 @@ namespace DollFight
 
         public bool Cinematic => skillAnimation.Cinematic;
         internal CharacterUltimate ActiveUltimateArt => skillAnimation.Ultimate ? skillAnimation.UltimateArt : null;
+        // HUD and the camera use the same paused, character-specific clock.
+        internal (float age, float impact) UltimateTiming => (skillAnimation.Age(skillClock), skillAnimation.ImpactAt);
         public string ActiveUltimate => ActiveUltimateArt?.displayName;
 
         void StartSkill(int player, DuelSkill skill)

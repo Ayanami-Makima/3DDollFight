@@ -80,6 +80,7 @@ static class Brand
     [STAThread]
     public static void Main(string[] args)
     {
+        File.WriteAllBytes(Path.Combine(args[0], "DuelPrint.png"), Png(2048,2048,DuelPrint.Draw,2));
         var mark = Png(256, 256, Mark, 1);
         File.WriteAllBytes(Path.Combine(args[0], "Mark.png"), mark);
         File.WriteAllBytes(Path.Combine(args[0], "Flight.png"), Png(2048, 1024, Flight, 1));

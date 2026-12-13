@@ -68,6 +68,7 @@ namespace DollFight
             IsOpen = true;
             bool continued=turningPage && next==Page.Fighters;
             page = next;
+            Debug.Log($"DOLLFIGHT_MENU_PAGE page={page} frame={Time.frameCount} focused={Application.isFocused}");
             age = 0;
             launching = dragging = moved = turningPage = false;
             dragPlayer = -1;
@@ -145,25 +146,19 @@ namespace DollFight
                 if(!Signal(path+".ready","ready")) yield break;
                 if(delayed)
                 {
-                    while(!File.Exists(path+".shown")) yield return null;
-                    // A visible HWND can still be presenting the small launcher's
-                    // swap chain. Wait for the desktop-sized back buffer too.
-                    string[] size=File.ReadAllText(path+".shown").Split('x');
-                    if(size.Length==2 && int.TryParse(size[0],out int width) && int.TryParse(size[1],out int height))
+                    // The game is already full size. Wait only for the paper fold
+                    // to cover the desktop, then present two live menu frames.
+                    float deadline=Time.realtimeSinceStartup+12;
+                    while(!File.Exists(path+".shown"))
                     {
-                        float began=Time.realtimeSinceStartup;
-                        bool corrected=false;
-                        while(Screen.width!=width || Screen.height!=height)
+                        if(Time.realtimeSinceStartup>deadline)
                         {
-                            float elapsed=Time.realtimeSinceStartup-began;
-                            if(!corrected && elapsed>.35f)
-                            {
-                                Screen.SetResolution(width,height,FullScreenMode.FullScreenWindow);
-                                corrected=true;
-                            }
-                            if(elapsed>5) { LaunchFailed(); yield break; }
-                            yield return null;
+                            Debug.LogError("Launcher stopped before showing the menu.");
+                            LaunchFailed();
+                            Application.Quit();
+                            yield break;
                         }
+                        yield return null;
                     }
                     yield return null;
                     yield return presented;
@@ -457,7 +452,21 @@ namespace DollFight
 
         void OnGUI()
         {
-            if (!IsOpen || Event.current.type != EventType.Repaint) return;
+            if (!IsOpen) return;
+            // A click delivered while focus moves from the launcher can reach
+            // IMGUI between two Update polls. Turn() latches the first input.
+            var e=Event.current;
+            if (TitlePage && StartReady && !turningPage && !launching &&
+                ((e.type==EventType.MouseDown && e.button==0) ||
+                (e.type==EventType.KeyDown && (e.keyCode==KeyCode.Return ||
+                    e.keyCode==KeyCode.KeypadEnter || e.keyCode==KeyCode.Space))))
+            {
+                if(e.isMouse && ExitButton.Contains(e.mousePosition/Scale+FoyerArt.Canvas.position)) Application.Quit();
+                else ConfirmSelection();
+                e.Use();
+                return;
+            }
+            if(e.type!=EventType.Repaint) return;
             var matrix = GUI.matrix; var color = GUI.color; int depth = GUI.depth;
             try
             {

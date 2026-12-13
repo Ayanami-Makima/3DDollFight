@@ -121,6 +121,7 @@ namespace DollFight
         public bool LiveRingOut => LiveMode && liveDuel.RingOut;
         public string ActiveUltimate => liveDuel?.ActiveUltimate;
         internal CharacterUltimate ActiveUltimateArt => liveDuel?.ActiveUltimateArt;
+        internal (float age, float impact) UltimateTiming => liveDuel?.UltimateTiming ?? default;
         public bool PlayerViewsVisible => showPlayerViews && liveDuel?.Cinematic != true;
         public bool LiveSingleCamera => LiveMode && liveDuel.SingleCamera;
         internal int BindingVersion(int player) => LiveMode ? liveDuel.BindingVersion(player) : 0;

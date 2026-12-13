@@ -16,6 +16,8 @@ namespace DollFight
         readonly float[] trail = { 100, 100 }, previous = { 100, 100 }, hold = { 0, 0 }, hitFlash = { 0, 0 };
         readonly DuelUiParticles hudParticles = new DuelUiParticles(6029);
 
+        const float BarStart=83;
+        Texture2D print;
         Rect screen;
         Font fallback, displayFont, numberFont;
         GUIStyle label, button, slider, thumb;
@@ -53,9 +55,9 @@ namespace DollFight
                     if (DuelParticleDirector.Enabled)
                     {
                         bool right = i == 1;
-                        float barX = right ? 805f : 52f;
                         float ratio = Mathf.Clamp01(health / maxHp);
-                        float tipX = right ? barX + 583f * (1f - ratio) : barX + 583f * ratio;
+                        float tipX=BarStart+540*ratio;
+                        if(right) tipX=1440-tipX;
                         hudParticles.EmitBurst(new Vector2(tipX, 69f), 14, PlayerColor(i), Gold, 190f, .85f);
                     }
                 }
@@ -91,7 +93,7 @@ namespace DollFight
                                 frame.ultimateCooldown != null && frame.ultimateCooldown.Length > p && frame.ultimateCooldown[p] <= 0f;
                             if (!ready) continue;
                             bool right = p == 1;
-                            float railX = right ? 1225f : 52f;
+                            float railX = right ? 1155f : 119f;
                             hudParticles.Emit(hudParticles.Range(0f, 1f) < .55f ? DuelUiParticles.Kind.Spark : DuelUiParticles.Kind.Sparkle,
                                 new Vector2(railX + hudParticles.Range(4f, 164f), 93f),
                                 new Vector2(hudParticles.Range(-14f, 14f), hudParticles.Range(-56f, -22f)),
@@ -122,7 +124,8 @@ namespace DollFight
 
         public void Dispose()
         {
-            if (displayFont != null) Object.Destroy(displayFont);
+            if(print) Object.Destroy(print);
+            print=null;
             if (fallback != null) Object.Destroy(fallback);
             fallback = null; displayFont = null; numberFont = null; label = null;
         }
@@ -136,7 +139,8 @@ namespace DollFight
         {
             if (label != null) return;
             fallback = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "Arial" }, 24);
-            displayFont = Font.CreateDynamicFontFromOSFont(new[]{"Times New Roman","Georgia","Cambria","Arial"},72);
+            displayFont=Resources.Load<Font>("DollFight/Fonts/BarlowCondensed-ExtraBoldItalic");
+            print=FoyerArt.Load("DuelPrint");
             numberFont = Resources.Load<Font>("DollFight/Fonts/Rajdhani-SemiBold");
             label = new GUIStyle(GUI.skin.label) { font = fallback, padding = new RectOffset(), clipping = TextClipping.Clip, richText = false };
             button = new GUIStyle(GUI.skin.button)
@@ -283,7 +287,7 @@ namespace DollFight
                     }
                 }
 
-                if (demo.Ready && DuelParticleDirector.Enabled)
+                if (demo.Ready && DuelParticleDirector.Enabled && demo.ActiveUltimateArt==null)
                     hudParticles.Draw(1f);
 
                 GUI.matrix = old;
@@ -315,14 +319,36 @@ namespace DollFight
             float remaining = !live && demo.KnockoutMode ? demo.RegulationDuration - demo.time : frame.roundRemaining;
             float seconds = live ? remaining : demo.DisplaySeconds(remaining);
 
+            bool performance=demo.ActiveUltimateArt!=null;
+            float hide=0;
+            if(performance)
+            {
+                var (age,impact)=demo.UltimateTiming;
+                hide=FoyerArt.Ease(age/.19f)*(1-FoyerArt.Ease((age-impact+.16f)/.20f));
+                // A missing sensor must not cover a pre-recorded close-up.
+                waiting=false;
+            }
+            Matrix4x4 oldMatrix=GUI.matrix;
+            var oldColor=GUI.color;
+            GUI.matrix=oldMatrix*Matrix4x4.Translate(new Vector3(0,-121*hide,0));
+            GUI.color=oldColor*Alpha(Color.white,1-hide);
             DuelUiArt.Draw(new Rect(screen.x,0,screen.width,180), DuelUiArt.Fade, Alpha(Ink,.84f));
             for (int p=0;p<2;p++) Fighter(demo,frame,p);
             string clock = waiting || ready ? "" : frame.overtime && demo.LivePartyMode ? "OT" :
                 seconds >= 60 ? Clock(seconds) : Mathf.CeilToInt(Mathf.Max(0,seconds)).ToString("00");
-            string title = frame.overtime ? "OVERTIME" : demo.KnockoutMode ? "KNOCKOUT" : "ROUND  " + frame.round;
-            Display(new Rect(630,clock.Length>0 ? 6 : 34,180,32),title,19,Gold,TextAnchor.MiddleCenter);
-            Display(new Rect(635,23,170,76),clock,clock.Length>3 ? 41:63,
-                seconds <= 10 || frame.overtime ? DangerCoral : White,TextAnchor.MiddleCenter);
+            string title=frame.overtime ? "OVERTIME" : demo.KnockoutMode ? "KNOCKOUT" : "ROUND   "+frame.round;
+            if(!waiting && !ready)
+            {
+                Print(new Rect(623,-1,194,103),new Rect(610,815,219,108),Color.white);
+                bool urgent=seconds<=10 || frame.overtime;
+                float pulse=urgent ? Mathf.Pow(1-Mathf.Repeat(seconds,1),4):0;
+                Display(new Rect(635,1,170,30),title,19,Gold,TextAnchor.MiddleCenter);
+                Display(new Rect(629,13,180,78),clock,clock.Length>3 ? 46:62+(int)(pulse*5),
+                    urgent?DangerCoral:White,TextAnchor.MiddleCenter);
+            }
+            else Display(new Rect(622,29,196,54),title,29,White,TextAnchor.MiddleCenter);
+            GUI.matrix=oldMatrix;
+            GUI.color=oldColor;
 
             if (frame.roundState == "finished")
             {
@@ -347,14 +373,21 @@ namespace DollFight
             }
             float cue = live ? demo.RegulationDuration-remaining :
                 demo.KnockoutMode ? demo.time : 30-remaining;
-            if (!frame.overtime && cue>=0 && cue<.72f) Impact("FIGHT",cue/.72f,Gold);
-            Contact(demo);
-            if (demo.ActiveUltimateArt != null)
+            if (!frame.overtime && cue>=0 && cue<.60f) Impact("FIGHT",cue/.60f,Gold);
+            if(performance)
             {
-                DuelUiArt.Draw(new Rect(290,500,860,235),DuelUiArt.Glow,Alpha(Ink,.91f));
-                Text(new Rect(120,567,1200,80),demo.ActiveUltimateArt.displayName,45,White,TextAnchor.MiddleCenter,true);
+                var (age,impact)=demo.UltimateTiming;
+                if(age>=impact) Contact(demo);
+                float alpha=FoyerArt.Ease(age/.18f)*(1-FoyerArt.Ease((age-Mathf.Min(1.23f,impact-.35f))/.32f));
+                if(alpha<=0) return;
+                float y=viewH-108+24*(1-alpha);
+                DuelUiArt.Draw(FoyerArt.Center(720,y,729,126),DuelUiArt.Glow,Alpha(Ink,.88f*alpha));
+                Print(FoyerArt.Center(720,y+27,420*FoyerArt.Out(age*2.8f),32),new Rect(8,949,574,46),Alpha(Gold,alpha));
+                Text(FoyerArt.Center(720,y,1140,58),demo.ActiveUltimateArt.displayName,35,Alpha(White,alpha),TextAnchor.MiddleCenter,true);
+                return;
             }
-            else if (live && !string.IsNullOrEmpty(frame.intent) && cue>1)
+            Contact(demo);
+            if (live && !string.IsNullOrEmpty(frame.intent) && cue>1)
             {
                 float y = demo.PlayerViewsVisible ? 563 : viewH-64;
                 DuelUiArt.Draw(new Rect(200,y-35,1040,104),DuelUiArt.Glow,Alpha(Ink,.79f));
@@ -363,116 +396,177 @@ namespace DollFight
             if (frame.upperBody) Text(new Rect(593,107,254,34),"上半身模式",16,Muted,TextAnchor.MiddleCenter);
         }
 
+        // Atlas coordinates are measured from the print's top left. Reverse
+        // the UVs (not GUI.matrix) so numbers and portraits stay readable.
+        void Print(Rect box,Rect part,Color tint,bool mirror=false)
+        {
+            if(!print || tint.a<=.001f || box.width<=0 || box.height<=0) return;
+            var original=GUI.color;
+            GUI.color=original*tint;
+            if(mirror) { part.x+=part.width; part.width*=-1; }
+            GUI.DrawTextureWithTexCoords(box,print,new Rect(part.x/1024,1-part.yMax/1024,
+                part.width/1024,part.height/1024));
+            GUI.color=original;
+        }
+
+        static Rect SideBox(bool right,float x,float y,float w,float h) =>
+            new Rect(right ? 1440-x-w : x,y,w,h);
+
+        void Gauge(bool right,float fraction,Color color)
+        {
+            if(fraction<=0) return;
+            float width=540*Mathf.Clamp01(fraction);
+            var box=SideBox(right,BarStart,51,width,26);
+            if(print) Print(box,new Rect(27,892,width,26),color,right);
+            else Fill(box,color);
+        }
+
         void Fighter(DollFightDemo demo, DuelFrame frame, int p)
         {
-            bool right=p==1, live=demo.LiveMode;
-            Color tint=PlayerColor(p);
+            bool right=p==1,live=demo.LiveMode;
             var align=right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
+            var inside=right ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight;
+            var tint=PlayerColor(p);
             float hp=Value(frame.health,p);
             float max=live ? Mathf.Max(1,Value(frame.maxHealth,p)) : 100;
-            float amount=Mathf.Clamp01(hp/max);
-            float hit=hitFlash[p]/.22f;
-            float x=right?805:52;
-            const float width=583;
+            float amount=Mathf.Clamp01(hp/max),hit=Mathf.Clamp01(hitFlash[p]/.22f);
             var old=GUI.matrix;
-            if (hit>0) GUI.matrix=old*Matrix4x4.Translate(new Vector3(0,Mathf.Sin(Time.unscaledTime*112)*hit*3,0));
-            Display(new Rect(x,11,width,48),"P"+(p+1),20,tint,align);
-            var name=demo.SelectedCharacter(p).displayName.ToUpperInvariant();
-            Display(new Rect(x+38,9,width-76,49),name,26,White,align);
-            if (hit>0 || amount<=.2f)
-                Number(new Rect(x,11,width,48),Mathf.CeilToInt(hp).ToString(),26,White,
-                    right ? TextAnchor.MiddleLeft:TextAnchor.MiddleRight);
+            if(hit>0) GUI.matrix=old*Matrix4x4.Translate(new Vector3(0,Mathf.Sin(Time.unscaledTime*104)*hit*2,0));
 
-            float cut=right?-9:9;
-            float last=Mathf.Clamp01(trail[p]/max)*width;
-            Fill(new Rect(x,57,width,17),Alpha(Ink,.9f));
-            Fill(new Rect(x,54,width,1.3f),Alpha(Gold,.69f));
-            Fill(new Rect(x,76,width,1.3f),Alpha(Gold,.52f));
-            if (last>0) Fill(new Rect(right ? x+width-last : x,58,last,15),Alpha(Gold,.9f));
-            float w=width*amount;
-            if (w>0)
+            Print(SideBox(right,BarStart-19,41,574,63),new Rect(8,814,574,63),Color.white,right);
+            if(!print) Fill(SideBox(right,BarStart,51,540,26),Ink);
+            Gauge(right,trail[p]/max,Gold);
+            var hue=right ? new Color32(126,228,249,255) : new Color32(255,142,116,255);
+            Gauge(right,amount,Color.Lerp(amount<=.2f?DangerCoral:hue,White,hit));
+            float end=BarStart+540*amount;
+            if(amount>0 && amount<.998f)
             {
-                float start=right ? x+width-w:x;
-                var hue=Color.Lerp(amount<=.2f?DangerCoral:tint,White,hit);
-                DuelUiArt.Gradient(new Rect(start,58,w,15),Color.Lerp(hue,White,.56f),hue*.86f);
-                Fill(new Rect(start,58,w,2),Alpha(White,.69f));
-                FoyerArt.Gleam(right?start:start+w,65,19,Alpha(White,.89f));
+                Fill(SideBox(right,end-2,52,2,24),Alpha(White,.9f));
+                if(hit>0) FoyerArt.Gleam(right ? 1440-end:end,64,32*hit,White);
             }
-            DuelUiArt.Draw(FoyerArt.Center(right?x+width:x,65,21,26),DuelUiArt.Diamond,Gold);
-            DuelUiArt.Draw(FoyerArt.Center(right?x+width:x,65,12,17),DuelUiArt.Diamond,Ink);
-            int wins = frame.wins?.Length>p ? frame.wins[p] : 0;
-            for (int j=0; !demo.KnockoutMode && j<(live?2:3);j++)
+
+            // Use the already captured transparent in-engine portrait. It
+            // follows the actual selected costume, including mirror matches.
+            var portrait=ArtDirection(demo)?.Portrait(p);
+            Print(SideBox(right,8,7,144,108),new Rect(845,816,154,125),tint,right);
+            if(portrait) DuelUiArt.Draw(SideBox(right,24,5,84,105),portrait,Color.white);
+            Display(SideBox(right,115,9,34,42),"P"+(p+1),24,tint,align);
+            string name=demo.SelectedCharacter(p).displayName.ToUpperInvariant();
+            var nameBox=SideBox(right,151,3,370,50);
+            Display(nameBox,name,name.Length>15 ? 29 : 35,White,align);
+            Number(SideBox(right,529,8,92,42),Mathf.CeilToInt(hp).ToString(),28,
+                amount<=.2f ? DangerCoral : White,inside);
+
+            int wins=frame.wins?.Length>p ? frame.wins[p] : 0;
+            for(int j=0;!demo.KnockoutMode && j<(live?2:3);j++)
             {
-                float pos=right?x+j*18+5:x+width-j*18-16;
-                DuelUiArt.Rotated(new Rect(pos,88,10,10),Texture2D.whiteTexture,j<wins?Gold:Alpha(White,.34f),45);
+                float x=604-j*23;
+                var slot=SideBox(right,x,87,15,12);
+                DuelUiArt.Draw(slot,DuelUiArt.Diamond,j<wins ? Gold : Alpha(White,.49f));
+                if(j>=wins) DuelUiArt.Draw(SideBox(right,x+2,89,11,8),DuelUiArt.Diamond,Ink);
             }
-            if (live && frame.power?.Length>p)
+            if(live && frame.power?.Length>p)
             {
                 int power=frame.power[p];
                 bool charged=power>=LiveCombat.FullPower && !frame.ultimateUsed[p] && frame.ultimateCooldown[p]<=0;
-                for (int j=0;j<LiveCombat.FullPower;j++)
+                for(int j=0;j<LiveCombat.FullPower;j++)
                 {
-                    float pos=right ? x+width-30-j*34 : x+j*34;
-                    Slash(new Rect(pos,89,30,7),j<power ? (charged?Gold:tint) : Alpha(White,.24f),cut*.45f);
+                    float x=119+j*34;
+                    bool active=j<power;
+                    var cell=SideBox(right,x,87,29,8);
+                    Slash(cell,active ? (charged?Gold:tint) : Alpha(White,.25f),right ? -4:4);
+                    if(active) Slash(SideBox(right,x+1,87,27,2),Alpha(White,.64f),right ? -1:1);
                 }
-                string tip = charged ? "双臂摆出 W 释放奥义" : frame.ultimateCooldown[p]>0 ?
+                string tip=charged ? "W  释放奥义" : frame.ultimateCooldown[p]>0 ?
                     "奥义  "+Mathf.CeilToInt(frame.ultimateCooldown[p])+"s" :
                     power>=LiveCombat.ComboCost && frame.comboCooldown[p]<=0 ? "连招就绪" : "";
-                if (tip.Length>0 && frame.roundState=="fighting")
-                    Text(new Rect(x+(right?76:184),77,width-260,32),tip,16,charged?White:Muted,align);
+                if(tip.Length>0 && frame.roundState=="fighting" && demo.ActiveUltimateArt==null)
+                    Text(SideBox(right,303,78,218,27),tip,15,charged ? Gold:White,align,true);
             }
             else
             {
-                float guard=Mathf.Clamp01(Value(frame.guardEnergy,p)/100)*198;
-                Fill(new Rect(right ? x+width-198 : x,89,198,5),Alpha(Ink,.6f));
-                Fill(new Rect(right ? x+width-guard : x,89,guard,5),White);
+                float guard=Mathf.Clamp01(Value(frame.guardEnergy,p)/100)*172;
+                Fill(SideBox(right,119,88,172,5),Alpha(Ink,.65f));
+                if(guard>0) Slash(SideBox(right,119,88,guard,5),White,right?-3:3);
             }
             GUI.matrix=old;
         }
 
-        // Driven by the round clock so the pulse pauses with tracking, without a second timer.
+        // The round clock is authoritative, including pauses on loss of tracking.
         void Impact(string word,float u,Color accent,bool stanceHint=false)
         {
             u=Mathf.Clamp01(u);
-            float a=1-FoyerArt.Ease((u-.70f)/.30f);
-            float burst=FoyerArt.Out(u*2.2f);
-            float kick=1-FoyerArt.Out(u*6);
-            bool number=word.Length==1;
+            bool digit=word.Length==1, fight=word=="FIGHT";
+            float release=FoyerArt.Ease((u-(digit?.73f:.66f))/(digit?.27f:.34f));
+            float a=1-release;
+            float strike=1-FoyerArt.Out(u*5.8f);
+            float settle=Mathf.Sin(Mathf.PI*Mathf.Clamp01((u-.09f)*4.5f));
+            float spread=FoyerArt.Out(u*2.8f);
+            float dir=word=="2"?-1:1;
+            var center=new Vector2(720,379);
             var old=GUI.matrix;
-            var pivot=new Vector3(720,363,0);
-            float size=1f+.68f*kick-.13f*u;
-            float radius=178+505*burst;
-            if(number)
+            var pivot=new Vector3(center.x,center.y,0);
+            DuelUiArt.Draw(screen,Texture2D.whiteTexture,Alpha(Ink,(digit?.13f:.07f)*a));
+            DuelUiArt.Draw(FoyerArt.Center(720,381,830,557),DuelUiArt.Glow,Alpha(Ink,.65f*a));
+            if(print)
             {
-                FoyerArt.Filigree(576,367,421,-1,Alpha(Gold,.75f*a));
-                FoyerArt.Filigree(864,367,421,1,Alpha(Gold,.75f*a));
-            }
-            DuelUiArt.Draw(screen,Texture2D.whiteTexture,Alpha(Ink,(.21f+.31f*kick)*a));
-            DuelUiArt.Draw(FoyerArt.Center(720,369,890,731),DuelUiArt.Glow,Alpha(Ink,.78f*a));
-            if (DuelParticleDirector.Enabled)
-            {
-                DuelUiArt.Draw(FoyerArt.Center(720,363,radius,radius),DuelUiArt.Ring,Alpha(accent,.28f*(1-u)*a));
-                for(int i=0;i<45;i++)
+                // The two wings fold in from opposite sides. Their vanishing
+                // points cross at the beat, then travel on past the glyph.
+                for(int p=0;p<2;p++)
                 {
-                    float theta=FoyerArt.Noise(i)*Mathf.PI*2;
-                    float ray=108+burst*(156+FoyerArt.Noise(i+200)*505);
-                    float len=(10+FoyerArt.Noise(i+68)*193)*(1-u);
-                    var center=new Vector2(720,363);
-                    var d=new Vector2(Mathf.Cos(theta),Mathf.Sin(theta));
-                    FoyerArt.Stroke(center+d*ray,center+d*(ray+len),1+i%4,Alpha(i%4==0?White:accent,(1-u)*a*.77f));
+                    float d=p==0 ? -1:1;
+                    float w=(digit ? 666:968)*(.64f+.36f*spread+.33f*release);
+                    float h=(digit ? 146:210)*(.73f+.34f*spread-.42f*release);
+                    float reach=(digit ? 119:246)+strike*313-64*spread-146*release;
+                    GUI.matrix=old*Matrix4x4.Translate(pivot)*
+                        Matrix4x4.Rotate(Quaternion.Euler(0,0,(p==0 ? 0:180)-6*dir+dir*strike*9))*
+                        Matrix4x4.Translate(-pivot);
+                    Print(FoyerArt.Center(720-reach,373-12*dir*d,w,h),new Rect(8,588,960,206),
+                        Alpha(PlayerColor(p),a*(digit?.86f:1)));
+                }
+                GUI.matrix=old;
+            }
+            if(DuelParticleDirector.Enabled)
+            {
+                for(int i=0;i<35;i++)
+                {
+                    float seed=FoyerArt.Noise(i+231);
+                    float side=i%2==0 ? -1:1;
+                    float dx=side*((digit ? 74:191)+(117+seed*518)*spread);
+                    float dy=(FoyerArt.Noise(i+16)-.5f)*(125+417*spread)-dx*.12f+u*u*68;
+                    float size=3+FoyerArt.Noise(i+87)*14;
+                    var tint=i%4==0 ? White : i%3==0 ? PlayerColor(i%2) : Gold;
+                    DuelUiArt.Rotated(FoyerArt.Center(720+dx,379+dy,size*(2+strike*6),size*(.18f+.28f*seed)),
+                        DuelUiArt.Diamond,Alpha(tint,(1-u)*a),-10+side*seed*(u*198-48));
                 }
             }
-            GUI.matrix=old*Matrix4x4.Translate(pivot)*Matrix4x4.Scale(new Vector3(size,size,1))*Matrix4x4.Translate(-pivot);
-            float shift=kick*22+2;
-            int font=number?337:word.Length>6?137:212;
-            var align=TextAnchor.MiddleCenter;
-            Display(FoyerArt.Center(720+shift,373,1300,504),word,font,Alpha(accent,.87f*a),align);
-            Display(FoyerArt.Center(720,366,1300,504),word,font,Alpha(White,a),align);
+
+            float zoom=1+strike*.54f+.04f*settle-u*.085f;
+            GUI.matrix=old*Matrix4x4.Translate(pivot+new Vector3((digit?dir:1)*(release*112-strike*69),strike*-48,0))*
+                Matrix4x4.Rotate(Quaternion.Euler(0,0,dir*strike*-6-3))*
+                Matrix4x4.Scale(new Vector3(zoom+release*.67f,zoom*(1-.34f*release),1))*Matrix4x4.Translate(-pivot);
+            if(print && (digit || fight))
+            {
+                var part=digit ? new Rect(('3'-word[0])*320,0,320,352) : new Rect(0,352,1024,224);
+                var box=digit ? FoyerArt.Center(720,379,274,301) : FoyerArt.Center(720,379,773,169);
+                Print(box,part,Alpha(Color.white,a));
+            }
+            else
+                Display(FoyerArt.Center(720,379,1320,454),word,digit?314:word.Length>6?146:222,
+                    Alpha(White,a),TextAnchor.MiddleCenter);
             GUI.matrix=old;
-            float sweep=FoyerArt.Out(u*1.67f);
-            float offset=number?184:513;
-            FoyerArt.Gleam(720+offset*(sweep*2-1),471,84,Alpha(White,Mathf.Sin(sweep*Mathf.PI)*a));
-            if (stanceHint && word=="3") Text(new Rect(0,603,1440,42),"回到格斗站姿",21,Alpha(White,a),align,true);
+            if(DuelParticleDirector.Enabled)
+            {
+                float glint=FoyerArt.Ease((u-.07f)*2.7f);
+                FoyerArt.Gleam(720+(glint-.5f)*(digit?155:645),379+(digit?102:66)-glint*49,
+                    78,Alpha(White,Mathf.Sin(glint*Mathf.PI)*a));
+                Fill(screen,Alpha(accent,strike*(digit?.09f:.25f)));
+            }
+            if(stanceHint && word=="3")
+            {
+                DuelUiArt.Draw(FoyerArt.Center(720,589,438,82),DuelUiArt.Glow,Alpha(Ink,.89f*a));
+                Text(new Rect(0,568,1440,42),"回到格斗站姿",22,Alpha(White,a),TextAnchor.MiddleCenter,true);
+            }
         }
 
         void Contact(DollFightDemo demo)
@@ -506,10 +600,11 @@ namespace DollFight
                 contact.outcome=="parry" ? "精准拨挡" : contact.outcome=="guard_break" ? "破防" :
                 contact.outcome=="clash" ? "对撞" : contact.outcome=="reflect" ? "反射" :
                 contact.outcome=="deflect" ? "拨开" : contact.label;
-            Text(new Rect(x,148,410,47),title,25,White,align,true);
+            Print(new Rect(x+(right ? 182:0),177,228,23),new Rect(8,949,574,46),PlayerColor(player),right);
+            Text(new Rect(x,145,410,44),title,24,White,align,true);
             string detail = contact.comboCount > 1 ? contact.comboCount+"  HITS" :
                 contact.damage > 0 ? "−"+contact.damage.ToString("0.#") : "";
-            Display(new Rect(x,192,410,80),detail,62,contact.critical ? Gold:PlayerColor(player),align);
+            Display(new Rect(x,183,410,80),detail,58,contact.critical ? Gold:PlayerColor(player),align);
             GUI.color=old;
         }
 

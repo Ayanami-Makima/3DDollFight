@@ -726,16 +726,16 @@ namespace DollFight
                     Vector3 facing = demo.Actors[1 - p].Bones[0].position - actor.Bones[0].position;
                     facing.y = 0; facing.Normalize(); if (facing.sqrMagnitude < .5f) facing = p == 0 ? Vector3.left : Vector3.right;
                     Vector3 side = Vector3.Cross(Vector3.up, facing);
-                    Vector3 target = head - Vector3.up * .03f;
+                    Vector3 target = head + Vector3.up * .012f;
                     // Face/shoulder crops deliberately let the broad hat leave frame.
-                    camera.fieldOfView = 34;
-                    float distance = 1.07f;
+                    camera.fieldOfView = 25;
+                    float distance = 1.04f;
                     camera.transform.position = target + facing * distance + side * .19f + Vector3.up * .015f;
                     camera.transform.LookAt(target); camera.aspect = .8f;
                     // Native Gaussian rendering respects these masks; Preview additionally skips its callbacks.
                     camera.cullingMask = (1 << (8 + p * 2)) | (1 << (12 + p));
                     portraits[p] = new RenderTexture(320, 400, 24, RenderTextureFormat.ARGB32)
-                    { name = "P" + (p + 1) + " transparent portrait", antiAliasing = 4 };
+                    { name = "P" + (p + 1) + " transparent portrait", antiAliasing = 4, useMipMap = true, filterMode = FilterMode.Trilinear };
                     portraits[p].Create(); studio.Render(camera,portraits[p]);
                 }
             }

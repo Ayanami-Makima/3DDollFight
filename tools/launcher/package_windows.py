@@ -91,7 +91,7 @@ def build(player: Path, target: Path):
                 '@echo off\r\nstart "" "%~dp0DollFight.exe" -dollfight' + mode + " %*\r\n",
             )
 
-        for name in ("DollFight.exe", "UnityPlayer.dll", "UnityCrashHandler64.exe"):
+        for name in ("DollFight.exe", "DollFightHost.exe", "UnityPlayer.dll", "UnityCrashHandler64.exe"):
             add("Game/" + name, player / name)
         for name in ("DollFight_Data", "MonoBleedingEdge", "D3D12"):
             tree(player / name, "Game/" + name)

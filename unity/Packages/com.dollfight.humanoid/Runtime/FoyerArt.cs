@@ -34,6 +34,9 @@ namespace DollFight
         public static void Fill(Rect rect, Color tint) => DuelUiArt.Fill(rect, tint);
 
         readonly Font text, display, numbers;
+        static Font battleFace;
+        internal static Font BattleFace => battleFace ? battleFace :
+            battleFace=Resources.Load<Font>("DollFight/Fonts/BarlowCondensed-ExtraBoldItalic");
         readonly GUIStyle style = new GUIStyle { clipping = TextClipping.Overflow, wordWrap = false };
         readonly GUIContent content = new GUIContent();
         readonly Texture2D[] brand = new Texture2D[4];
@@ -61,7 +64,7 @@ namespace DollFight
             numbers = Resources.Load<Font>("DollFight/Fonts/Rajdhani-SemiBold") ?? text;
         }
 
-        static Texture2D Load(string name)
+        internal static Texture2D Load(string name)
         {
             var path = Path.Combine(Application.streamingAssetsPath, "DollFight", "Interface", name + ".png");
             if (!File.Exists(path)) return null;
@@ -80,9 +83,9 @@ namespace DollFight
         }
 
         public void Label(Rect r, string value, int size, Color color, TextAnchor align = TextAnchor.MiddleCenter,
-            bool bold = false, bool headline = false, bool numeric = false)
+            bool bold = false, bool headline = false, bool numeric = false, bool battle = false)
         {
-            style.font = headline ? display : numeric ? numbers : text;
+            style.font = battle && BattleFace ? BattleFace : headline ? display : numeric ? numbers : text;
             style.fontSize = size;
             style.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
             style.alignment = align;
