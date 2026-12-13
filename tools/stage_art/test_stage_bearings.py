@@ -30,7 +30,7 @@ class Part:
         inside=nonvertical&(u>=-1e-6)&(v>=-1e-6)&(u+v<=1.000001)
         return (a[:,axis]+u*(b-a)[:,axis]+v*(c-a)[:,axis])[inside]
 
-def model(name,folder=SETS):
+def model(name,folder=SETS,material=None):
     buf=(folder/(name+'.glb')).read_bytes();size=struct.unpack_from('<I',buf,12)[0]
     doc=json.loads(buf[20:20+size]);data=memoryview(buf)[28+size:]
     def read(i):
@@ -42,14 +42,17 @@ def model(name,folder=SETS):
         origin=np.array(node.get('translation',[0,0,0]))*[1,1,-1]
         pieces=[]
         for primitive in doc['meshes'][node['mesh']]['primitives']:
+            if material is not None and doc['materials'][primitive['material']]['name']!=material:
+                continue
             p=read(primitive['attributes']['POSITION'])*[1,1,-1]+origin
             pieces.append(p[read(primitive['indices']).reshape(-1,3)])
-        out[node['name']]=Part(origin,np.concatenate(pieces))
+        if pieces:out[node['name']]=Part(origin,np.concatenate(pieces))
     return out
 
 class Bearings(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.orrery=model('StoneOrrery')
         cls.quay=model('QuayMachinery');cls.belfry=model('BelfryVault');cls.summit=model('SummitSanctum');cls.dohyo=model('QuakeDohyo')
 
     def test_all_36_container_corners_have_a_seat(self):
@@ -65,6 +68,74 @@ class Bearings(unittest.TestCase):
                         self.assertTrue(values.size and support.size,(stack,i,a,b))
                         self.assertAlmostEqual(min(values),max(support),places=4,msg=(stack,i,a,b))
                 lower=box
+
+    def test_lantern_pivots_hang_from_wire_outside_fight_volume(self):
+        lamps=[obj for key,obj in self.dohyo.items() if key.startswith('FestivalLight')]
+        self.assertEqual(len(lamps),24)
+        for light in lamps:
+            x,y,z=light.origin
+            line=self.dohyo['Structure'].levels(x,z)
+            self.assertLess(min(abs(line-y)),.018)
+            self.assertGreater(np.abs(light.faces[:,:,2]).min(),3.5)
+            self.assertGreater(light.faces[:,:,1].min(),2.4)
+            self.assertAlmostEqual(light.faces[:,:,1].max(),y,places=4)
+
+    def test_clock_axles_mesh_and_arcade_leaves_both_dials_visible(self):
+        for side in ('-1','1'):
+            wheel=self.orrery['ClockWheel'+side]
+            pinion=self.orrery['ClockPinion'+side]
+            np.testing.assert_allclose(wheel.origin[1:],pinion.origin[1:],atol=1e-4)
+            distance=pinion.origin[0]-wheel.origin[0]
+            def outline(gear,count):
+                # Keep the four corners of each tooth, dropping spokes, trim and rear duplicates.
+                points=np.unique(gear.faces.reshape(-1,3)[:,:2]-gear.origin[:2],axis=0)
+                points=points[np.linalg.norm(points,axis=1)>.84*distance*count/54]
+                self.assertEqual(len(points),4*count)
+                return points[np.argsort(np.arctan2(points[:,1],points[:,0]))]
+            a,b=outline(wheel,36),outline(pinion,18)
+            self.assertGreater(np.linalg.norm(a,axis=1).max()+np.linalg.norm(b,axis=1).max(),distance)
+            def rotate(points,angle):
+                c,s=math.cos(angle),math.sin(angle)
+                return points@np.array([[c,s],[-s,c]])
+            # One pitch covers the whole symmetric motion. Compare edges of the two
+            # exported tooth profiles at the runtime speed ratio.
+            def straddles(p,q,u,v):
+                dx,dy=(q-p)[...,0],(q-p)[...,1]
+                def side(r):return dx*(r-p)[...,1]-dy*(r-p)[...,0]
+                return side(u)*side(v)<=0
+            for t in np.linspace(0,2*math.pi/36,41):
+                left=rotate(a,t)
+                right=rotate(b,-2*t)+[distance,0]
+                p,q=left[:,None],np.roll(left,-1,axis=0)[:,None]
+                u,v=right[None,:],np.roll(right,-1,axis=0)[None,:]
+                touching=straddles(p,q,u,v)&straddles(u,v,p,q)
+                self.assertFalse(touching.any(),(side,t))
+        for x in (-1.,0,1.):
+            for y in (1.5,2.2,3.):
+                hits=self.orrery['Structure'].crossings(2,x,y)
+                self.assertGreater(min(np.abs(hits)),5.5)
+
+    def test_boat_has_both_ends_and_wheelhouse_reaches_deck(self):
+        hull=self.quay['Workboat']
+        x,y,z=hull.origin
+        for h in (-.10,.25,.52):
+            ends=hull.crossings(0,y+h,z+.007)-x
+            np.testing.assert_allclose([min(ends),max(ends)],[-4.43,3.82],atol=1e-4)
+        cabin=self.quay['Wheelhouse']
+        for dx in (-1.18,1.18):
+            for dz in (-.69,.69):
+                u=cabin.origin[0]+dx
+                base=min(cabin.levels(u,z+dz))
+                deck=hull.levels(u,z+dz)
+                self.assertTrue(np.any((deck>=base)&(deck<base+.19)))
+
+    def test_foredeck_is_clear_above_the_guardrail(self):
+        boat=self.quay['Workboat']
+        vertices=boat.faces.reshape(-1,3)-boat.origin
+        forward=vertices[vertices[:,0]<-.5]
+        # Includes fittings, stays and any mast authored with the boat.
+        self.assertGreater(len(forward),100)
+        self.assertLess(forward[:,1].max(),1.30)
 
     def test_wheelhouse_roof_and_recessed_glazing(self):
         cabin=self.quay['Wheelhouse'];roof=self.quay['WheelhouseRoof']
@@ -103,6 +174,20 @@ class Bearings(unittest.TestCase):
             rope=tackle.crossings(2,x+dx,y-.005)
             self.assertLess(min(wheel),min(rope));self.assertGreater(max(wheel),max(rope))
 
+    def test_nave_ridge_and_rose_window_sightlines(self):
+        vault=self.belfry['Structure']
+        # Sample the actual underside on either side of every rib and at the crowns.
+        for z in (4.3,6.35,8.4,10.45,12.5,14.55,16.6,18.65,20.7,22.75):
+            hits=vault.levels(.035,z)
+            overhead=hits[hits>3]
+            self.assertTrue(overhead.size)
+            self.assertGreater(min(overhead),11.3,z)
+        for x in (-1,0,1):
+            for y in (4.6,6.57,8.37):
+                hits=vault.crossings(2,x,y)
+                self.assertTrue(hits.size)
+                self.assertGreater(min(hits),24,(x,y))
+
     def test_statue_caps_and_trestle_feet(self):
         for side in ['West','East']:
             for row in ['Rear','Front']:
@@ -117,24 +202,43 @@ class Bearings(unittest.TestCase):
         center=(statue.min(axis=0)+statue.max(axis=0))*.5
         foot=np.unique(statue[statue[:,1]<statue[:,1].min()+.025],axis=0)-center
         for label,sign in [('West',-1),('East',1)]:
-            for row,size,degrees in [('Front',1.74,24),('Rear',1.90,31)]:
-                cap=self.belfry['Seat_'+label+row];x,h,z=cap.origin
-                scale=size/np.ptp(statue[:,1]);yaw=math.radians(180-sign*degrees)
-                for u,_,v in foot*scale:
-                    xx=x+u*math.cos(yaw)+v*math.sin(yaw);zz=z-u*math.sin(yaw)+v*math.cos(yaw)
-                    support=cap.levels(xx,zz)
-                    self.assertTrue(support.size,(row,xx,zz))
-                    self.assertAlmostEqual(max(support),h,places=4)
+            row,size,degrees='Front',1.98,24
+            cap=self.belfry['Seat_'+label+row];x,h,z=cap.origin
+            scale=size/np.ptp(statue[:,1]);yaw=math.radians(180-sign*degrees)
+            for u,_,v in foot*scale:
+                xx=x+u*math.cos(yaw)+v*math.sin(yaw);zz=z-u*math.sin(yaw)+v*math.cos(yaw)
+                support=cap.levels(xx,zz)
+                self.assertTrue(support.size,(row,xx,zz))
+                self.assertAlmostEqual(max(support),h,places=4)
+        for label in ('West','East'):
+            cap=self.belfry['Seat_'+label+'Rear']
+            x,h,z=cap.origin
+            for angle in np.linspace(0,2*math.pi,24):
+                self.assertAlmostEqual(max(cap.levels(x+.44*math.cos(angle),z+.44*math.sin(angle))),h,places=4)
         frame=self.belfry['BellTrestle']
+        axis=self.belfry['BellCasting'].origin
         for sx in (-1,1):
             for sz in (-1,1):
-                self.assertLessEqual(min(frame.levels(-1.43+sx*.78,5.53+sz*.52)),0)
-        axis=self.belfry['BellCasting'].origin
+                self.assertLessEqual(min(frame.levels(axis[0]+sx*.78,axis[2]+sz*.52)),0)
         for sx in (-1,1):
             px=axis[0]+sx*.78
             support=frame.levels(px,axis[2]);shaft=self.belfry['BellCasting'].levels(px,axis[2])
             self.assertLess(min(support),min(shaft))
             self.assertGreater(max(support),max(shaft))
+
+    def test_every_pine_spray_remains_within_reach_of_a_trunk(self):
+        from arena_dressing import PINES
+        from mountain_foundations import height
+        crown=model('SummitSanctum',material='needles')['Structure']
+        points=crown.faces.reshape(-1,3)
+        covered=np.zeros(len(points),dtype=bool)
+        for x,z,h in PINES:
+            dy=points[:,1]-height(x,z)+.19
+            radius=np.hypot(points[:,0]-x,points[:,2]-z)
+            near=(radius<h*.98+.22)&(dy>.05)&(dy<h+.67)
+            self.assertTrue(np.any(near & (dy>.84*h)),(x,z))
+            covered|=near
+        self.assertTrue(covered.all(),points[~covered][:3])
 
     def test_instrument_bridge_and_poles_are_on_real_rock(self):
         rock=self.summit['ContinuousRidge']

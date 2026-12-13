@@ -91,6 +91,9 @@ Shader "DollFight/HarbourWater"
                 color+=spec*float3(1.47,.78,.32)*lerp(.94,.47,_Day);
                 float foam=shore.r*smoothstep(.49,.75,.62*a.b+.38*b.b+.15*shore.b);
                 color=lerp(color,lerp(float3(.32,.40,.40),float3(.60,.68,.63),_Day),foam*.48);
+                // Distance haze unifies the waterline with the sky shell during low camera cuts.
+                float distanceFade=smoothstep(8,27,length(camera-i.local));
+                color=lerp(color,unity_FogColor.rgb,distanceFade*lerp(.37,.44,_Day));
                 return float4(color,1);
             }
             ENDCG

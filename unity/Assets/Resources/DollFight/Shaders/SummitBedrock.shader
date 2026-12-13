@@ -51,7 +51,9 @@ Shader "DollFight/SummitBedrock"
                 float facingUp=saturate(.57+.43*detail.y);
                 float3 light=float3(.35,.44,.52)*(.53+.64*facingUp)+float3(1.12,.99,.82)*(.17+sun*.95)*lerp(.32,1,SHADOW_ATTENUATION(i));
                 float3 result=albedo*light;
-                float mist=smoothstep(10,29,length(p.xz))*.45;
+                // Moist air collects below the summit shoulders and softens the distant cliffs.
+                float low=1-smoothstep(-3.8,-.23,p.y);
+                float mist=saturate(smoothstep(8,28,length(p.xz))*.46+low*(.14+.29*macro));
                 return float4(lerp(result,float3(.19,.25,.32),mist),1);
             }
             ENDCG

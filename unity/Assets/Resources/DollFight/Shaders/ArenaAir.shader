@@ -24,7 +24,7 @@ Shader "DollFight/ArenaAir"
             float fade=saturate(8*min(u,1-u));
             float density=saturate(1-dot(p,p));
             if(_Theme<.5)return float4(.45,.68,.72,density*fade*.27);
-            if(_Theme<1.5)return float4(1,.68,.29,density*density*fade*(.21+.39*seed));
+            if(_Theme<1.5)return float4(1,.68,.29,density*density*fade*(.12+.24*seed));
             float mist=.51+.28*sin(3.7*p.x+sin(4*p.y+seed*8))+.15*cos(5.1*p.y-2.1*p.x);
             return float4(.56,.72,.74,density*density*fade*(i.clock.z>.5?.20*mist:.49));
         }

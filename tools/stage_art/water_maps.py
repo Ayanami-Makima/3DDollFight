@@ -6,6 +6,8 @@ import uuid
 from pathlib import Path
 import numpy as np
 from PIL import Image
+from festival import bank_center
+from waterfront import BOAT_ORIGIN, BOAT_STATIONS
 
 ROOT=Path(__file__).resolve().parents[2]/'unity/Assets/Resources/DollFight'
 DEST=ROOT/'StageCraft/Water'
@@ -48,14 +50,25 @@ def data_maps():
                 a=.18+i*math.pi/2
                 for side,rr in [(s,r) for s in (-1.94,1.94) for r in (6.72,8.71)]+[(-.48,5.95),(.48,5.95)]:
                     sd=np.minimum(sd,circle(rr*math.cos(a)+side*math.sin(a),rr*math.sin(a)-side*math.cos(a),.15))
+            # Follow the inlet beneath the torii, bridge trestles and timber houses.
+            for sign in (-1,1):
+                sd=np.minimum(sd,circle(.36+sign*1.40,12.35,.31))
+                sd=np.minimum(sd,rect(sign*2.95*4/9,14.46,.17,1.08))
+                for i in range(4):
+                    cx,cz=bank_center(sign,i)
+                    sd=np.minimum(sd,rect(cx,cz,4,4.8))
             shelter=rect(0,0,10.7,9.6)
         else:
             sd=np.full(x.shape,100.)
             for sign in (-1,1):
                 for xx,zz in [(3.84,3.45),(3.84,5.49),(3.84,7.53)]+[(xx,zz) for xx in (6.29,8.62) for zz in (3.45,5.90,8.31)]:
                     sd=np.minimum(sd,rect(sign*xx,zz,.43,.44))
-            hull=np.sqrt(((x+.70)/4.06)**2+((z-8)/1.04)**2)-1
-            sd=np.minimum(sd,hull)
+            xx,yy,zz=BOAT_ORIGIN
+            profile,width,_=np.transpose(BOAT_STATIONS)
+            factor=np.interp(-.70-yy,[-.14,.15],[.71,.95])
+            sides=np.abs(z-zz)-factor*np.interp(x-xx,profile,width)
+            ends=np.maximum(profile[0]-x+xx,x-xx-profile[-1])
+            sd=np.minimum(sd,np.maximum(sides,ends))
             shelter=np.minimum(np.minimum(rect(-6.29,5.88,5.42,5.62),rect(6.29,5.88,5.42,5.62)),rect(0,-.15,13,7.40))
         nearest=np.maximum(sd,0)
         red=np.exp(-(nearest/.108)**2)

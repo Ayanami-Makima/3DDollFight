@@ -401,11 +401,11 @@ namespace DollFight
             if (!ambientPrewarmed)
             {
                 ambientPrewarmed = true;
-                int prewarmCount = stage == "underground" ? 160 : stage == "cloud" ? 135 : 120;
+                int prewarmCount = stage == "underground" ? 160 : stage == "cloud" ? 82 : 49;
                 for (int i = 0; i < prewarmCount; i++) EmitStageMote(prewarm: true);
                 for (int i = 0; i < 22; i++) EmitStageMist(prewarm: true);
             }
-            float moteRate = stage == "underground" ? 56f : stage == "cloud" ? 38f : 30f;
+            float moteRate = stage == "underground" ? 56f : stage == "cloud" ? 23f : 12f;
             ambientClock += dt * moteRate;
             while (ambientClock >= 1f)
             {
@@ -427,12 +427,12 @@ namespace DollFight
             {
                 case "saint-maurice":
                 {
-                    bool ember = ambient.Random01() < .68f;
+                    bool ember = ambient.Random01() < .41f;
                     float life = ember ? ambient.Range(3.2f, 5.6f) : ambient.Range(4.0f, 6.8f);
                     float y = prewarm ? ambient.Range(.08f, 4.4f) : ambient.Range(.04f, .65f);
-                    Vector3 pos = new Vector3(ambient.Range(-5.8f, 5.8f), y, ambient.Range(-4.8f, 5.2f));
+                    Vector3 pos = new Vector3(ambient.Range(-5.8f, 5.8f), y, ambient.Range(-1.4f, 6.5f));
                     Color c = ember
-                        ? Hdr(Color.Lerp(new Color(1f, .44f, .12f, .88f), new Color(1f, .84f, .38f, .92f), ambient.Random01()), 1.45f)
+                        ? Hdr(Color.Lerp(new Color(1f, .55f, .22f, .49f), new Color(1f, .79f, .48f, .57f), ambient.Random01()), 1.08f)
                         : new Color(1f, .93f, .78f, .36f);
                     ambient.Emit(new AnimeParticle {
                         shape = ember && ambient.Random01() < .42f ? AnimeParticleShape.Shard : AnimeParticleShape.Glow,
@@ -487,8 +487,8 @@ namespace DollFight
                     Vector3 tangent = new Vector3(-Mathf.Sin(angle), .14f, Mathf.Cos(angle)) * ambient.Range(.22f, .52f);
                     bool astralGold = ambient.Random01() < .58f;
                     Color c = astralGold
-                        ? Hdr(new Color(1f, .84f, .44f, .82f), 1.4f)
-                        : Hdr(new Color(.52f, .76f, 1f, .72f), 1.35f);
+                        ? new Color(.82f, .69f, .48f, .41f)
+                        : new Color(.58f, .62f, .71f, .34f);
                     ambient.Emit(new AnimeParticle {
                         shape = astralGold && ambient.Random01() < .45f ? AnimeParticleShape.Shard : AnimeParticleShape.Glow,
                         position = pos, velocity = tangent, color = c,
@@ -723,7 +723,8 @@ namespace DollFight
 
         void FootDust(bool active, float dt)
         {
-            Color dust = stage == "cloud" ? new Color(1f, .97f, .92f, .5f) : stage == "saint-maurice" ? new Color(.86f, .8f, .7f, .42f) :
+            Color dust = stage == "dohyo" ? new Color(.95f,.67f,.37f,.62f) :
+                stage == "underground" ? new Color(.53f,.80f,1f,.48f) : stage == "cloud" ? new Color(1f, .97f, .92f, .5f) : stage == "saint-maurice" ? new Color(.86f, .8f, .7f, .42f) :
                 new Color(.66f, .67f, .7f, .42f);
             for (int p = 0; p < 2; p++)
                 for (int f = 0; f < 2; f++)
@@ -739,6 +740,18 @@ namespace DollFight
                     if (previous > .07f && height <= .035f && speed < -.55f)
                     {
                         Vector3 at = new Vector3(foot.position.x, .03f, foot.position.z);
+                        if (stage == "underground")
+                        {
+                            for (int i=0;i<10;i++)
+                            {
+                                float a=i*.6283185f+ambient.Range(-.24f,.24f);
+                                var spray=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*ambient.Range(.42f,1.36f);
+                                ambient.Emit(new AnimeParticle { shape=AnimeParticleShape.Puff, position=at+spray*.03f,
+                                    velocity=spray+Vector3.up*ambient.Range(.53f,1.42f), color=dust,
+                                    size=.024f, endSize=.008f, life=.20f, gravity=6.5f, drag=1.1f });
+                            }
+                            continue;
+                        }
                         int puffs = 7;
                         for (int i = 0; i < puffs; i++)
                         {

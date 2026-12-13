@@ -1,9 +1,9 @@
 """Additional architectural meshes for the three playable courts."""
 from performance_sets import *
-from waterfront import cargo_wharves, quay_crane
-from belfry_frames import bell_frame, seats, apse
+from waterfront import BOAT_ORIGIN, BOAT_STATIONS, cargo_wharves, quay_crane
+from belfry_frames import bell_frame, seats, nave, apse
 from mountain_foundations import build as build_summit
-from arena_dressing import quay_edges, choir_bays, mountain_grove
+from arena_dressing import quay_edges, choir_bays, mountain_grove, pavilion_details
 
 def wheelhouse(s, origin):
  """Build the four walls around rebated windows; the roof bears on their common top edge."""
@@ -33,7 +33,7 @@ def wheelhouse(s, origin):
    surround(rectangle(pitch/2,bottom,roof_seat,0),opening,'iron',wall)
    surround(opening,bezel,'brass',(.51,.53,.45))
    surround(bezel,pane,'hide',(.22,.29,.29))
-   s.face(pane,'glass',(.25,.61,.66),outward)
+   s.face(pane,'glass',(.98,.70,.37) if i in (0,3) else (.21,.57,.69),outward)
  corners = [(-half_length,-half_width),(half_length,-half_width),
             (half_length,half_width),(-half_length,half_width)]
  s.face([add(origin,(x,roof_seat,z)) for x,z in corners],'iron',wall,UP)
@@ -47,44 +47,103 @@ def wheelhouse(s, origin):
  stack = add(origin,(.56,top-.005,.14))
  s.lathe(stack,UP,[(0,.22),(.028,.22),(.038,.17),(.12,.19),(.46,.15),
                    (.51,.185),(.55,.179),(.55,0)],'iron',(.40,.33,.28),24)
- # Terminate the aft mast stay at an eye on the roof instead of passing through the cabin.
- eye = add(origin,(-1.14,top+.045,-.65))
- s.ring(eye,X,UP,.052,.014,'iron',IRON,16,6)
  s.group('Structure')
- return eye
+
+def signal(s,p,r,color):
+    s.lathe(p,UP,[(0,r*1.11),(.55*r,r*1.11),(.57*r,r*.93)],'iron',IRON,10)
+    s.lathe(p,UP,[(.53*r,r), (1.5*r,r), (1.85*r,r*.7),(1.94*r,0)],'signal',color,12)
+
+
+def deck_fittings(s, point, rail):
+    # Gunnel rub rails and individual rubber fenders tied to the rail by a lashing.
+    for sign in [-1,1]:
+        for x in [-2.45,-1.55,-.65,.25,1.15,2.05]:
+            z=sign*(1.21-.05*abs(x)/2.5)
+            p=point(x,.31,z)
+            for dx in [-.058,.058]:
+                s.pipe([rail(x+dx,sign,1.04),point(x+dx,.76,z),add(p,(dx,.16,0))],.011,'hide',ROPE,5)
+            s.ring(p,X,UP,.184,.057,'iron',(.18,.20,.22),20,7)
+        for i in range(4):
+            x=1.05+(i-1.5)*.62
+            start=point(x-.06,1.68,sign*.784)
+            end=point(x+.128,1.36,sign*.773)
+            s.pipe([start,end],.009,'iron',(.16,.22,.24),6)
+            s.pipe([add(end,(-.153,-.015,0)),add(end,(.061,.112,0))],.014,'iron',(.20,.22,.24),6)
+        s.billet(point(-.22,1.78,sign*.803),point(2.32,1.78,sign*.803),.037,.034,'brass',BRONZE)
+        s.billet(point(-.30,1.87,sign*.90),point(2.40,1.87,sign*.90),.022,.034,'lamp',(.98,.69,.36))
+        signal(s,point(.12,1.924,sign*.78),.075,(1,.14,.034) if sign<0 else (.12,1,.59))
+    # Low radar housing and cabin lights, with a clear silhouette over the foredeck.
+    s.lathe(point(.76,1.925,0),UP,[(0,.174),(.066,.174),(.078,.079),(.36,.069)],'iron',IVORY,16)
+    s.box(point(.76,2.31,0),(.83,.104,.115),'iron',IVORY,.012)
+
+
+def breakwater(s):
+    # A low stepped sea wall interrupts the flat join between waves and the skyline.
+    for k in range(-8,9):
+        x=k*2.04
+        s.billet((x-1.01,-.63,18),(x+1.01,-.63,18),1.14,1.64,'masonry',(.24,.33,.42),Z)
+        s.billet((x-1.018,.217,18),(x+1.018,.217,18),1.22,.13,'iron',(.29,.43,.53),Z)
+        if k%2==0:
+            s.billet((x,.23,17.76),(x,.87,17.76),.080,.080,'iron',IRON)
+            s.lathe((x,.85,17.76),UP,[(0,.09),(.128,.079),(.128,0)],'lamp',(1,.62,.25),10)
+    for x in [-8.16,8.16]:
+        s.lathe((x,.25,18.07),UP,[(0,.48),(.48,.4),(1.34,.26),(1.42,.36),(1.57,.36),(1.57,0)],'masonry',(.68,.61,.56),12)
+        signal(s,(x,1.82,18.07),.13,(1,.11,.05))
+
 
 def workboat(s):
- o=(-.45,-.64,8.0); point=lambda x,y,z:add(o,(x,y,z))
- stations=[(-4.43,.035,.90),(-3.96,.57,.73),(-3.17,.99,.60),(-1.9,1.17,.56),(.90,1.19,.58),(2.65,1.09,.65),(3.82,.84,.81)]
+ o=BOAT_ORIGIN
+ def point(x,y,z):return add(o,(x,y,z))
+ s.group("Workboat",o)
+ # Build both sides and the transoms from identical sections, including the sheer of the deck.
+ colors=[(.48,.20,.13),(.40,.20,.16),(.33,.47,.49),(.91,.73,.39)]
+ def edge(station,sign,j):
+  x,w,h=station
+  height,scale=[(-.37,.32),(-.14,.71),(.15,.95),(h,1),(h+.067,.97)][j]
+  return point(x,height,sign*w*scale)
+ def middle(t):return point(t[0],t[2]+.06,0)
  for sign in [-1,1]:
-  for (x,w,h),(xx,ww,hh) in zip(stations,stations[1:]):
-   def p(x,w,h,j):
-    elev,f=[(-.37,.32),(-.14,.71),(.15,.95),(h,1),(h+.067,.97)][j]
-    return point(x,elev,sign*w*f)
-   for k in range(4):
-    s.face([p(x,w,h,k),p(xx,ww,hh,k),p(xx,ww,hh,k+1),p(x,w,h,k+1)],'iron',[(.48,.20,.13),(.40,.20,.16),(.33,.47,.49),(.91,.73,.39)][k],(0,0,sign))
-   s.face([p(x,w,h,4),p(xx,ww,hh,4),point(xx,hh+.06,0),point(x,h+.06,0)],'wood',(.64,.57,.42),UP)
-   s.pipe([p(x,w,h,2),p(xx,ww,hh,2)],.029,'iron',IRON,7)
-  for i in range(14):
-   x=-3.5+i*.49;z=sign*(1.02-.22*abs(x)/4)
-   s.pipe([point(x,.69,z),point(x,1.26,z)],.022,'iron',IVORY,7)
-  for h in [1.04,1.26]:
-   s.pipe([point(-3.5+i*.49,h,sign*(1.02-.22*abs(-3.5+i*.49)/4)) for i in range(14)],.025,'iron',IVORY,7)
- roof_eye=wheelhouse(s,point(1.05,0,0))
- mast=point(-1.37,.74,.04)
- s.lathe(mast,UP,[(0,.073),(.21,.086),(2.47,.035),(2.55,.020)],'wood',DARKWOOD,16)
- s.beam(add(mast,(-.79,2.13,0)),add(mast,(.79,2.13,0)),.054,.054,'wood',CEDAR,.008)
- for end in [point(-3.72,.79,-.80),add(roof_eye,(0,.052,0))]:
-  s.pipe(draped(s,add(mast,(0,2.40,0)),end,.10),.015,'iron',IRON,6)
+  for a,b in zip(BOAT_STATIONS,BOAT_STATIONS[1:]):
+   for k,col in enumerate(colors):
+    s.face([edge(a,sign,k),edge(b,sign,k),edge(b,sign,k+1),edge(a,sign,k+1)],'iron',col,(0,0,sign))
+   s.face([edge(a,sign,4),edge(b,sign,4),middle(b),middle(a)],'wood',(.64,.57,.42),UP)
+   s.pipe([edge(a,sign,2),edge(b,sign,2)],.029,'iron',IRON,7)
+ for a,b in zip(BOAT_STATIONS,BOAT_STATIONS[1:]):
+  s.face([edge(a,-1,0),edge(b,-1,0),edge(b,1,0),edge(a,1,0)],'iron',colors[0],(0,-1,0))
+ for t,normal in [(BOAT_STATIONS[0],(-1,0,0)),(BOAT_STATIONS[-1],X)]:
+  for k,col in enumerate(colors):
+   s.face([edge(t,-1,k),edge(t,1,k),edge(t,1,k+1),edge(t,-1,k+1)],'iron',col,normal)
+  s.face([edge(t,-1,4),middle(t),edge(t,1,4)],'wood',(.64,.57,.42),normal)
+
+ def section(x):
+  for a,b in zip(BOAT_STATIONS,BOAT_STATIONS[1:]):
+   if a[0]<=x<=b[0]:return blend(a,b,(x-a[0])/(b[0]-a[0]))
+  raise ValueError(x)
+ def rail(x,sign,y):
+  _,w,h=section(x)
+  return point(x,h+.045 if y is None else y,sign*w*.87)
+ posts=[-3.50+i*.49 for i in range(14)]
+ # The rail follows the bends exactly, so each fender line lands on the lower tube.
+ spans=sorted(posts+[x for x,_,_ in BOAT_STATIONS if posts[0]<x<posts[-1]])
+ for sign in [-1,1]:
+  for x in posts:s.pipe([rail(x,sign,None),rail(x,sign,1.26)],.022,'iron',IVORY,7)
+  for h in [1.04,1.26]:s.pipe([rail(x,sign,h) for x in spans],.025,'iron',IVORY,7)
+ wheelhouse(s,point(1.05,0,0))
+ s.group('Workboat',o)
+ deck_fittings(s,point,rail)
+ # A low hatch follows the foredeck sheer.
+ s.box(point(-1.52,.67,0),(1.51,.16,1.12),'iron',(.31,.42,.42),.033)
+ s.box(point(-1.52,.77,0),(1.59,.071,1.20),'iron',(.46,.53,.48),.016)
+ for side in (-1,1):
+  for i in (-1,0,1):
+   s.box(point(-1.52+.61*i,.734,.61*side),(.081,.098,.033),'iron',IRON,.007)
  w=point(.81,1.00,-.827);s.ring(w,X,UP,.21,.049,'weave',RED,38,9)
  for a in [0,PI*.5,PI,PI*1.5]:
   s.pipe([add(w,xy(.21,a+q*.05)) for q in range(-3,4)],.051,'weave',IVORY,8)
- for i in range(5):
-  p=point(-2.67+i*.64,.17,-1.0)
-  s.ring(p,X,UP,.18,.047,'iron',(.21,.23,.24),24,8)
+ s.group('Structure')
 
 def dock(folder):
- s=Scene('QuayMachinery');cargo_wharves(s);workboat(s);quay_crane(s);quay_edges(s)
+ s=Scene('QuayMachinery');cargo_wharves(s);workboat(s);quay_crane(s);quay_edges(s);breakwater(s)
  # Drum winches: machined flanges, shaft journals, cable windings and pawl gears on cast beds.
  for sign in [-1,1]:
   q=(sign*3.38,.16,1.99);u=X
@@ -99,8 +158,9 @@ def dock(folder):
  # Welded net-mending shed with corrugated, overlapping roof and outward-open louvres.
  c=(-4.76,0,3.55)
  for sign in [-1,1]:
+  s.billet(add(c,(sign*.98,1.84,-.88)),add(c,(sign*.98,2.02,.89)),.078,.094,'iron',IRON)
   for z in [-.64,.64]:
-   p=add(c,(sign*.98,0,z));s.beam(p,add(p,(0,1.75,0)),.10,.13,'wood',DARKWOOD,.014)
+   p=add(c,(sign*.98,0,z));s.beam(p,add(p,(0,1.93+z*.1,0)),.10,.13,'wood',DARKWOOD,.014)
  for k in range(30):
   x=-1.09+k*.075
   p=add(c,(x,1.85+.025*(k%2),-.88));q=add(c,(x,2.03+.025*(k%2),.89))
@@ -115,55 +175,12 @@ def dock(folder):
  s.save(folder)
 
 def belfry(folder):
- s=Scene('BelfryVault');choir_bays(s);bell_frame(s);seats(s);apse(s)
- # Rib vaults. Web stones span four curved triangular patches; diagonal ribs have their own mouldings.
- for bay in range(3):
-  z0=3.68+bay*2.70;zc=z0+1.35;w=2.96+bay*.19
-  def ceiling(x,z):
-   return 2.38+2.03*math.sqrt(max(0,1-min(abs(x/w),abs(z/1.35))**2))
-  def vtx(x,z):return (x,ceiling(x,z),z+zc)
-  for sx in [-1,1]:
-   for sz in [-1,1]:
-    for ix in range(6):
-     for iz in range(5):
-      a=sx*w*ix/6;b=sx*w*(ix+1)/6;c=sz*1.35*iz/5;d=sz*1.35*(iz+1)/5
-      pts=[vtx(a,c),vtx(b,c),vtx(b,d),vtx(a,d)]
-      s.face(pts,'masonry',dye((.56,.52,.51),.86+.18*noise(ix+iz+bay)),(0,-1,0))
-    rib=[vtx(sx*w*t,sz*1.35*t) for t in np.linspace(.0,1,24)]
-    for k in [-1,1]:
-     s.pipe([add(p,(k*.049,-.041,-k*.035*sx*sz)) for p in rib],.058,'masonry',STONE,9)
-  s.lathe((0,4.38,zc),UP,[(-.12,.04),(-.08,.14),(-.02,.18),(.02,.16)],'brass',BRONZE,24)
-  for side in [-1,1]:
-   # True recessed lancet openings and a row of projecting exterior buttresses.
-   x=side*(w+.22)
-   for j in range(5):
-    h=j*.39+.2
-    for zz in [-1.13,1.13]:
-     s.box((x,h,zc+zz),(.48,.383,.45),'masonry',dye(STONE,.80+.19*noise(j+bay)),.028)
-   s.box((x,.32,zc),(.49,.63,2.51),'basalt',INK,.035)
-   for j in [-1,0,1]:
-    p=(x,1.05,zc+j*.62)
-    s.lathe(p,UP,[(0,.094),(.10,.13),(.91,.073),(1.00,.12)],'masonry',STONE,16)
-    for sign in [-1,1]:
-     path=[(x,2.04+.46*math.sin(t*PI/2),p[2]+sign*.29*t) for t in np.linspace(0,1,14)]
-     s.pipe(path,.050,'masonry',STONE,7)
- # Cathedral organ facade around the real rose window. Individual mouths, feet, rolled lips and casework.
- for side in [-1,1]:
-  for row in range(2):
-   for i in range(9):
-    x=side*(1.15+i*.155+row*.06);z=9.20+row*.20;h=1.63+.79*row+.84*(.5+.5*math.cos(i*PI/8))+.32*abs(math.sin(i*PI/5))
-    o=(x,.46,z);r=.071+row*.013
-    s.lathe(o,UP,[(0,.020),(.32,r*.90),(.39,r),(.46,r),(h-.03,r),(h,r*.95),(h,r*.73)],'brass',dye((.80,.70,.56),.80+.16*noise(i+row)),18)
-    s.face([(x-r*.65,1.01,z-r),(x+r*.65,1.01,z-r),(x+r*.45,1.11,z-r),(x-r*.45,1.11,z-r)],'iron',(.19,.18,.17),(0,0,-1))
-   s.box((side*1.77,.37,9.26+row*.18),(1.54,.50,.36),'wood',DARKWOOD,.037)
-  s.box((side*1.77,.069,9.35),(1.65,.155,.67),'basalt',INK,.031)
- # Low choir screen, with pierced trefoil tracery and contoured hand rails.
- for side in [-1,1]:
-  for i in range(5):
-   x=side*(2.25+.235*i);p=(x,-.002,5.64)
-   s.lathe(p,UP,[(0,.058),(.10,.062),(.34,.029),(.51,.045),(.56,.055)],'wood',DARKWOOD,12)
-   if i<4:s.ring((x+side*.12,.48,5.63),X,UP,.096,.015,'brass',BRONZE,18,6)
-  s.beam((side*2.15,.595,5.64),(side*3.34,.595,5.64),.108,.09,'wood',DARKWOOD,.015)
+ s=Scene('BelfryVault')
+ nave(s)
+ apse(s)
+ choir_bays(s)
+ bell_frame(s)
+ seats(s)
  s.save(folder)
 
 def peak(folder):
@@ -191,9 +208,13 @@ def peak(folder):
    s.pipe([cable(i/34,h) for i in range(35)],.027 if h==.72 else .017,'hide',ROPE,8)
   for k in range(9):
    t=k/8;s.pipe([cable(t,0),cable(t,.72)],.018,'hide',ROPE,7)
-   if k%4==0:s.pipe([cable(t,-.06),cable(t,.86)],.052,'wood',DARKWOOD,10)
+   if k%4==0:
+    s.pipe([cable(t,-.085),cable(t,.86)],.052,'wood',DARKWOOD,10)
+    for h in (.40,.43,.69,.72,.75):
+     s.ring(cable(t,h),X,Z,.055,.012,'hide',ROPE,10,4)
  # An open mountain way station on the far bridge abutment. Curved tiled roofs and bracket arms have thickness.
  o=(-4.40,-.050,5.66)
+ pavilion_details(s,o)
  for dx in [-.77,.77]:
   for dz in [-.68,.68]:
    p=add(o,(dx,0,dz))

@@ -1,6 +1,8 @@
 """The two performance sets. Geometry is authored around a clear fight volume."""
 from stage_mesh import *
+from astrarium import inlaid_floor, escapement, planets
 from set_dressing import harbour, stone_walls
+from festival import village, festoons, straw
 from waterfront import platforms, water_grid
 
 SAND=(.93,.74,.50); CEDAR=(.73,.34,.17); DARKWOOD=(.45,.29,.19); RED=(.85,.27,.16)
@@ -15,17 +17,22 @@ def upright(s,p,height,r,fluted=False):
   for k in range(12):
    d=polar(1,k*TAU/12)
    path=[add(p,add(mul(d,r*fac),(0,h,0))) for fac,h in [(.95,.27),(.94,.48),(.78,height-.36),(.84,height-.24)]]
-   s.pipe(path,r*.105,'basalt',(.72,.75,.72),7)
+   s.pipe(path,r*.105,'basalt',(.72,.75,.72),5)
  for h,sz in [(.19,1.33),(height-.16,1.32)]:
   s.ring(add(p,(0,h,0)),X,Z,r*sz,.019,'brass',BRONZE,32,6)
 
-def gear(s,c,u,v,n,r,teeth,width,mat='brass',col=BRONZE):
- """An extruded toothed wheel with an open hub and six tapered spokes."""
+def gear(s,c,u,v,n,r,teeth,width,mat='brass',col=BRONZE,gap=False):
+ """Open wheel. The radius is measured at the pitch circle, not the tooth tips."""
  def at(rad,a,h):return add(c,add(mul(n,h),add(mul(u,rad*math.cos(a)),mul(v,rad*math.sin(a)))))
+ # Equal module gives the mating pair identical tooth depth and tip clearance.
+ module=2*r/teeth
+ tip=r+.72*module
+ root=r-.96*module
  profile=[]
  for k in range(teeth):
-  for da,rr in [(0,.88),(.16,1),(.56,1),(.75,.88)]:
-   profile.append(((k+da)*TAU/teeth,rr*r))
+  phase=k+(.5 if gap else 0)
+  for da,rr in [(-.34,root),(-.116,tip),(.116,tip),(.34,root)]:
+   profile.append(((phase+da)*TAU/teeth,rr))
  for idx,(a,ra) in enumerate(profile):
   b,rb=profile[(idx+1)%len(profile)]
   for h,sign in [(-width/2,-1),(width/2,1)]:
@@ -134,25 +141,34 @@ def quake(folder):
  for i in range(28):
   a=i*TAU/28;c=polar(3.10,a,-.035);axis=unit((-math.sin(a),0,math.cos(a)));u,v=basis(axis)
   s.lathe(c,axis,[(-.32,.065),(-.28,.132),(-.20,.15),(.19,.15),(.29,.13),(.32,.065)],'hide',dye(ROPE,.80+.20*noise(i)),18)
+  straw(s,c,axis,i)
   for k in [-.22,.0,.22]:
-   center=add(c,mul(axis,k)); s.ring(center,u,v,.144 if k else .151,.019,'weave',(.55,.42,.26),22,6)
+   center=add(c,mul(axis,k)); s.ring(center,u,v,.144 if k else .151,.019,'weave',(.55,.42,.26),16,4)
  for sign in [-1,1]:
   s.box((sign*.67,-.002,0),(.047,.004,.77),'masonry',(.99,.97,.85),.002)
   steps(s,(sign*4.65,-.60,-.15),(-sign,0,0),Z,1.63,4,.137,.26,'wood',CEDAR)
  platforms(s)
  harbour(s)
+ village(s)
  roof(s)
+ festoons(s)
  # Four small festival shelters put real crossbeams and open slats behind reverse-angle closeups.
  for i in range(4):
+  if i==1:continue  # Open viewing pier on the water side.
   a=.18+i*PI/2; radial=polar(1,a);side=unit(cross(UP,radial));o=mul(radial,7.25)
   for k in [-1,1]:
    foot=add(o,mul(side,1.57*k));s.beam(add(foot,(0,-.65,0)),add(foot,(0,2.40,0)),.19,.20,'wood',CEDAR,.025)
    for h in [.08,.78,2.23]: s.box(add(foot,(0,h,0)),(.24,.085,.25),'brass',BRONZE,.015)
+  # Front lintel and two rafters transfer the roof load to the posts.
+  for sign in [-1,1]:
+   base=add(o,mul(side,1.57*sign))
+   s.billet(add(base,(0,2.36,0)),add(base,(0,2.66,0)),.185,.185,'wood',CEDAR)
+   s.billet(add(base,add(mul(radial,-.82),(0,2.39,0))),add(base,add(mul(radial,.82),(0,2.70,0))),.17,.14,'wood',CEDAR)
   for j in range(3):
    ctr=add(o,add(mul(radial,j*.36),(0,-.36+j*.23,0)))
    s.beam(add(ctr,mul(side,-1.98)),add(ctr,mul(side,1.98)),.38,.13,'wood',DARKWOOD,.018,radial)
   for k in [-1,1]:
-   ctr=add(o,add(mul(radial,k*.70),(0,2.48,0)));s.beam(add(ctr,mul(side,-1.94)),add(ctr,mul(side,1.94)),.14,.15,'wood',RED,.017)
+   ctr=add(o,add(mul(radial,k*.70),(0,2.49+k*.132,0)));s.beam(add(ctr,mul(side,-1.94)),add(ctr,mul(side,1.94)),.14,.15,'wood',RED,.017)
   for j in range(15):
    x=(j-7)*.265;at=add(o,mul(side,x))
    s.beam(add(at,add(mul(radial,-.9),(0,2.44,0))),add(at,add(mul(radial,.9),(0,2.79,0))),.255,.072,'wood',CEDAR,.012,side)
@@ -172,6 +188,8 @@ def quake(folder):
 def swing(folder):
  s=Scene('StoneOrrery')
  stone_walls(s)
+ planets(s)
+ inlaid_floor(s)
  # Each voussoir on the fighting floor has its own bevel, joints and cylindrical riser.
  s.lathe((0,-.17,0),UP,[(0,9.15),(.12,9.15),(.146,.001)],'basalt',(.43,.47,.49),80)
  s.lathe((0,-.023,0),UP,[(0,.39),(.021,.39),(.022,.001)],'basalt',(.80,.75,.62),54)
@@ -185,10 +203,10 @@ def swing(folder):
   a=i*TAU/48;s.beam(polar(2.42,a,.001),polar(2.42+(.17 if i%4==0 else .069),a,.001),.014,.007,'brass',BRONZE,.002,UP)
  # A real annular wall with cut-through bays. Deep stone reveals stand behind the rows of piers.
  for bay in range(10):
-  ang=bay*TAU/10;rad=polar(1,ang);tan=unit(cross(UP,rad));base=mul(rad,6.65)
+  ang=(bay+.5)*TAU/10;rad=polar(1,ang);tan=unit(cross(UP,rad));base=mul(rad,6.65)
   def world(x,y,z):return add(base,add(mul(tan,x),add(mul(rad,z),(0,y,0))))
   for sign in [-1,1]:
-   upright(s,world(sign*1.52,.0,-.15),2.60,.23,True)
+   upright(s,world(sign*1.52,.0,-.15),2.60,.23,bay in (1,3,6,8))
    # Wall cheek behind arch, built in offset stone courses.
    for row in range(6):
     for k in range(2):
@@ -217,22 +235,16 @@ def swing(folder):
  for j in [0,.31,.69,1]:
   h=5.36+3.92*math.sin(1.22*j);r=6.85*math.cos(1.22*j)
   s.ring((0,h-.035,0),X,Z,r,.07 if j==1 else .041,'brass',BRONZE,96,9)
- # The astronomical clock occupies a thick niche on the rear wall; the opposite reverse has its own medallion.
+ # Front and back dials share a pitch circle. Bell supports cantilever from the gallery.
  for flip in [-1,1]:
-  o=(0,2.57,flip*6.99);n=(0,0,-flip);u=X;v=UP
-  s.lathe(o,n,[(-.21,1.72),(-.12,1.87),(.015,1.86),(.09,1.74),(.13,1.71),(.135,0)],'basalt',(.39,.52,.58),64)
-  s.ring(add(o,mul(n,.17)),u,v,1.75,.084,'brass',BRONZE,80,10)
-  s.ring(add(o,mul(n,.22)),u,v,1.44,.043,'brass',BRONZE,72,8)
-  for i in range(48):
-   a=i*TAU/48;dir=xy(1,a);p=add(o,mul(n,.20));s.beam(add(p,mul(dir,1.51)),add(p,mul(dir,1.69 if i%4==0 else 1.59)),.025,.019,'brass',BRONZE,.004,n)
-  p=add(o,mul(n,.28));s.group('ClockWheel'+str(flip),p);gear(s,p,u,v,n,1.17,36,.11,'brass',(.86,.60,.32));s.group('Structure')
-  p=add(o,add(mul(n,.42),(.46,.19,0)));s.group('ClockPinion'+str(flip),p);gear(s,p,u,v,n,.47,18,.09,'brass',(.50,.72,.65));s.group('Structure')
- for flip in [-1,1]:
-  top=(flip*4.65,5.35,2.25)
+  escapement(s,gear,flip)
+  top=(flip*3.18,4.32,-4.75)
+  for h in (4.35,5.30):
+   s.beam((flip*3.81,h,-5.36),top,.115,.11,'brass',BRONZE,.017)
   s.group('StonePendulum'+str(flip),top)
-  for j in range(13):
+  for j in range(19):
    c=add(top,(0,-.105*j,0));s.ring(c,X if j%2 else Z,UP,.068,.014,'iron',IRON,14,6)
-  end=add(top,(0,-1.55,0))
+  end=add(top,(0,-2.16,0))
   # A hanging bell is cast hollow. The mouth and clapper read when the throw camera is below it.
   profile=[(.34,.042),(.29,.095),(.25,.14),(.18,.173),(.04,.184),(-.14,.213),(-.29,.260),(-.39,.337),(-.415,.363),(-.444,.365),
            (-.455,.333),(-.402,.304),(-.30,.236),(-.13,.187),(.04,.156),(.165,.13),(.20,.033)]

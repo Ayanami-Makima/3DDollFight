@@ -6,12 +6,12 @@ namespace DollFight.Tests
 {
     public sealed class ArenaModelTests
     {
-        [TestCase("QuakeDohyo","QuakeDrumEast")]
-        [TestCase("StoneOrrery","ClockWheel1")]
-        [TestCase("QuayMachinery","CraneTackle")]
-        [TestCase("BelfryVault","Structure")]
-        [TestCase("SummitSanctum","Structure")]
-        public void PlayableAndUltimateSetsShipVolumetricMeshes(string id,string fixture)
+        [TestCase("QuakeDohyo","QuakeDrumEast","FestivalLight1_1","FestivalLight-1_23")]
+        [TestCase("StoneOrrery","ClockWheel1","ClockPinion1","DialHands1","PlanetCage1_3.75")]
+        [TestCase("QuayMachinery","CraneTackle","Workboat","Wheelhouse","WheelhouseRoof")]
+        [TestCase("BelfryVault","Structure","BellCasting","BellTrestle")]
+        [TestCase("SummitSanctum","Structure","ArmillaryRotor","InnerMeridian")]
+        public void PlayableAndUltimateSetsShipVolumetricMeshes(string id,params string[] fixtures)
         {
             var model=Resources.Load<GameObject>("DollFight/StageCraft/Sets/"+id);
             Assert.That(model,Is.Not.Null,id);
@@ -32,7 +32,8 @@ namespace DollFight.Tests
             Assert.That(bounds.size.y,Is.GreaterThan(2.5f),id+" height");
             Assert.That(bounds.size.x,Is.GreaterThan(4f),id+" width");
             Assert.That(bounds.size.z,Is.GreaterThan(3f),id+" depth");
-            Assert.That(model.GetComponentsInChildren<Transform>(true).Any(t=>t.name==fixture),Is.True,fixture);
+            var pivots=model.GetComponentsInChildren<Transform>(true).Select(t=>t.name).ToArray();
+            CollectionAssert.IsSubsetOf(fixtures,pivots,id);
         }
 
         [TestCase("QuakeDohyo","dohyo")]

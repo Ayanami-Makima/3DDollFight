@@ -134,7 +134,7 @@ namespace DollFight
                     shade = new Color(.62f, .59f, .80f); fog = new Color(.45f, .48f, .63f);
                     skyAmb = new Color(.44f, .39f, .56f); eqAmb = new Color(.32f, .30f, .44f); gndAmb = new Color(.20f, .18f, .30f);
                     keyEuler = new Vector3(25, 142, 0); keyIntensity = 1.05f; rimIntensity = .92f;
-                    shadowStrength = .62f; density = .041f; break;
+                    shadowStrength = .62f; density = .023f; break;
                 case "orrery":
                     keyColor = new Color(.89f, .92f, 1f); rimColor = new Color(.94f, .89f, 1f);
                     shade = new Color(.54f, .59f, .80f); fog = new Color(.33f, .40f, .57f);
@@ -559,6 +559,7 @@ namespace DollFight
 
         void OnCleared()
         {
+            scenery?.ResetCues();
             System.Array.Clear(teamBoost, 0, teamBoost.Length);
             for (int i = 0; i < impactLights.Length; i++)
             {
@@ -577,6 +578,7 @@ namespace DollFight
         {
             float gain = feedback != null ? Mathf.Clamp(feedback.intensity, 0, 1.5f) : 1f;
             if (groundPulses.Count == 0 || !DuelParticleDirector.Enabled || gain <= 0) return;
+            scenery?.Impact(at,strength*gain);
             GroundPulse chosen = groundPulses[0];
             foreach (var pulse in groundPulses)
             {
@@ -677,7 +679,7 @@ namespace DollFight
             {
                 foreach (int side in new[] { -1, 1 })
                     SpawnCone(mesh, shader, new Vector3(side * 2.4f, 4.15f, .6f), Quaternion.Euler(18, -side * 14, -side * 16),
-                        new Vector3(1.1f, 1.25f, 1.1f), side < 0 ? new Color(1f, .82f, .55f, .085f) : new Color(1f, .72f, .62f, .075f));
+                        new Vector3(1.1f, 1.25f, 1.1f), side < 0 ? new Color(.33f, .64f, 1f, .13f) : new Color(1f, .52f, .25f, .12f));
                 return;
             }
             foreach (int side in new[] { -1, 1 })
