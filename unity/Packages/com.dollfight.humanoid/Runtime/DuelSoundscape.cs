@@ -19,16 +19,32 @@ namespace DollFight
         readonly Queue<string> playerCalls = new Queue<string>();
         DollFightDemo demo;
         DuelFeedback feedback;
-        enum Music { Title, Characters, Stages, Battle }
+        enum Music { Title, Selection, Battle }
         AudioSource[] music;
-        readonly float[] musicGains = new float[4];
+        float[] musicGains;
         AudioSource announcer;
         float impactDuck;
-        static float musicLevel = 1f;
+        const string MusicPref = "DollFight.MusicLevel";
+        static float musicLevel = -1f;
+        static float musicNoticeUntil;
+        static bool musicDirty;
+        static float saveAfter;
         public static float MusicLevel
         {
-            get => musicLevel;
-            set => musicLevel = Mathf.Clamp01(value);
+            get
+            {
+                if (musicLevel < 0) musicLevel = Mathf.Clamp01(PlayerPrefs.GetFloat(MusicPref, .8f));
+                return musicLevel;
+            }
+            set
+            {
+                float level = Mathf.Clamp01(value);
+                if (Mathf.Approximately(level, MusicLevel)) return;
+                musicLevel = level;
+                PlayerPrefs.SetFloat(MusicPref, level);
+                musicDirty = true;
+                saveAfter = Time.unscaledTime + .5f;
+            }
         }
         int nextVoice, introRound = -1, finishedRound = -1;
         int lightWhooshCursor, heavyWhooshCursor, uiMoveStep;
@@ -50,9 +66,9 @@ namespace DollFight
                 feedback.Impacted += OnImpact;
             }
             music = new[] {
-                CreateLoop("bgm-title"), CreateLoop("bgm-character-select"),
-                CreateLoop("bgm-stage-select"), CreateLoop("bgm-battle")
+                CreateLoop("bgm-title"), CreateLoop("bgm-selection"), CreateLoop("bgm-battle")
             };
+            musicGains = new float[music.Length];
             announcer = gameObject.AddComponent<AudioSource>();
             announcer.playOnAwake = false;
             announcer.spatialBlend = 0;
@@ -91,9 +107,36 @@ namespace DollFight
         float Volume => feedback == null ? .7f : Mathf.Clamp01(feedback.volume);
         bool AnnouncerBusy => AudioSettings.dspTime < announcerUntil || announcer.isPlaying;
 
+        void UpdateMusicControls()
+        {
+            int step = (Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.KeypadPlus) || Input.GetKeyDown(KeyCode.Plus) ? 1 : 0)
+                     - (Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.KeypadMinus) ? 1 : 0);
+            if (step != 0)
+            {
+                MusicLevel = (Mathf.Round(MusicLevel * 20f) + step) / 20f;
+                musicNoticeUntil = Time.unscaledTime + 1.25f;
+            }
+            if (musicDirty && Time.unscaledTime >= saveAfter)
+            {
+                PlayerPrefs.Save();
+                musicDirty = false;
+            }
+        }
+
+        void OnGUI()
+        {
+            if (Time.unscaledTime >= musicNoticeUntil) return;
+            int depth = GUI.depth;
+            GUI.depth = -5000;
+            GUI.Box(new Rect((Screen.width-180)/2, Screen.height*.17f,180,34),
+                $"BGM    −   {MusicLevel:P0}   +");
+            GUI.depth = depth;
+        }
+
         void Update()
         {
             if (demo == null || music == null) return;
+            UpdateMusicControls();
             bool audible = Audible;
             announcer.mute = !audible;
             announcer.volume = Volume;
@@ -152,8 +195,9 @@ namespace DollFight
             float target = .34f;
             if (demo.SelectionOpen)
             {
-                track = selection.TitlePage ? Music.Title : selection.CharactersPage ? Music.Characters : Music.Stages;
-                target = .32f;
+                // Both selection pages share one playback position.
+                track = selection.TitlePage ? Music.Title : Music.Selection;
+                target = selection.TitlePage ? .32f : .44f;
             }
             else if (demo.ActiveUltimate != null)
                 target = .08f;
@@ -203,7 +247,8 @@ namespace DollFight
 
         void ApplyMusicGain()
         {
-            float mix = Volume * MusicLevel * (1f - impactDuck);
+            // At 80% the music is twice the old maximum, with headroom up to 100%.
+            float mix = Volume * MusicLevel * 2.5f * (1f - impactDuck);
             for (int i = 0; i < music.Length; i++)
             {
                 music[i].mute = !Audible;
@@ -313,6 +358,11 @@ namespace DollFight
                 Announce("perfect");
             }
         }
+
+        internal void PlayVenueAssembly() => Play("venue-drums", 1f);
+
+        internal void SelectionChanged() => Play("selection-change", .78f, ui: true);
+        internal void SelectionConfirmed() => Play("selection-confirm", .32f, ui: true);
 
         public void UiMove() { Play("ui-move", .44f, .98f + (uiMoveStep++ % 3) * .025f, 0, true); }
         public void UiConfirm() { Play("ui-confirm", .56f, 1, 0, true); }

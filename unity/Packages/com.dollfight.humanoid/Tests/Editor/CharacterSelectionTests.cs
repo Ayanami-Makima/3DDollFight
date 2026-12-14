@@ -16,8 +16,8 @@ namespace DollFight.Tests
         [Test] public void DirectoryKeepsAllFourCharactersAndUsesStableIds()
         {
             Assert.That(catalog.Characters.Count, Is.EqualTo(4));
-            Assert.That(catalog.Get("tripo-b9e9ce29").displayName, Is.EqualTo("TRIPO"));
-            Assert.That(catalog.Get("team").displayName, Is.EqualTo("CHALLENGER"));
+            Assert.That(catalog.Get("tripo-b9e9ce29").displayName, Is.EqualTo("JIA RAN"));
+            Assert.That(catalog.Get("team").displayName, Is.EqualTo("XIAO QIAO"));
             Assert.That(catalog.Get("tripo-b9e9ce29").resourcePath, Is.EqualTo("DollFight/Characters/TripoB9E9"));
             Assert.That(catalog.Get("team").resourcePath, Is.EqualTo("TeamCharacter"));
             Assert.That(catalog.Get("nozomi").modelFile, Is.EqualTo("Darkness_Shibu.vrm"));

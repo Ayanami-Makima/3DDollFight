@@ -196,7 +196,7 @@ namespace DollFight
             confirmed[player] = false;
             poseStart[player] = clock;
             yaw[player] = spin[player] = 0;
-            if (IsOpen) demo.Soundscape?.UiMove();
+            if (IsOpen) demo.Soundscape?.SelectionChanged();
         }
 
         static int Wrap(int n, int count) => (n % count + count) % count;
@@ -214,10 +214,10 @@ namespace DollFight
             slide = Mathf.Clamp(slide + delta, -2, 2);
             previousSlide = Mathf.Sign(delta);
             blend = 0;
-            demo.Soundscape?.UiMove();
+            demo.Soundscape?.SelectionChanged();
         }
 
-        void Turn(Page target)
+        void Turn(Page target, bool back = false)
         {
             destination = target;
             if (target==Page.Fighters)
@@ -232,7 +232,8 @@ namespace DollFight
             turningPage = true;
             clickTime = clock;
             dragging = false;
-            demo.Soundscape?.UiConfirm();
+            if (back) demo.Soundscape?.UiConfirm();
+            else demo.Soundscape?.SelectionConfirmed();
         }
 
         public void ConfirmSelection()
@@ -242,7 +243,11 @@ namespace DollFight
             if (page == Page.Stages)
             {
                 // If the arena failed to load the fighter choices are already valid.
-                if (demo.LoadFailed) demo.StartMatch(SelectedCharacterId(0), SelectedCharacterId(1), SelectedStageId);
+                if (demo.LoadFailed)
+                {
+                    demo.Soundscape?.SelectionConfirmed();
+                    demo.StartMatch(SelectedCharacterId(0), SelectedCharacterId(1), SelectedStageId);
+                }
                 else Turn(Page.Fighters);
                 return;
             }
@@ -250,7 +255,7 @@ namespace DollFight
             {
                 launching = true;
                 lockTime = clock;
-                demo.Soundscape?.UiConfirm();
+                demo.Soundscape?.SelectionConfirmed();
                 return;
             }
             Lock(activePlayer);
@@ -262,7 +267,7 @@ namespace DollFight
             confirmed[p] = true;
             spin[p] = 0;
             activePlayer = 1 - p;
-            demo.Soundscape?.UiConfirm();
+            demo.Soundscape?.SelectionConfirmed();
             demo.Soundscape?.AnnouncePlayerConfirmation(p);
         }
 
@@ -275,9 +280,9 @@ namespace DollFight
                 confirmed[activePlayer] = false;
                 demo.Soundscape?.UiMove();
             }
-            else if (CharactersPage) Turn(Page.Stages);
+            else if (CharactersPage) Turn(Page.Stages, back: true);
             else if (demo.CanResumeMatch) demo.ResumeFromSelection();
-            else if (!TitlePage) Turn(Page.Title);
+            else if (!TitlePage) Turn(Page.Title, back: true);
         }
 
         void StepStage(int d) => SelectStage(StageCatalog.All[Wrap(stageIndex + d, venues.Length)].id);

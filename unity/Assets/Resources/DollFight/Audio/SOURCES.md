@@ -65,6 +65,23 @@ and soft peak limiting from the following CC0 / CC-BY source packs:
 | `ui-move.wav`, `ui-confirm.wav`, `power-full.wav` | 3 | Crystalline anime UI & max-gauge fanfare |
 | `ready.wav`, `fight.wav`, `ko-sub.wav` | 3 | Arcade countdown, fight-start impact & KO shockwave |
 
+## Selection menu
+
+`bgm-selection.wav` is the full user-supplied `qingrenyin_bgm.wav` (44.1 kHz
+stereo). The stage and character screens share one continuous loop.
+
+The following user-supplied 44.1 kHz stereo WAV files are imported unchanged.
+
+| Resource | Supplied file | Trigger |
+| --- | --- | --- |
+| `selection-change.wav` | `df_ui_panel_open.wav` | Stage or fighter selection changes |
+| `selection-confirm.wav` | `clash_royale_press_arena_01.wav` | Menu confirmation, fighter lock and match start |
+
+## Arena entrance
+
+`venue-drums.wav` is the 3.02 s arena stem from the original 山岳重鼓 (纯鼓与低频)
+mix, in 48 kHz stereo PCM. It plays once as the venue assembles.
+
 ## Original stage music stems
 
 The six stage music files (`bgm-underground*.wav`, `bgm-saint-maurice*.wav`,
@@ -73,7 +90,7 @@ The six stage music files (`bgm-underground*.wav`, `bgm-saint-maurice*.wav`,
 
 ## Arcade announcer
 
-All sixteen `announcer-*.wav` clips are 48 kHz mono PCM:
+The `announcer-*.wav` clips are 48 kHz mono PCM:
 
 - Round, countdown, ready, fight, and player confirmation lines (`announcer-round-*`,
   `announcer-final-*`, `announcer-player-*`, `announcer-ready.wav`, `announcer-fight.wav`)

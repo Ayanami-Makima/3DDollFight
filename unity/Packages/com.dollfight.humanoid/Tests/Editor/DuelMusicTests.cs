@@ -7,8 +7,8 @@ namespace DollFight.Tests
     public sealed class DuelMusicTests
     {
         [TestCase(-1, true, "bgm-title")]
-        [TestCase(0, true, "bgm-character-select")]
-        [TestCase(1, true, "bgm-stage-select")]
+        [TestCase(0, true, "bgm-selection")]
+        [TestCase(1, true, "bgm-selection")]
         [TestCase(1, false, "bgm-battle")]
         public void MusicFollowsTheCurrentScreen(int page, bool selectionOpen, string expected)
         {
@@ -37,7 +37,7 @@ namespace DollFight.Tests
                     if (loop.clip.name == expected) Assert.That(loop.volume, Is.GreaterThan(0));
                     else Assert.That(loop.volume, Is.Zero);
                 }
-                Assert.That(System.Array.Exists(loops, loop => loop.clip.name == expected), Is.True);
+                Assert.That(System.Array.FindAll(loops, loop => loop.clip.name == expected), Has.Length.EqualTo(1));
             }
             finally { Object.DestroyImmediate(root); }
         }
@@ -75,6 +75,17 @@ namespace DollFight.Tests
             Assert.That(combat.channels, Is.EqualTo(2), combat.name);
         }
 
+        [TestCase("selection-change", .215f)]
+        [TestCase("selection-confirm", 1.343f)]
+        public void SelectionCuesKeepTheSuppliedStereoAudio(string cue, float seconds)
+        {
+            var clip = Resources.Load<AudioClip>("DollFight/Audio/" + cue);
+            Assert.That(clip, Is.Not.Null, cue);
+            Assert.That(clip.frequency, Is.EqualTo(44100), cue);
+            Assert.That(clip.channels, Is.EqualTo(2), cue);
+            Assert.That(clip.length, Is.EqualTo(seconds).Within(.001f), cue);
+        }
+
         [TestCase("sfx-hit-light-01")]
         [TestCase("sfx-hit-light-04")]
         [TestCase("sfx-hit-heavy-01")]
@@ -93,6 +104,7 @@ namespace DollFight.Tests
         [TestCase("whoosh-heavy-03")]
         [TestCase("ui-move")]
         [TestCase("ui-confirm")]
+        [TestCase("venue-drums")]
         [TestCase("power-full")]
         [TestCase("ready")]
         [TestCase("fight")]

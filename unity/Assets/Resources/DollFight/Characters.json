@@ -2,7 +2,7 @@
   "characters": [
     {
       "id": "tripo-b9e9ce29",
-      "displayName": "TRIPO",
+      "displayName": "JIA RAN",
       "ultimate": {
         "style": "Quake", "displayName": "震地投",
         "color": { "r": 1, "g": 0.56, "b": 0.12, "a": 1 }, "highlight": { "r": 1, "g": 0.92, "b": 0.55, "a": 1 }
@@ -18,7 +18,7 @@
     },
     {
       "id": "team",
-      "displayName": "CHALLENGER",
+      "displayName": "XIAO QIAO",
       "ultimate": {
         "style": "Stone", "displayName": "落岳",
         "color": { "r": 0.49, "g": 0.79, "b": 1, "a": 1 }, "highlight": { "r": 1, "g": 0.76, "b": 0.38, "a": 1 }

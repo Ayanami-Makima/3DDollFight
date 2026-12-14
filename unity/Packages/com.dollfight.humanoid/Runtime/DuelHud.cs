@@ -919,7 +919,7 @@ namespace DollFight
                 Number(new Rect(366, 209, 64, 26), $"{feedback.volume * 100:0}%", 19, White, TextAnchor.MiddleRight);
                 feedback.volume = Slider(new Rect(144, 212, 206, 24), feedback.volume, 1);
 
-                Text(new Rect(26, 241, 112, 26), "背景音乐", 14, Muted);
+                Text(new Rect(26, 241, 112, 26), "背景音乐  − / +", 14, Muted);
                 Number(new Rect(366, 241, 64, 26), $"{DuelSoundscape.MusicLevel * 100:0}%", 19, White, TextAnchor.MiddleRight);
                 DuelSoundscape.MusicLevel = Slider(new Rect(144, 244, 206, 24), DuelSoundscape.MusicLevel, 1);
 

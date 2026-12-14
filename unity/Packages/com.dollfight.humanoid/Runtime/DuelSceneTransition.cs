@@ -107,6 +107,7 @@ namespace DollFight
                 _ => new Color32(85,201,255,255)
             };
             assembly=new SurfaceAssembly(transform,isolate,null,light);
+            owner.Soundscape?.PlayVenueAssembly();
         }
 
         void RenderVenue()
