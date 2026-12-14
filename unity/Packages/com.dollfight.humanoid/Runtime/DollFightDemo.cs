@@ -121,8 +121,11 @@ namespace DollFight
         public bool LiveRingOut => LiveMode && liveDuel.RingOut;
         public string ActiveUltimate => liveDuel?.ActiveUltimate;
         internal CharacterUltimate ActiveUltimateArt => liveDuel?.ActiveUltimateArt;
+        internal (float age, float impact) UltimateTiming => liveDuel?.UltimateTiming ?? default;
         public bool PlayerViewsVisible => showPlayerViews && liveDuel?.Cinematic != true;
         public bool LiveSingleCamera => LiveMode && liveDuel.SingleCamera;
+        internal int BindingVersion(int player) => LiveMode ? liveDuel.BindingVersion(player) : 0;
+        public bool ArmsExtended(int player) => LiveMode && liveDuel.ArmsExtended(player);
         public bool LivePlayerTracked(int player) => LiveMode && liveDuel.IsPlayerTracked(player);
         public void RegisterLiveInput(int slot, ILiveDuelInput input, bool dual)
         {
@@ -168,6 +171,7 @@ namespace DollFight
 
         async void Start()
         {
+            DuelUiArt.PrepareCombatArt();
             Application.targetFrameRate = 120;
             QualitySettings.vSyncCount = 0;
             QualitySettings.antiAliasing = useMsaa ? 4 : 0;
@@ -352,7 +356,7 @@ namespace DollFight
             Feedback.RestoreCamera(MainCamera);
             if (IntroLocked)
             {
-                DuelPresentationLayout.Apply(MainCamera, ArenaPixels, Screen.width, Screen.height);
+                DuelPresentationLayout.Apply(MainCamera, new Rect(0,0,Screen.width,Screen.height), Screen.width, Screen.height);
                 if (LiveMode) Feedback.TickLive(false);
                 else Feedback.Advance(time, time, timeline.contacts, false);
                 collisionOverlay.Show(CurrentFrame, false);
@@ -428,7 +432,10 @@ namespace DollFight
             }
             fps = Mathf.Lerp(fps, 1 / Mathf.Max(Time.unscaledDeltaTime, .001f), .05f);
             UpdateCameras();
-            if (!liveDuel.Cinematic) Feedback.ApplyCamera(MainCamera);
+            // A guard break starts the paired combo on the same frame. Allow its
+            // initial shake over the combo shot without touching scripted ultimates.
+            if (!liveDuel.Cinematic || (liveDuel.ActiveUltimateArt == null && Feedback.LastContact?.outcome == "guard_break"))
+                Feedback.ApplyCamera(MainCamera);
             hud.Tick(CurrentFrame);
             collisionOverlay.Show(CurrentFrame, showHitboxes && !liveDuel.Cinematic);
         }
@@ -509,6 +516,19 @@ namespace DollFight
                 DuelSceneTransition.Begin(this, stage.sceneName, stage.id, SelectedCharacter(0).displayName, SelectedCharacter(1).displayName);
         }
 
+        internal void ShowHome()
+        {
+            OpenCharacterSelection();
+            initialMenu = true;
+            SelectionScreen?.ShowTitle();
+        }
+
+        internal void CancelEntrance()
+        {
+            initialMenu = true;
+            OpenCharacterSelection();
+        }
+
         public void OpenCharacterSelection()
         {
             if (SelectionScreen == null) return;
@@ -556,6 +576,7 @@ namespace DollFight
         {
             status = reason;
             LoadFailed = true;
+            DuelSelectionScreen.LaunchFailed();
             EnvironmentReady = false;
             playing = false;
         }
@@ -652,7 +673,8 @@ namespace DollFight
 
         void OnGUI()
         {
-            if (SelectionOpen) return;
+            if (SelectionOpen || ((IntroLocked || DuelSceneTransition.IsActive) &&
+                DuelSceneTransition.ReplayCountdown(this) <= 0)) return;
             Matrix4x4 matrix = GUI.matrix;
             Color color = GUI.color, background = GUI.backgroundColor, content = GUI.contentColor;
             bool enabled = GUI.enabled;
@@ -804,7 +826,7 @@ namespace DollFight
             ScreenCapture.CaptureScreenshot(Path.Combine(folder, KnockoutMode ? "ko-result.png" : "match-result.png"));
             summary.AppendLine($"result mode={timeline.matchMode} finishTime={timeline.finishTime:0.000} playback={time:0.000} matchState={CurrentFrame.matchState} matchWinner={CurrentFrame.matchWinner} health={string.Join(",", CurrentFrame.health ?? Array.Empty<float>())} finalContact={Feedback.LastContact?.id}");
             yield return null;
-            yield return new WaitForSecondsRealtime(1.35f);
+            yield return new WaitForSecondsRealtime(DuelHud.ResultCaptureDelay);
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(Path.Combine(folder, "result-settled.png"));
             yield return null;
@@ -942,7 +964,7 @@ namespace DollFight
             float resultReadyElapsed = -1;
             if (MatchFinished && !interrupted)
             {
-                float resultDeadline = Time.realtimeSinceStartup + 1.35f;
+                float resultDeadline = Time.realtimeSinceStartup + DuelHud.ResultCaptureDelay;
                 while (Time.realtimeSinceStartup < resultDeadline)
                 {
                     yield return endOfFrame;

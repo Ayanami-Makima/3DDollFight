@@ -19,6 +19,12 @@ namespace DollFight
         [NonSerialized] internal MeleeImpactSound meleeImpact;
         public int comboCount;
         public bool counter, heavyPunish, critical;
+        // Shared by the live pose hold and the replay / camera / particle presentation.
+        // Defensive outcomes keep their own feedback even when the incoming move was a kick.
+        internal bool HeavyHit => outcome == "hit" && action != "ultimate" &&
+            (heavyPunish || critical || damage >= 12 || action == "wall_splat" ||
+             string.Equals(action, "heavy", StringComparison.OrdinalIgnoreCase) ||
+             (action != null && action.IndexOf("kick", StringComparison.OrdinalIgnoreCase) >= 0));
         // Same canonical stage coordinates as DuelCapsule; convert at presentation.
         public Vector3 position;
     }
@@ -34,6 +40,9 @@ namespace DollFight
         public Color color;
         public float power;
         public bool heavy, live;
+        internal bool UltimateHit => kind == DuelImpactKind.Hit && contact?.action == "ultimate";
+        internal bool HeavyHit => kind == DuelImpactKind.Hit && heavy && !UltimateHit;
+        internal bool LightHit => kind == DuelImpactKind.Hit && !heavy && !UltimateHit;
     }
 
     // Only this component consumes contacts. Rendering any number of cameras or
@@ -93,7 +102,7 @@ namespace DollFight
             public Color color;
             public ImpactKind kind;
             public string damageText;
-            public bool live;
+            public bool live, lightHit;
         }
 
         public void Initialize(Camera camera, Shader shader)
@@ -223,9 +232,12 @@ namespace DollFight
             double now = Now;
             foreach (var pulse in pulses)
             {
+                if (pulse.lightHit) continue;
                 float age = (float)(now - pulse.started);
-                if (age < 0 || age > 0.32f) continue;
-                float envelope = Mathf.Pow(1 - age / 0.32f, 2) * pulse.power;
+                float duration = pulse.kind == ImpactKind.GuardBreak ? .32f : .19f;
+                if (age < 0 || age > duration) continue;
+                float envelope = Mathf.Pow(1 - age / duration, 2) * pulse.power;
+                if (pulse.kind == ImpactKind.Hit && pulse.contact.action != "ultimate") envelope *= .42f;
                 float sign = pulse.contact.attacker == 0 ? 1 : -1;
                 horizontal += sign * Mathf.Cos(age * 78 + pulse.seed) * envelope;
                 vertical += Mathf.Sin(age * 101 + pulse.seed) * envelope * 0.55f;
@@ -265,7 +277,11 @@ namespace DollFight
                     float progress = age / pulse.lifetime;
                     float fade = Mathf.Pow(1 - progress, 1.7f);
                     Color color = pulse.color;
-                    if (pulse.kind == ImpactKind.Glancing)
+                    if (pulse.lightHit)
+                    {
+                        if (!DuelParticleDirector.Enabled) DrawFlecks(pulse, center, age, scale * .7f, strength, 7);
+                    }
+                    else if (pulse.kind == ImpactKind.Glancing)
                     {
                         if (!DuelParticleDirector.Enabled) DrawFlecks(pulse, center, age, scale * .54f, strength * .8f, 4);
                     }
@@ -432,8 +448,7 @@ namespace DollFight
 
         void EmitCore(DuelContact contact, bool live, Color? hitColor, out DuelImpact impact)
         {
-            bool heavy = contact.damage >= 12 || contact.action == "wall_splat" || string.Equals(contact.action, "heavy", StringComparison.OrdinalIgnoreCase) ||
-                (contact.action != null && contact.action.IndexOf("kick", StringComparison.OrdinalIgnoreCase) >= 0);
+            bool heavy = contact.HeavyHit || contact.action == "ultimate";
             ImpactKind kind;
             float power, pause, gain = .88f;
             int sound;
@@ -452,7 +467,7 @@ namespace DollFight
                     kind = ImpactKind.Clash; power = .80f; pause = .065f; sound = 2;
                     color = new Color(1, .87f, .52f); break;
                 case "guard_break":
-                    kind = ImpactKind.GuardBreak; power = 1.2f; pause = .075f; sound = 4;
+                    kind = ImpactKind.GuardBreak; power = 1.45f; pause = .075f; sound = 4;
                     color = new Color(1, .76f, .22f); break;
                 case "glancing":
                     kind = ImpactKind.Glancing; power = .10f; pause = 0; sound = 5; gain = .45f;
@@ -461,18 +476,18 @@ namespace DollFight
                     kind = ImpactKind.Dodge; power = .18f; pause = 0; sound = 6; gain = .70f;
                     color = new Color(.68f, 1, 1); break;
                 default:
-                    kind = ImpactKind.Hit; power = heavy ? .95f : .65f; pause = heavy ? .065f : .045f;
+                    kind = ImpactKind.Hit; power = heavy ? .95f : .65f; pause = heavy ? .065f : 0;
                     if (contact.heavyPunish) power = 1.35f;
                     sound = heavy ? 1 : 0;
                     color = hitColor ?? (contact.attacker == 0 ? new Color(.953f, .22f, .616f) : new Color(.251f, .812f, 1)); break;
             }
-            impact = new DuelImpact { contact = contact, kind = kind, color = color, power = power, heavy = heavy || contact.heavyPunish,
+            impact = new DuelImpact { contact = contact, kind = kind, color = color, power = power, heavy = heavy,
                 live = live, world = HumanoidReplay.StageToUnity(contact.position) };
             double now = Now;
             LastContact = contact;
             lastContactAt = now;
             string damagePrefix = contact.critical ? "暴击 −" : kind == ImpactKind.Glancing ? "虚招 −" : "−";
-            pulses.Add(new Pulse { contact = contact, started = now, power = power, kind = kind, live = live,
+            pulses.Add(new Pulse { contact = contact, started = now, power = power, kind = kind, live = live, lightHit = impact.LightHit,
                 lifetime = kind == ImpactKind.GuardBreak ? 0.7f : 0.54f, color = color, seed = StableSeed(contact.id),
                 damageText = contact.damage > 0 ? damagePrefix + contact.damage.ToString("0.#") : null });
             float strength = Mathf.Clamp(intensity, 0, 1.5f);

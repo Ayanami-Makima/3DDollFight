@@ -25,6 +25,8 @@ Shader "DollFight/UltimateGround"
             #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_local __ DOLLFIGHT_ULTIMATE_FACES
+            #pragma target 4.5 DOLLFIGHT_ULTIMATE_FACES
             #include "UnityCG.cginc"
 
             sampler2D _BaseTex, _DetailTex, _SurfaceTex;
@@ -40,8 +42,19 @@ Shader "DollFight/UltimateGround"
                 fixed4 color : COLOR;
             };
 
+            #if defined(DOLLFIGHT_ULTIMATE_FACES)
+            #include "UltimateFaces.cginc"
+            Varyings vert(uint id : SV_VertexID)
+            {
+                UltimateFace f = _UltimateFaces[_UltimateFaceStart + id / 4];
+                Attributes v;
+                v.pos = float4(UltimateCorner(f, id % 4), 1);
+                v.normal = float3(f.b.w, f.c.w, f.d.w);
+                v.color = f.color;
+            #else
             Varyings vert(Attributes v)
             {
+            #endif
                 Varyings o;
                 o.pos = UnityObjectToClipPos(v.pos);
                 o.local = v.pos.xyz;

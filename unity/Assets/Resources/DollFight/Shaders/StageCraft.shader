@@ -24,11 +24,12 @@ Shader "DollFight/StageCraft"
             #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
             #include "UnityCG.cginc"
             #include "AutoLight.cginc"
+            #include "ArenaLighting.cginc"
             #include "WetSurface.cginc"
             sampler2D _MainTex,_Relief,_Packed;
-            float4 _Finish,_KeyDir,_KeyTint,_SkyTint,_Strike,_ContactA,_ContactB,_ContactWeights;
+            float4 _Finish,_Strike,_ContactA,_ContactB,_ContactWeights;
             float _Floor,_Tile,_GroundY,_Room,_Festival,_Signal,_Canopy,_Nave,_Summit;
-            float4 _SetOrigin; float3 _DuelShadowColor;
+            float4 _SetOrigin;
             struct App { float4 vertex:POSITION;float3 normal:NORMAL;float2 uv:TEXCOORD0;float4 color:COLOR; };
             struct V {float4 pos:SV_POSITION;float2 uv:TEXCOORD0;float3 world:TEXCOORD1;float3 n:TEXCOORD2;float4 color:COLOR;SHADOW_COORDS(3)};
             V vert(App v)
@@ -85,23 +86,29 @@ Shader "DollFight/StageCraft"
                 albedo *= 1 - .35 * wetMask;
                 rough = lerp(rough, .11, wetMask);
                 float shadow=SHADOW_ATTENUATION(i);
-                float3 L=normalize(_KeyDir.xyz);
+                float3 L=_WorldSpaceLightPos0.xyz;
+                float3 key=_LightColor0.rgb;
                 float nl=saturate(dot(N,L)),nv=saturate(dot(N,Vw));
-                float sky=saturate(.55+.45*N.y);float ao=.50+.50*orm.r;
-                float3 ambient=(.18+.79*sky)*_SkyTint.rgb;
-                float3 lit=albedo*(ambient+_KeyTint.rgb*(.14+1.42*nl)*lerp(_DuelShadowColor*.65,1,shadow))*ao*(1-.41*metal);
+                float ao=.50+.50*orm.r;
+                float3 lit=albedo*(ArenaAmbient(N.y)+key*(.14+1.42*nl)*lerp(_DuelShadowColor*.65,1,shadow))*ao*(1-.41*metal);
                 float3 f0=lerp(float3(.046,.046,.046),albedo*1.55,metal);
                 float3 fres=f0+(1-f0)*pow(1-nv,5);
                 float spec=SurfaceGGX(N,Vw,L,rough);
                 float3 R=reflect(-Vw,N);
                 float strip=StripReflection(R,L) * wetMask;
-                lit+=fres*(_KeyTint.rgb*spec*(1.45-.7*rough)*shadow+_SkyTint.rgb*(.24+.48*saturate(R.y))*metal);
-                float3 wetSky=lerp(float3(.20,.23,.39),float3(.46,.65,.81),saturate(.3+.7*R.y));
-                lit=lerp(lit,wetSky,wetMask*(.06+.36*pow(1-nv,2.2)));
-                lit+=f0*strip*_KeyTint.rgb*(.46+.62*metal);
+                lit+=fres*(key*spec*(1.45-.7*rough)*shadow+ArenaAmbient(R.y)*.72*metal);
+                UNITY_BRANCH if(wetMask>.001)
+                {
+                    float3 reflection=WetReflection(R,rough,unity_AmbientSky.rgb);
+                    lit=lerp(lit,reflection,wetMask*(.11+.49*pow(1-nv,2.2)));
+                }
+                lit+=f0*strip*key*(.46+.62*metal);
                 if(_Room>.5)
                 {
                     float3 room=i.world-_SetOrigin.xyz;
+                    // The visible shaft under the oculus lands on the central stonework.
+                    float pool=1-smoothstep(1.1,5.5,dot(room.xz,room.xz));
+                    lit+=albedo*key*pool*saturate(N.y)*.58*ao;
                     // Warm reflected light in the worn metal, with a dull oxidised surface in recesses.
                     float wear=saturate(.22+orm.g*.48+detail.x*.31+detail.y*.24);
                     float facing=.27+.73*saturate(dot(N,normalize(float3(-.52,.74,-.43))));
@@ -182,7 +189,7 @@ Shader "DollFight/StageCraft"
                         lit+=band*(_Room>.5?float3(.036,.025,.014):float3(.092,.057,.03));
                     }
                 }
-                return float4(lerp(lit, unity_FogColor.rgb, .66 * (1-exp(-unity_FogParams.x * unity_FogParams.x * dot(_WorldSpaceCameraPos.xyz-i.world,_WorldSpaceCameraPos.xyz-i.world)))),1);
+                return float4(ArenaFog(lit, length(_WorldSpaceCameraPos.xyz-i.world)),1);
             }
             ENDCG
         }

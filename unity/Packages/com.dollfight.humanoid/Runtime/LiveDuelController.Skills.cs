@@ -13,6 +13,8 @@ namespace DollFight
 
         public bool Cinematic => skillAnimation.Cinematic;
         internal CharacterUltimate ActiveUltimateArt => skillAnimation.Ultimate ? skillAnimation.UltimateArt : null;
+        // HUD and the camera use the same paused, character-specific clock.
+        internal (float age, float impact) UltimateTiming => (skillAnimation.Age(skillClock), skillAnimation.ImpactAt);
         public string ActiveUltimate => ActiveUltimateArt?.displayName;
 
         void StartSkill(int player, DuelSkill skill)
@@ -84,12 +86,25 @@ namespace DollFight
                     skillAnimation.Center, skillAnimation.Direction, skillAnimation.ImpactAt, demo.Feedback, skillAnimation.AlternateCut);
         }
 
+        // Remap only the performed pose, camera and VFX. The real score cue, audio,
+        // decision clock and hand-off are unchanged. The sample is monotonic and
+        // rejoins the original track with unit speed before recovery starts.
+        static float ImpactSample(float age, float impactAt)
+        {
+            float past = age - impactAt;
+            if (past <= 0 || past >= .45f) return age;
+            float rate = Mathf.Lerp(.33f, 1f, Mathf.SmoothStep(0, 1, past / .45f));
+            return impactAt + past * rate;
+        }
+
         void PresentSkill(float delta)
         {
             ultimateStage.SyncAudio(!Paused, demo.Feedback);
             if (!Paused) skillClock += delta;
-            skillAnimation.PoseCinematic(skillClock);
             float age = skillAnimation.Age(skillClock);
+            float sample = skillAnimation.Ultimate ? ImpactSample(age, skillAnimation.ImpactAt) : age;
+            float poseClock = skillClock + (sample - age);
+            skillAnimation.PoseCinematic(poseClock);
             if (!Paused)
             {
                 if (skillAnimation.AlternateCut) ultimateStage.FollowScore(age);
@@ -105,8 +120,8 @@ namespace DollFight
             }
             else
             {
-                skillAnimation.PositionCamera(demo.MainCamera, skillClock);
-                if (skillAnimation.Ultimate) ultimateStage.Draw(age, demo.Actors, skillAnimation);
+                skillAnimation.PositionCamera(demo.MainCamera, poseClock);
+                if (skillAnimation.Ultimate) ultimateStage.Draw(sample, demo.Actors, skillAnimation);
             }
             CopyVitals(Rounds.Elapsed);
             if (finished)

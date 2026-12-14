@@ -1,40 +1,31 @@
 {
-  "model": "DCT-Manifold-siMLPe",
-  "clips": {
-    "train": [
-      "cmu_boxing",
-      "cmu_empi",
-      "cmu_front_kick",
-      "cmu_knife_guard",
-      "cmu_low_block",
-      "cmu_lunge_punch",
-      "cmu_roundhouse",
-      "cmu_side_kick",
-      "cmu_strafe",
-      "cmu_walk"
+  "model": "DCT-Manifold-siMLPe V2",
+  "protocol": {
+    "history_frames": 8,
+    "horizon_steps_30hz": [
+      2,
+      3
     ],
-    "validation": [
-      "cmu_backwalk",
-      "cmu_guard",
-      "cmu_retreat_punch",
-      "cmu_spin_kick"
-    ]
+    "fast_mps_min": 1.35,
+    "slow_mps_exclusive_max": 0.35,
+    "stabilized": "V2 weights with causal stabilization on the masked observations",
+    "reference": "Pelvis-relative interpolated SDK observations or synthetic ground truth",
+    "scoring": "Common finite predictions, non-root joints, recording history required"
   },
-  "windows": {
-    "train": 8670,
-    "validation": 782
+  "parameters": 3360,
+  "weights_sha256": {
+    "v1": "b8a955de64c1c3833abd640b327bf53fd2f22bdbc263106763e4ecf80fb45abb",
+    "p1": "2859ec4a9a283970ed7cbb58e1bf118da2a8cb6bb33c9862846acb26d80d0350",
+    "v2": "970246fd45f558e9d9b77f118be872fe4c7cde97de41e1a9c0cbc327555862f0"
+  },
+  "test_sha256": {
+    "P1-joints.csv": "7bae2a97cca28402666a9116afdf26419859aa4540fd05e80de22d800fe725df",
+    "P2-joints.csv": "50660c99c63098c9dbe0536dfcaef12849baab14ca20ffc6a70d83185b919cf0",
+    "20261210-162426-双摄骨骼.zip": "dc8b8d1b72d80e50b11ab60f44ae2361e9f8e46fa0184a214712dd19407389d7"
   },
   "test_windows": {
     "P1": 219,
     "P2": 442
-  },
-  "selected_epoch": 53,
-  "cmu_validation_mpjpe_mm": 93.53,
-  "parameters": 1056,
-  "numpy_forward_ms": 0.5745013999985531,
-  "test_sha256": {
-    "P1-joints.csv": "7bae2a97cca28402666a9116afdf26419859aa4540fd05e80de22d800fe725df",
-    "P2-joints.csv": "50660c99c63098c9dbe0536dfcaef12849baab14ca20ffc6a70d83185b919cf0"
   },
   "results": {
     "body": {
@@ -42,22 +33,40 @@
         "scored": 11480,
         "eligible": 11480,
         "mpjpe_mm": {
-          "hold": 16.26,
           "tree_hold": 16.14,
-          "kalman": 23.06,
-          "legacy_mlp": 29.2,
-          "mlp": 18.81
+          "v1": 18.81,
+          "p0": 16.42,
+          "p1": 16.54,
+          "v2": 16.63,
+          "stabilized": 16.26
+        },
+        "p95_mm": {
+          "tree_hold": 80.37,
+          "v1": 82.38,
+          "p0": 81.3,
+          "p1": 81.51,
+          "v2": 81.51,
+          "stabilized": 78.98
         }
       },
       "3": {
         "scored": 11463,
         "eligible": 11463,
         "mpjpe_mm": {
-          "hold": 20.57,
           "tree_hold": 20.4,
-          "kalman": 27.78,
-          "legacy_mlp": 36.95,
-          "mlp": 22.7
+          "v1": 22.7,
+          "p0": 20.73,
+          "p1": 20.97,
+          "v2": 21.04,
+          "stabilized": 20.55
+        },
+        "p95_mm": {
+          "tree_hold": 99.57,
+          "v1": 98.29,
+          "p0": 98.25,
+          "p1": 98.47,
+          "v2": 99.84,
+          "stabilized": 92.01
         }
       }
     },
@@ -66,22 +75,40 @@
         "scored": 1293,
         "eligible": 1293,
         "mpjpe_mm": {
-          "hold": 37.62,
           "tree_hold": 36.7,
-          "kalman": 43.56,
-          "legacy_mlp": 54.96,
-          "mlp": 37.11
+          "v1": 37.11,
+          "p0": 36.46,
+          "p1": 37.1,
+          "v2": 37.26,
+          "stabilized": 35.92
+        },
+        "p95_mm": {
+          "tree_hold": 162.27,
+          "v1": 154.05,
+          "p0": 159.65,
+          "p1": 166.48,
+          "v2": 169.44,
+          "stabilized": 157.53
         }
       },
       "3": {
         "scored": 1283,
         "eligible": 1283,
         "mpjpe_mm": {
-          "hold": 43.86,
           "tree_hold": 42.53,
-          "kalman": 49.42,
-          "legacy_mlp": 65.72,
-          "mlp": 42.92
+          "v1": 42.92,
+          "p0": 42.33,
+          "p1": 43.09,
+          "v2": 43.22,
+          "stabilized": 41.77
+        },
+        "p95_mm": {
+          "tree_hold": 182.24,
+          "v1": 179.68,
+          "p0": 181.11,
+          "p1": 193.6,
+          "v2": 197.7,
+          "stabilized": 185.53
         }
       }
     },
@@ -90,22 +117,388 @@
         "scored": 119,
         "eligible": 119,
         "mpjpe_mm": {
-          "hold": 113.73,
           "tree_hold": 122.9,
-          "kalman": 139.45,
-          "legacy_mlp": 131.3,
-          "mlp": 121.92
+          "v1": 121.92,
+          "p0": 122.15,
+          "p1": 129.88,
+          "v2": 132.76,
+          "stabilized": 116.22
+        },
+        "p95_mm": {
+          "tree_hold": 312.7,
+          "v1": 334.8,
+          "p0": 335.54,
+          "p1": 331.66,
+          "v2": 335.29,
+          "stabilized": 298.79
         }
       },
       "3": {
         "scored": 116,
         "eligible": 116,
         "mpjpe_mm": {
-          "hold": 134.93,
           "tree_hold": 140.18,
-          "kalman": 161.25,
-          "legacy_mlp": 155.25,
-          "mlp": 140.25
+          "v1": 140.25,
+          "p0": 140.31,
+          "p1": 149.25,
+          "v2": 152.72,
+          "stabilized": 134.58
+        },
+        "p95_mm": {
+          "tree_hold": 335.91,
+          "v1": 338.66,
+          "p0": 339.1,
+          "p1": 394.17,
+          "v2": 394.98,
+          "stabilized": 331.03
+        }
+      }
+    },
+    "visible": {
+      "2": {
+        "scored": 10162,
+        "eligible": 10162,
+        "mpjpe_mm": {
+          "tree_hold": 13.27,
+          "v1": 16.22,
+          "p0": 13.6,
+          "p1": 13.67,
+          "v2": 13.75,
+          "stabilized": 13.51
+        },
+        "p95_mm": {
+          "tree_hold": 64.8,
+          "v1": 65.44,
+          "p0": 62.88,
+          "p1": 63.74,
+          "v2": 63.98,
+          "stabilized": 64.01
+        }
+      },
+      "3": {
+        "scored": 10130,
+        "eligible": 10130,
+        "mpjpe_mm": {
+          "tree_hold": 17.12,
+          "v1": 19.69,
+          "p0": 17.52,
+          "p1": 17.62,
+          "v2": 17.71,
+          "stabilized": 17.38
+        },
+        "p95_mm": {
+          "tree_hold": 73.39,
+          "v1": 77.26,
+          "p0": 77.35,
+          "p1": 74.11,
+          "v2": 74.54,
+          "stabilized": 75.77
+        }
+      }
+    },
+    "slow_visible": {
+      "2": {
+        "scored": 8935,
+        "eligible": 8935,
+        "mpjpe_mm": {
+          "tree_hold": 6.62,
+          "v1": 9.29,
+          "p0": 6.74,
+          "p1": 6.74,
+          "v2": 6.74,
+          "stabilized": 6.78
+        },
+        "p95_mm": {
+          "tree_hold": 18.77,
+          "v1": 25.75,
+          "p0": 19.25,
+          "p1": 19.16,
+          "v2": 19.16,
+          "stabilized": 19.25
+        }
+      },
+      "3": {
+        "scored": 8931,
+        "eligible": 8931,
+        "mpjpe_mm": {
+          "tree_hold": 9.53,
+          "v1": 11.83,
+          "p0": 9.63,
+          "p1": 9.63,
+          "v2": 9.63,
+          "stabilized": 9.67
+        },
+        "p95_mm": {
+          "tree_hold": 27.58,
+          "v1": 32.6,
+          "p0": 28.42,
+          "p1": 28.42,
+          "v2": 28.42,
+          "stabilized": 28.42
+        }
+      }
+    }
+  },
+  "by_camera": {
+    "P1": {
+      "windows": 219,
+      "results": {
+        "slow_masked_joint": {
+          "2": {
+            "scored": 399,
+            "eligible": 399,
+            "mpjpe_mm": {
+              "tree_hold": 12.98,
+              "v1": 14.68,
+              "p0": 12.97,
+              "p1": 12.97,
+              "v2": 12.97,
+              "stabilized": 13.29
+            },
+            "p95_mm": {
+              "tree_hold": 42.14,
+              "v1": 49.14,
+              "p0": 42.14,
+              "p1": 42.14,
+              "v2": 42.14,
+              "stabilized": 42.38
+            }
+          },
+          "3": {
+            "scored": 399,
+            "eligible": 399,
+            "mpjpe_mm": {
+              "tree_hold": 15.36,
+              "v1": 17.08,
+              "p0": 15.35,
+              "p1": 15.35,
+              "v2": 15.35,
+              "stabilized": 15.72
+            },
+            "p95_mm": {
+              "tree_hold": 52.34,
+              "v1": 52.99,
+              "p0": 52.34,
+              "p1": 52.34,
+              "v2": 52.34,
+              "stabilized": 52.25
+            }
+          }
+        },
+        "medium_masked_joint": {
+          "2": {
+            "scored": 30,
+            "eligible": 30,
+            "mpjpe_mm": {
+              "tree_hold": 83.32,
+              "v1": 80.2,
+              "p0": 80.21,
+              "p1": 74.43,
+              "v2": 71.07,
+              "stabilized": 80.8
+            },
+            "p95_mm": {
+              "tree_hold": 179.16,
+              "v1": 157.34,
+              "p0": 159.52,
+              "p1": 150.64,
+              "v2": 145.97,
+              "stabilized": 161.17
+            }
+          },
+          "3": {
+            "scored": 30,
+            "eligible": 30,
+            "mpjpe_mm": {
+              "tree_hold": 93.08,
+              "v1": 86.61,
+              "p0": 88.88,
+              "p1": 81.5,
+              "v2": 76.31,
+              "stabilized": 86.93
+            },
+            "p95_mm": {
+              "tree_hold": 200.99,
+              "v1": 168.24,
+              "p0": 173.48,
+              "p1": 163.3,
+              "v2": 155.03,
+              "stabilized": 173.07
+            }
+          }
+        },
+        "fast_masked_joint": {
+          "2": {
+            "scored": 3,
+            "eligible": 3,
+            "mpjpe_mm": {
+              "tree_hold": 167.09,
+              "v1": 148.18,
+              "p0": 147.51,
+              "p1": 203.09,
+              "v2": 208.46,
+              "stabilized": 188.42
+            },
+            "p95_mm": {
+              "tree_hold": 227.63,
+              "v1": 203.16,
+              "p0": 206.04,
+              "p1": 273.36,
+              "v2": 289.91,
+              "stabilized": 256.34
+            }
+          },
+          "3": {
+            "scored": 3,
+            "eligible": 3,
+            "mpjpe_mm": {
+              "tree_hold": 173.37,
+              "v1": 154.18,
+              "p0": 154.78,
+              "p1": 229.15,
+              "v2": 223.33,
+              "stabilized": 206.55
+            },
+            "p95_mm": {
+              "tree_hold": 229.1,
+              "v1": 211.42,
+              "p0": 213.66,
+              "p1": 306.5,
+              "v2": 309.59,
+              "stabilized": 280.61
+            }
+          }
+        }
+      }
+    },
+    "P2": {
+      "windows": 442,
+      "results": {
+        "slow_masked_joint": {
+          "2": {
+            "scored": 550,
+            "eligible": 550,
+            "mpjpe_mm": {
+              "tree_hold": 24.24,
+              "v1": 25.03,
+              "p0": 24.44,
+              "p1": 24.48,
+              "v2": 24.51,
+              "stabilized": 24.52
+            },
+            "p95_mm": {
+              "tree_hold": 102.44,
+              "v1": 109.2,
+              "p0": 110.45,
+              "p1": 114.17,
+              "v2": 114.17,
+              "stabilized": 107.47
+            }
+          },
+          "3": {
+            "scored": 544,
+            "eligible": 544,
+            "mpjpe_mm": {
+              "tree_hold": 29.76,
+              "v1": 30.52,
+              "p0": 29.97,
+              "p1": 30.06,
+              "v2": 30.07,
+              "stabilized": 30.02
+            },
+            "p95_mm": {
+              "tree_hold": 138.98,
+              "v1": 136.76,
+              "p0": 140.41,
+              "p1": 142.55,
+              "v2": 143.55,
+              "stabilized": 138.55
+            }
+          }
+        },
+        "medium_masked_joint": {
+          "2": {
+            "scored": 194,
+            "eligible": 194,
+            "mpjpe_mm": {
+              "tree_hold": 59.82,
+              "v1": 58.1,
+              "p0": 58.58,
+              "p1": 58.86,
+              "v2": 58.59,
+              "stabilized": 57.69
+            },
+            "p95_mm": {
+              "tree_hold": 175.07,
+              "v1": 178.07,
+              "p0": 173.65,
+              "p1": 192.21,
+              "v2": 192.79,
+              "stabilized": 185.85
+            }
+          },
+          "3": {
+            "scored": 193,
+            "eligible": 193,
+            "mpjpe_mm": {
+              "tree_hold": 67.09,
+              "v1": 65.18,
+              "p0": 65.74,
+              "p1": 66.33,
+              "v2": 65.83,
+              "stabilized": 64.95
+            },
+            "p95_mm": {
+              "tree_hold": 193.54,
+              "v1": 191.51,
+              "p0": 196.34,
+              "p1": 200.1,
+              "v2": 199.72,
+              "stabilized": 197.59
+            }
+          }
+        },
+        "fast_masked_joint": {
+          "2": {
+            "scored": 116,
+            "eligible": 116,
+            "mpjpe_mm": {
+              "tree_hold": 121.76,
+              "v1": 121.24,
+              "p0": 121.5,
+              "p1": 127.99,
+              "v2": 130.81,
+              "stabilized": 114.35
+            },
+            "p95_mm": {
+              "tree_hold": 315.44,
+              "v1": 334.94,
+              "p0": 335.58,
+              "p1": 337.34,
+              "v2": 340.16,
+              "stabilized": 301.53
+            }
+          },
+          "3": {
+            "scored": 113,
+            "eligible": 113,
+            "mpjpe_mm": {
+              "tree_hold": 139.3,
+              "v1": 139.88,
+              "p0": 139.93,
+              "p1": 147.13,
+              "v2": 150.85,
+              "stabilized": 132.67
+            },
+            "p95_mm": {
+              "tree_hold": 338.63,
+              "v1": 340.87,
+              "p0": 341.33,
+              "p1": 394.63,
+              "v2": 395.47,
+              "stabilized": 331.27
+            }
+          }
         }
       }
     }
@@ -122,234 +515,354 @@
     "results": {
       "body_during_occlusion": {
         "2": {
-          "eligible": 400,
           "scored": 378,
+          "eligible": 400,
           "mpjpe_mm": {
-            "hold": 19.27,
             "tree_hold": 19.76,
-            "kalman": 16.01,
-            "legacy_mlp": 29.1,
-            "mlp": 14.28
+            "v1": 14.28,
+            "p0": 17.88,
+            "p1": 17.75,
+            "v2": 17.39,
+            "stabilized": 11.83
+          },
+          "p95_mm": {
+            "tree_hold": 72.95,
+            "v1": 63.71,
+            "p0": 65.02,
+            "p1": 58.71,
+            "v2": 57.51,
+            "stabilized": 60.23
           },
           "per_method": {
-            "hold": {
-              "predicted": 378,
-              "abstained": 22,
-              "available_mpjpe_mm": 19.27
-            },
             "tree_hold": {
               "predicted": 378,
               "abstained": 22,
-              "available_mpjpe_mm": 19.76
+              "available_mpjpe_mm": 19.76,
+              "available_p95_mm": 72.95
             },
-            "kalman": {
-              "predicted": 378,
-              "abstained": 22,
-              "available_mpjpe_mm": 16.01
-            },
-            "legacy_mlp": {
+            "v1": {
               "predicted": 400,
               "abstained": 0,
-              "available_mpjpe_mm": 61.69
+              "available_mpjpe_mm": 31.11,
+              "available_p95_mm": 273.7
             },
-            "mlp": {
+            "p0": {
               "predicted": 400,
               "abstained": 0,
-              "available_mpjpe_mm": 31.11
+              "available_mpjpe_mm": 34.52,
+              "available_p95_mm": 272.92
+            },
+            "p1": {
+              "predicted": 400,
+              "abstained": 0,
+              "available_mpjpe_mm": 34.4,
+              "available_p95_mm": 272.81
+            },
+            "v2": {
+              "predicted": 400,
+              "abstained": 0,
+              "available_mpjpe_mm": 34.05,
+              "available_p95_mm": 273.4
+            },
+            "stabilized": {
+              "predicted": 400,
+              "abstained": 0,
+              "available_mpjpe_mm": 26.41,
+              "available_p95_mm": 266.84
             }
           }
         },
         "3": {
-          "eligible": 400,
           "scored": 378,
+          "eligible": 400,
           "mpjpe_mm": {
-            "hold": 21.45,
             "tree_hold": 21.95,
-            "kalman": 17.88,
-            "legacy_mlp": 35.03,
-            "mlp": 16.63
+            "v1": 16.63,
+            "p0": 20.03,
+            "p1": 19.89,
+            "v2": 19.54,
+            "stabilized": 13.86
+          },
+          "p95_mm": {
+            "tree_hold": 110.8,
+            "v1": 94.24,
+            "p0": 96.07,
+            "p1": 86.18,
+            "v2": 86.03,
+            "stabilized": 87.64
           },
           "per_method": {
-            "hold": {
-              "predicted": 378,
-              "abstained": 22,
-              "available_mpjpe_mm": 21.45
-            },
             "tree_hold": {
               "predicted": 378,
               "abstained": 22,
-              "available_mpjpe_mm": 21.95
+              "available_mpjpe_mm": 21.95,
+              "available_p95_mm": 110.8
             },
-            "kalman": {
-              "predicted": 378,
-              "abstained": 22,
-              "available_mpjpe_mm": 17.88
-            },
-            "legacy_mlp": {
+            "v1": {
               "predicted": 400,
               "abstained": 0,
-              "available_mpjpe_mm": 66.86
+              "available_mpjpe_mm": 33.29,
+              "available_p95_mm": 277.37
             },
-            "mlp": {
+            "p0": {
               "predicted": 400,
               "abstained": 0,
-              "available_mpjpe_mm": 33.29
+              "available_mpjpe_mm": 36.51,
+              "available_p95_mm": 276.85
+            },
+            "p1": {
+              "predicted": 400,
+              "abstained": 0,
+              "available_mpjpe_mm": 36.38,
+              "available_p95_mm": 276.69
+            },
+            "v2": {
+              "predicted": 400,
+              "abstained": 0,
+              "available_mpjpe_mm": 36.04,
+              "available_p95_mm": 277.25
+            },
+            "stabilized": {
+              "predicted": 400,
+              "abstained": 0,
+              "available_mpjpe_mm": 28.29,
+              "available_p95_mm": 266.72
             }
           }
         }
       },
       "masked_at_anchor_and_target": {
         "2": {
-          "eligible": 42,
           "scored": 26,
+          "eligible": 42,
           "mpjpe_mm": {
-            "hold": 96.75,
             "tree_hold": 103.52,
-            "kalman": 97.68,
-            "legacy_mlp": 102.84,
-            "mlp": 101.39
+            "v1": 101.39,
+            "p0": 102.82,
+            "p1": 102.75,
+            "v2": 102.87,
+            "stabilized": 93.31
+          },
+          "p95_mm": {
+            "tree_hold": 252.76,
+            "v1": 256.05,
+            "p0": 255.99,
+            "p1": 255.35,
+            "v2": 255.85,
+            "stabilized": 250.84
           },
           "per_method": {
-            "hold": {
-              "predicted": 26,
-              "abstained": 16,
-              "available_mpjpe_mm": 96.75
-            },
             "tree_hold": {
               "predicted": 26,
               "abstained": 16,
-              "available_mpjpe_mm": 103.52
+              "available_mpjpe_mm": 103.52,
+              "available_p95_mm": 252.76
             },
-            "kalman": {
-              "predicted": 26,
-              "abstained": 16,
-              "available_mpjpe_mm": 97.68
-            },
-            "legacy_mlp": {
+            "v1": {
               "predicted": 42,
               "abstained": 0,
-              "available_mpjpe_mm": 299.46
+              "available_mpjpe_mm": 196.23,
+              "available_p95_mm": 392.47
             },
-            "mlp": {
+            "p0": {
               "predicted": 42,
               "abstained": 0,
-              "available_mpjpe_mm": 196.23
+              "available_mpjpe_mm": 197.01,
+              "available_p95_mm": 389.94
+            },
+            "p1": {
+              "predicted": 42,
+              "abstained": 0,
+              "available_mpjpe_mm": 197.02,
+              "available_p95_mm": 389.86
+            },
+            "v2": {
+              "predicted": 42,
+              "abstained": 0,
+              "available_mpjpe_mm": 197.05,
+              "available_p95_mm": 390.39
+            },
+            "stabilized": {
+              "predicted": 42,
+              "abstained": 0,
+              "available_mpjpe_mm": 173.43,
+              "available_p95_mm": 335.95
             }
           }
         },
         "3": {
-          "eligible": 38,
           "scored": 24,
+          "eligible": 38,
           "mpjpe_mm": {
-            "hold": 118.87,
             "tree_hold": 125.52,
-            "kalman": 117.84,
-            "legacy_mlp": 126.43,
-            "mlp": 122.96
+            "v1": 122.96,
+            "p0": 124.76,
+            "p1": 124.73,
+            "v2": 124.81,
+            "stabilized": 114.51
+          },
+          "p95_mm": {
+            "tree_hold": 269.27,
+            "v1": 273.22,
+            "p0": 272.12,
+            "p1": 271.95,
+            "v2": 273.09,
+            "stabilized": 266.89
           },
           "per_method": {
-            "hold": {
-              "predicted": 24,
-              "abstained": 14,
-              "available_mpjpe_mm": 118.87
-            },
             "tree_hold": {
               "predicted": 24,
               "abstained": 14,
-              "available_mpjpe_mm": 125.52
+              "available_mpjpe_mm": 125.52,
+              "available_p95_mm": 269.27
             },
-            "kalman": {
-              "predicted": 24,
-              "abstained": 14,
-              "available_mpjpe_mm": 117.84
-            },
-            "legacy_mlp": {
+            "v1": {
               "predicted": 38,
               "abstained": 0,
-              "available_mpjpe_mm": 304.84
+              "available_mpjpe_mm": 207.25,
+              "available_p95_mm": 392.72
             },
-            "mlp": {
+            "p0": {
               "predicted": 38,
               "abstained": 0,
-              "available_mpjpe_mm": 207.25
+              "available_mpjpe_mm": 208.04,
+              "available_p95_mm": 390.69
+            },
+            "p1": {
+              "predicted": 38,
+              "abstained": 0,
+              "available_mpjpe_mm": 208.08,
+              "available_p95_mm": 390.61
+            },
+            "v2": {
+              "predicted": 38,
+              "abstained": 0,
+              "available_mpjpe_mm": 208.11,
+              "available_p95_mm": 391.13
+            },
+            "stabilized": {
+              "predicted": 38,
+              "abstained": 0,
+              "available_mpjpe_mm": 184.39,
+              "available_p95_mm": 336.01
             }
           }
         }
       },
       "masked_beyond_180ms": {
         "2": {
-          "eligible": 30,
           "scored": 14,
+          "eligible": 30,
           "mpjpe_mm": {
-            "hold": 127.21,
             "tree_hold": 135.22,
-            "kalman": 133.22,
-            "legacy_mlp": 132.08,
-            "mlp": 133.78
+            "v1": 133.78,
+            "p0": 135.0,
+            "p1": 134.99,
+            "v2": 135.26,
+            "stabilized": 119.06
+          },
+          "p95_mm": {
+            "tree_hold": 262.4,
+            "v1": 264.11,
+            "p0": 264.83,
+            "p1": 264.2,
+            "v2": 265.19,
+            "stabilized": 261.31
           },
           "per_method": {
-            "hold": {
-              "predicted": 14,
-              "abstained": 16,
-              "available_mpjpe_mm": 127.21
-            },
             "tree_hold": {
               "predicted": 14,
               "abstained": 16,
-              "available_mpjpe_mm": 135.22
+              "available_mpjpe_mm": 135.22,
+              "available_p95_mm": 262.4
             },
-            "kalman": {
-              "predicted": 14,
-              "abstained": 16,
-              "available_mpjpe_mm": 133.22
-            },
-            "legacy_mlp": {
+            "v1": {
               "predicted": 30,
               "abstained": 0,
-              "available_mpjpe_mm": 391.75
+              "available_mpjpe_mm": 249.29,
+              "available_p95_mm": 393.35
             },
-            "mlp": {
+            "p0": {
               "predicted": 30,
               "abstained": 0,
-              "available_mpjpe_mm": 249.29
+              "available_mpjpe_mm": 249.71,
+              "available_p95_mm": 392.32
+            },
+            "p1": {
+              "predicted": 30,
+              "abstained": 0,
+              "available_mpjpe_mm": 249.77,
+              "available_p95_mm": 392.57
+            },
+            "v2": {
+              "predicted": 30,
+              "abstained": 0,
+              "available_mpjpe_mm": 249.83,
+              "available_p95_mm": 392.86
+            },
+            "stabilized": {
+              "predicted": 30,
+              "abstained": 0,
+              "available_mpjpe_mm": 217.49,
+              "available_p95_mm": 336.12
             }
           }
         },
         "3": {
-          "eligible": 30,
           "scored": 16,
+          "eligible": 30,
           "mpjpe_mm": {
-            "hold": 143.75,
             "tree_hold": 151.36,
-            "kalman": 146.81,
-            "legacy_mlp": 153.69,
-            "mlp": 148.58
+            "v1": 148.58,
+            "p0": 151.06,
+            "p1": 151.03,
+            "v2": 151.26,
+            "stabilized": 136.08
+          },
+          "p95_mm": {
+            "tree_hold": 272.58,
+            "v1": 274.73,
+            "p0": 275.14,
+            "p1": 274.83,
+            "v2": 275.77,
+            "stabilized": 271.76
           },
           "per_method": {
-            "hold": {
-              "predicted": 16,
-              "abstained": 14,
-              "available_mpjpe_mm": 143.75
-            },
             "tree_hold": {
               "predicted": 16,
               "abstained": 14,
-              "available_mpjpe_mm": 151.36
+              "available_mpjpe_mm": 151.36,
+              "available_p95_mm": 272.58
             },
-            "kalman": {
-              "predicted": 16,
-              "abstained": 14,
-              "available_mpjpe_mm": 146.81
-            },
-            "legacy_mlp": {
+            "v1": {
               "predicted": 30,
               "abstained": 0,
-              "available_mpjpe_mm": 366.95
+              "available_mpjpe_mm": 243.4,
+              "available_p95_mm": 393.28
             },
-            "mlp": {
+            "p0": {
               "predicted": 30,
               "abstained": 0,
-              "available_mpjpe_mm": 243.4
+              "available_mpjpe_mm": 244.28,
+              "available_p95_mm": 392.31
+            },
+            "p1": {
+              "predicted": 30,
+              "abstained": 0,
+              "available_mpjpe_mm": 244.33,
+              "available_p95_mm": 392.56
+            },
+            "v2": {
+              "predicted": 30,
+              "abstained": 0,
+              "available_mpjpe_mm": 244.43,
+              "available_p95_mm": 392.89
+            },
+            "stabilized": {
+              "predicted": 30,
+              "abstained": 0,
+              "available_mpjpe_mm": 214.53,
+              "available_p95_mm": 336.12
             }
           }
         }
@@ -367,22 +880,40 @@
           "scored": 72715,
           "eligible": 72715,
           "mpjpe_mm": {
-            "hold": 25.15,
             "tree_hold": 24.5,
-            "kalman": 28.11,
-            "legacy_mlp": 31.84,
-            "mlp": 25.29
+            "v1": 25.29,
+            "p0": 22.51,
+            "p1": 21.22,
+            "v2": 21.11,
+            "stabilized": 21.08
+          },
+          "p95_mm": {
+            "tree_hold": 108.83,
+            "v1": 94.99,
+            "p0": 91.25,
+            "p1": 83.52,
+            "v2": 82.23,
+            "stabilized": 82.14
           }
         },
         "3": {
           "scored": 72430,
           "eligible": 72430,
           "mpjpe_mm": {
-            "hold": 34.28,
             "tree_hold": 33.62,
-            "kalman": 35.55,
-            "legacy_mlp": 43.04,
-            "mlp": 33.19
+            "v1": 33.19,
+            "p0": 31.05,
+            "p1": 29.37,
+            "v2": 29.21,
+            "stabilized": 29.2
+          },
+          "p95_mm": {
+            "tree_hold": 153.27,
+            "v1": 133.46,
+            "p0": 130.42,
+            "p1": 117.94,
+            "v2": 117.12,
+            "stabilized": 117.09
           }
         }
       },
@@ -391,22 +922,40 @@
           "scored": 8201,
           "eligible": 8201,
           "mpjpe_mm": {
-            "hold": 57.88,
             "tree_hold": 52.08,
-            "kalman": 53.41,
-            "legacy_mlp": 67.25,
-            "mlp": 49.35
+            "v1": 49.35,
+            "p0": 48.22,
+            "p1": 44.3,
+            "v2": 43.83,
+            "stabilized": 43.82
+          },
+          "p95_mm": {
+            "tree_hold": 209.83,
+            "v1": 183.38,
+            "p0": 180.81,
+            "p1": 160.64,
+            "v2": 160.98,
+            "stabilized": 160.91
           }
         },
         "3": {
           "scored": 8148,
           "eligible": 8148,
           "mpjpe_mm": {
-            "hold": 70.32,
             "tree_hold": 64.75,
-            "kalman": 64.79,
-            "legacy_mlp": 83.13,
-            "mlp": 61.45
+            "v1": 61.45,
+            "p0": 60.57,
+            "p1": 56.49,
+            "v2": 55.95,
+            "stabilized": 55.94
+          },
+          "p95_mm": {
+            "tree_hold": 260.9,
+            "v1": 234.71,
+            "p0": 233.0,
+            "p1": 213.54,
+            "v2": 211.84,
+            "stabilized": 211.76
           }
         }
       },
@@ -415,22 +964,124 @@
           "scored": 978,
           "eligible": 978,
           "mpjpe_mm": {
-            "hold": 211.22,
             "tree_hold": 183.45,
-            "kalman": 157.02,
-            "legacy_mlp": 199.09,
-            "mlp": 154.94
+            "v1": 154.94,
+            "p0": 154.44,
+            "p1": 129.72,
+            "v2": 127.4,
+            "stabilized": 127.37
+          },
+          "p95_mm": {
+            "tree_hold": 424.31,
+            "v1": 382.09,
+            "p0": 380.43,
+            "p1": 359.01,
+            "v2": 351.84,
+            "stabilized": 351.84
           }
         },
         "3": {
           "scored": 947,
           "eligible": 947,
           "mpjpe_mm": {
-            "hold": 249.74,
             "tree_hold": 223.27,
-            "kalman": 190.44,
-            "legacy_mlp": 235.49,
-            "mlp": 191.38
+            "v1": 191.38,
+            "p0": 191.42,
+            "p1": 164.43,
+            "v2": 161.81,
+            "stabilized": 161.77
+          },
+          "p95_mm": {
+            "tree_hold": 512.37,
+            "v1": 482.42,
+            "p0": 475.8,
+            "p1": 432.41,
+            "v2": 441.87,
+            "stabilized": 441.87
+          }
+        }
+      },
+      "visible": {
+        "2": {
+          "scored": 64403,
+          "eligible": 64403,
+          "mpjpe_mm": {
+            "tree_hold": 20.57,
+            "v1": 21.8,
+            "p0": 18.8,
+            "p1": 17.85,
+            "v2": 17.79,
+            "stabilized": 17.76
+          },
+          "p95_mm": {
+            "tree_hold": 90.14,
+            "v1": 80.22,
+            "p0": 75.23,
+            "p1": 69.72,
+            "v2": 69.0,
+            "stabilized": 69.27
+          }
+        },
+        "3": {
+          "scored": 64137,
+          "eligible": 64137,
+          "mpjpe_mm": {
+            "tree_hold": 29.1,
+            "v1": 29.03,
+            "p0": 26.73,
+            "p1": 25.35,
+            "v2": 25.25,
+            "stabilized": 25.25
+          },
+          "p95_mm": {
+            "tree_hold": 129.26,
+            "v1": 113.47,
+            "p0": 111.22,
+            "p1": 101.05,
+            "v2": 100.31,
+            "stabilized": 100.38
+          }
+        }
+      },
+      "slow_visible": {
+        "2": {
+          "scored": 49196,
+          "eligible": 49196,
+          "mpjpe_mm": {
+            "tree_hold": 7.19,
+            "v1": 9.67,
+            "p0": 7.26,
+            "p1": 7.26,
+            "v2": 7.26,
+            "stabilized": 7.26
+          },
+          "p95_mm": {
+            "tree_hold": 23.47,
+            "v1": 29.78,
+            "p0": 23.7,
+            "p1": 23.68,
+            "v2": 23.68,
+            "stabilized": 23.65
+          }
+        },
+        "3": {
+          "scored": 49217,
+          "eligible": 49217,
+          "mpjpe_mm": {
+            "tree_hold": 11.07,
+            "v1": 13.04,
+            "p0": 11.11,
+            "p1": 11.11,
+            "v2": 11.11,
+            "stabilized": 11.11
+          },
+          "p95_mm": {
+            "tree_hold": 37.13,
+            "v1": 41.95,
+            "p0": 37.26,
+            "p1": 37.15,
+            "v2": 37.19,
+            "stabilized": 37.19
           }
         }
       }

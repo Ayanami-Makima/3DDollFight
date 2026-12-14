@@ -21,8 +21,8 @@ namespace DollFight
         DuelScreenEffects screen;
         AnimeParticleLayer ambient, impacts;
         static readonly int[] LimbBones = { 7, 10, 13, 17 };
-        readonly float[,] footHeight = new float[2, 2];
-        readonly bool[,] footKnown = new bool[2, 2];
+        readonly Landing[,] landings = new Landing[2, 2];
+        readonly float[] pulseCooldown = new float[2];
         readonly Vector3[,] limbPos = new Vector3[2, 4];
         readonly Vector3[,] ribbonTangent = new Vector3[2, 4];
         readonly bool[,] limbKnown = new bool[2, 4];
@@ -66,7 +66,7 @@ namespace DollFight
             impacts?.Clear();
             screen?.ClearKicks();
             Array.Clear(limbKnown, 0, limbKnown.Length);
-            Array.Clear(footKnown, 0, footKnown.Length);
+            ClearLandings();
         }
 
         static Color PlayerColor(int player) => DuelUiArt.TeamPrimary(player);
@@ -98,7 +98,6 @@ namespace DollFight
             if (strength <= 0) return;
             float density = Mathf.Lerp(.55f, 1.25f, strength / 1.5f);
             Vector3 at = impact.world, axis = StrikeAxis(impact.contact);
-            bool ultimate = impact.contact.action == "ultimate";
             switch (impact.kind)
             {
                 case DuelImpactKind.Clash:
@@ -119,67 +118,89 @@ namespace DollFight
                 case DuelImpactKind.Glancing:
                     Sparks(at, axis, new Color(.85f, .88f, .95f), Mathf.RoundToInt(9 * density), 2.8f, .95f, false);
                     break;
-                case DuelImpactKind.GuardBreak: StrikeBurst(at, axis, Gold, 1.62f, density, true); break;
+                case DuelImpactKind.GuardBreak: ShatterGuard(at, axis, density); break;
                 default:
-                    float heavy = impact.heavy ? 1.35f : 1f;
-                    if (ultimate) heavy = 1.95f;
-                    StrikeBurst(at, axis, ultimate ? impact.color : PlayerColor(impact.contact.attacker),
-                        heavy, density, impact.heavy || ultimate || impact.contact.critical);
+                    if (impact.LightHit) ContactSparks(at, axis, impact.color, density);
+                    else StrikeBurst(at, axis, impact.color, impact.UltimateHit ? 1.72f : 1.03f, density);
                     break;
             }
-            if (screen != null && strength > 0)
+        }
+
+        void ContactSparks(Vector3 at, Vector3 axis, Color accent, float density)
+        {
+            int count = Mathf.RoundToInt(9 * density);
+            for (int i = 0; i < count; i++)
             {
-                if (ultimate) screen.Kick(.35f, .22f, .012f, .05f, .45f);
-                else if (impact.kind == DuelImpactKind.GuardBreak) screen.Kick(.14f, .13f, .010f, .028f, .32f, new Color(1, .95f, .8f));
-                else if (impact.kind == DuelImpactKind.Parry) screen.Kick(.08f, .08f, .006f, .018f, .22f, new Color(.78f, 1f, .92f));
-                else if (impact.heavy && impact.kind == DuelImpactKind.Hit) screen.Kick(0, 0, .004f * strength, .014f * strength, .20f);
-                screen.NotifyWorldImpact(at, impact.heavy || ultimate || impact.kind == DuelImpactKind.GuardBreak || impact.kind == DuelImpactKind.Parry
-                    ? (ultimate ? 1.4f : 1f) : 0f);
+                Vector3 dir = (axis * .55f + impacts.OnSphere()).normalized;
+                impacts.Emit(new AnimeParticle {
+                    shape = AnimeParticleShape.Streak, position = at + dir * .023f,
+                    velocity = dir * impacts.Range(1.3f, 2.7f), drag = 6f, gravity = 2f,
+                    size = impacts.Range(.007f, .014f), endSize = .001f, stretch = .024f,
+                    color = Hdr(Mix(accent, Hot, impacts.Range(.24f, .78f)), 1.7f), life = impacts.Range(.10f, .17f)
+                });
             }
+        }
+
+        void ShatterGuard(Vector3 at, Vector3 axis, float density)
+        {
+            // Scatter an icy shield in a fan across the picture plane. Keep a wide gap
+            // around the centre so the amber tint and the opening guard stay legible.
+            Vector3 right = ArenaCamera.transform.right, up = ArenaCamera.transform.up;
+            int count = Mathf.RoundToInt(17 * density);
+            for (int i = 0; i < count; i++)
+            {
+                float angle = i * (2 * Mathf.PI / count) + impacts.Range(-.12f, .12f);
+                Vector3 outward = right * Mathf.Cos(angle) + up * Mathf.Sin(angle);
+                impacts.Emit(new AnimeParticle {
+                    shape = AnimeParticleShape.Shard, position = at + outward * impacts.Range(.055f, .15f),
+                    velocity = outward * impacts.Range(1.5f, 3.75f) + axis * .73f + Vector3.up * .53f,
+                    color = Hdr(Mix(i % 3 == 0 ? Ice : Gold, Hot, impacts.Range(.09f, .48f)), 1.55f),
+                    size = impacts.Range(.04f, .095f), endSize = .004f, life = impacts.Range(.31f, .53f),
+                    drag = 2.95f, gravity = 7.4f, rotation = angle, spin = impacts.Range(-14f, 14f)
+                });
+            }
+            ContactSparks(at, axis, Gold, 1.45f * density);
         }
 
         // Three-stage anime impact choreography:
         // 0-frame blazing star core -> 1..3-frame 3D shock disc & layered rays -> 4..12-frame floor-bouncing sparks & lingering smoke.
-        void StrikeBurst(Vector3 at, Vector3 axis, Color accent, float scale, float density, bool heavy)
+        void StrikeBurst(Vector3 at, Vector3 axis, Color accent, float scale, float density)
         {
             float angle = CameraAngle(axis) + impacts.Range(-.22f, .22f);
             // Stage 0: 0-frame contact flash core
             impacts.Emit(new AnimeParticle {
                 shape = AnimeParticleShape.SlashCross, position = at, rotation = angle,
-                color = Hdr(Mix(accent, Hot, .58f), heavy ? 2.15f : 1.75f),
-                size = (heavy ? .28f : .19f) * scale, endSize = (heavy ? .52f : .34f) * scale, life = heavy ? .18f : .13f
+                color = Hdr(Mix(accent, Hot, .58f), 1.85f),
+                size = .17f * scale, endSize = .34f * scale, life = .135f
             });
             impacts.Emit(new AnimeParticle {
                 shape = AnimeParticleShape.Glow, position = at,
                 color = Hdr(Mix(accent, Hot, .72f), 1.85f),
-                size = (heavy ? .20f : .13f) * scale, endSize = .02f, life = .14f
+                size = .14f * scale, endSize = .02f, life = .12f
             });
-            if (heavy)
-            {
-                impacts.Emit(new AnimeParticle {
-                    shape = AnimeParticleShape.Burst, position = at, rotation = angle * .5f,
-                    color = Hdr(Mix(accent, Hot, .40f), 1.65f),
-                    size = .07f * scale, endSize = .50f * scale, life = .24f
-                });
-            }
+            impacts.Emit(new AnimeParticle {
+                shape = AnimeParticleShape.Burst, position = at, rotation = angle * .5f,
+                color = Hdr(Mix(accent, Hot, .40f), 1.40f),
+                size = .06f * scale, endSize = .37f * scale, life = .18f
+            });
 
             // Stage 1: 3D directional shockwave disc + camera ring + layered streaks & shards
             impacts.Emit(new AnimeParticle {
                 shape = AnimeParticleShape.ShockDisc, position = at,
                 ribbonStart = (axis + Vector3.up * .12f).normalized, rotation = impacts.Range(0, 6.28f),
-                color = Hdr(Mix(accent, Hot, .32f), heavy ? 1.6f : 1.3f),
-                size = .05f, endSize = (heavy ? .58f : .38f) * scale, life = heavy ? .30f : .22f
+                color = Hdr(Mix(accent, Hot, .32f), 1.5f),
+                size = .05f, endSize = .58f * scale, life = .30f
             });
             impacts.Emit(new AnimeParticle {
                 shape = AnimeParticleShape.Ring, position = at, color = Mix(accent, Hot, .30f),
-                size = .04f, endSize = (heavy ? .48f : .32f) * scale, life = heavy ? .32f : .24f
+                size = .04f, endSize = .48f * scale, life = .32f
             });
 
-            int rayCount = Mathf.RoundToInt((heavy ? 14 : 8) * density);
-            Sparks(at, axis, accent, rayCount, (heavy ? 3.6f : 2.9f) * scale, scale * .88f, heavy);
+            int rayCount = Mathf.RoundToInt(14 * density);
+            Sparks(at, axis, accent, rayCount, 3.6f * scale, scale * .88f, true);
 
             // Stage 2: Lingering directional combat smoke puff on heavy strikes
-            if (heavy && ambient != null)
+            if (ambient != null)
             {
                 Color smoke = Mix(accent, new Color(.78f, .82f, .90f), .68f);
                 smoke.a = .30f;
@@ -382,7 +403,7 @@ namespace DollFight
             if (visible) impacts.Simulate(dt, wind);
             if (demo.Actors != null && demo.Actors.Length == 2 && demo.Actors[0] != null && demo.Actors[1] != null)
                 SwingTrails(active, dt, visible);
-            if (!visible) return;
+            if (!visible) { ClearLandings(); return; }
             UpdateAmbientField(dt);
             if (demo.Actors != null && demo.Actors.Length == 2 && demo.Actors[0] != null && demo.Actors[1] != null)
             {
@@ -654,6 +675,8 @@ namespace DollFight
                     Vector3 m1 = delta;
                     int steps = continuous && dist > .045f ? Mathf.Clamp(Mathf.CeilToInt(dist / .052f), 2, 4) : 1;
                     float subDt = dt / steps;
+                    // Bound trail length in metres so fast ordinary swings never paint over a body.
+                    float trailLife = Mathf.Clamp(.34f / speed, .042f, .10f);
                     float baseWidth = (l >= 2 ? .042f : .030f) * Mathf.Lerp(.78f, 1.24f, intensity);
                     Color pigment = Mix(accent, Hot, .14f + .22f * intensity);
                     pigment.a = Mathf.Clamp01((.52f + .36f * intensity) * trailGain);
@@ -671,7 +694,7 @@ namespace DollFight
                         {
                             shape = AnimeParticleShape.Ribbon, position = subPos, ribbonStart = subPrev,
                             ribbonStartTangent = subPrevTan, ribbonSampleTime = subDt,
-                            size = baseWidth, life = .165f, color = pigment, age = subAge
+                            size = baseWidth, life = trailLife, color = pigment, age = subAge
                         });
                         if (intensity > .42f)
                         {
@@ -679,7 +702,7 @@ namespace DollFight
                             {
                                 shape = AnimeParticleShape.Ribbon, position = subPos, ribbonStart = subPrev,
                                 ribbonStartTangent = subPrevTan, ribbonSampleTime = subDt,
-                                size = baseWidth * .38f, life = .115f, color = coreColor, age = subAge
+                                size = baseWidth * .38f, life = trailLife * .78f, color = coreColor, age = subAge
                             });
                         }
                         subPrevTan = subPos - subPrev;
@@ -721,52 +744,78 @@ namespace DollFight
             return (2 * t3 - 3 * t2 + 1) * p0 + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * p1 + (t3 - t2) * m1;
         }
 
+        // Arm on lift and release on contact, even when many frames separate the two thresholds.
+        struct Landing
+        {
+            float previous, descent, peak;
+
+            public float Step(float clearance, float dt)
+            {
+                if (!float.IsFinite(clearance) || dt <= 0f)
+                {
+                    this = default;
+                    return 0f;
+                }
+                peak = Mathf.Max(peak, clearance);
+                // Retain the approach speed briefly as IK eases the last centimetres of a landing.
+                descent = Mathf.Max(descent * Mathf.Exp(-dt * 10f), (previous - clearance) / dt);
+                previous = clearance;
+                if (clearance > .025f) return 0f;
+                float result = peak >= .075f && descent >= .48f
+                    ? Mathf.Clamp01(.2f + .8f * peak + .16f * descent) : 0f;
+                peak = descent = 0f;
+                return result;
+            }
+        }
+
+        void ClearLandings()
+        {
+            Array.Clear(landings, 0, landings.Length);
+            Array.Clear(pulseCooldown, 0, pulseCooldown.Length);
+        }
+
         void FootDust(bool active, float dt)
         {
+            float gain = feedback != null ? Mathf.Clamp(feedback.intensity, 0f, 1.5f) : 1f;
+            if (!active || gain <= 0 || art == null || !art.isActiveAndEnabled || dt <= 0)
+            {
+                ClearLandings();
+                return;
+            }
             Color dust = stage == "dohyo" ? new Color(.95f,.67f,.37f,.62f) :
                 stage == "underground" ? new Color(.53f,.80f,1f,.48f) : stage == "cloud" ? new Color(1f, .97f, .92f, .5f) : stage == "saint-maurice" ? new Color(.86f, .8f, .7f, .42f) :
                 new Color(.66f, .67f, .7f, .42f);
             for (int p = 0; p < 2; p++)
+            {
+                pulseCooldown[p] = Mathf.Max(0f, pulseCooldown[p] - dt);
                 for (int f = 0; f < 2; f++)
                 {
-                    var foot = demo.Actors[p].Bones[f == 0 ? 13 : 17];
-                    if (foot == null) continue;
-                    float height = foot.position.y - .07f;
-                    float previous = footHeight[p, f];
-                    bool known = footKnown[p, f];
-                    footHeight[p, f] = height; footKnown[p, f] = true;
-                    if (!active || !known || dt <= 0) continue;
-                    float speed = (height - previous) / dt;
-                    if (previous > .07f && height <= .035f && speed < -.55f)
+                    Vector3 at = art.SoleCentre(p, f);
+                    float power = landings[p, f].Step(at.y, dt);
+                    if (power <= 0f) continue;
+                    at.y = .035f;
+                    int puffs = Mathf.RoundToInt(4f + 8f * power * gain);
+                    Color tint = dust;
+                    tint.a *= gain * (.45f + .55f * power);
+                    float scale = .55f + .45f * power;
+                    for (int i = 0; i < puffs; i++)
                     {
-                        Vector3 at = new Vector3(foot.position.x, .03f, foot.position.z);
-                        if (stage == "underground")
-                        {
-                            for (int i=0;i<10;i++)
-                            {
-                                float a=i*.6283185f+ambient.Range(-.24f,.24f);
-                                var spray=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*ambient.Range(.42f,1.36f);
-                                ambient.Emit(new AnimeParticle { shape=AnimeParticleShape.Puff, position=at+spray*.03f,
-                                    velocity=spray+Vector3.up*ambient.Range(.53f,1.42f), color=dust,
-                                    size=.024f, endSize=.008f, life=.20f, gravity=6.5f, drag=1.1f });
-                            }
-                            continue;
-                        }
-                        int puffs = 7;
-                        for (int i = 0; i < puffs; i++)
-                        {
-                            float a = i * (6.2832f / puffs) + ambient.Range(-.3f, .3f);
-                            Vector3 out_ = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                            ambient.Emit(new AnimeParticle { shape = AnimeParticleShape.Puff, position = at + out_ * .05f,
-                                velocity = out_ * ambient.Range(.5f, 1.1f) + Vector3.up * ambient.Range(.08f, .25f), color = dust,
-                                size = ambient.Range(.035f, .05f), endSize = ambient.Range(.11f, .16f), life = ambient.Range(.45f, .7f), drag = 4.5f });
-                        }
-                        ambient.Emit(new AnimeParticle { shape = AnimeParticleShape.Shard, position = at + Vector3.up * .03f,
-                            color = Hdr(PlayerColor(p), 1.2f), size = .05f, endSize = 0, life = .22f });
-                        if (previous > .16f || speed < -1.4f)
-                            art?.GroundImpact(at, PlayerColor(p), Mathf.Clamp01(Mathf.Max(previous * 2.2f, -speed * .32f)));
+                        float a = i * (2f * Mathf.PI / puffs) + ambient.Range(-.22f, .22f);
+                        Vector3 outward = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                        ambient.Emit(new AnimeParticle { shape = AnimeParticleShape.Puff,
+                            position = at + outward * .055f, color = tint,
+                            velocity = (outward * ambient.Range(.75f, 1.85f) + Vector3.up * ambient.Range(.15f, .55f)) * scale,
+                            size = .055f * scale, endSize = ambient.Range(.15f, .25f) * scale, fadeIn = .018f,
+                            life = ambient.Range(.38f, .62f), drag = 4f, spin = ambient.Range(-1.5f, 1.5f), turbulence = .24f });
+                    }
+                    // Both shoes can land on different frames of the same jump.
+                    if (power >= .65f && pulseCooldown[p] <= 0f)
+                    {
+                        art.GroundImpact(at, PlayerColor(p), power);
+                        pulseCooldown[p] = .14f;
                     }
                 }
+            }
         }
 
         void Finish(DuelFrame frame)
@@ -785,12 +834,11 @@ namespace DollFight
                         if (winner == p) continue;
                         Vector3 chest = demo.Actors[p].Bones[2].position;
                         Color accent = winner >= 0 ? PlayerColor(winner) : Gold;
-                        StrikeBurst(chest, (chest - demo.Actors[1 - p].Bones[0].position).normalized, accent, 2.1f, 1.2f, true);
+                        StrikeBurst(chest, (chest - demo.Actors[1 - p].Bones[0].position).normalized, accent, 2.1f, 1.2f);
                         for (int i = 0; i < 3; i++)
                             impacts.Emit(new AnimeParticle { shape = AnimeParticleShape.Ring, position = chest, color = Hdr(i == 1 ? Hot : accent, 1.5f),
                                 size = .05f, endSize = 1.2f + i * .55f, life = .5f + i * .12f });
                     }
-                    screen?.Kick(.6f, .22f, .012f, .08f, .7f);
                 }
             }
         }

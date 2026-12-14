@@ -64,7 +64,7 @@ namespace DollFight.Tests
             var build=assembly.GetType("DollFight.DuelArenaScenery",true).GetMethod("Belfry",
                 System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
             build.Invoke(null,new object[]{builder,scan});
-            var mesh=(Mesh)meshType.GetMethod("Bake").Invoke(builder,new object[]{"belfry contact audit"});
+            var mesh=(Mesh)meshType.GetMethod("Bake").Invoke(builder,new object[]{"belfry contact audit",true});
             var fixture=new GameObject("Floor audit");
             try
             {

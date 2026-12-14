@@ -45,7 +45,7 @@ namespace DollFight
         {
             Vector3 hip=a[0].position-origin;
             Vector3 legA=a[14].position-origin,legB=a[18].position-origin;
-            Vector3 side=camera.transform.right, up=camera.transform.up, depth=camera.transform.forward;
+            Vector3 side=billboardRight, up=billboardUp, depth=viewForward;
             float opening=Gate(28,32,48,54,f);
             for(int i=0;i<3;i++)
             {
@@ -79,7 +79,7 @@ namespace DollFight
         {
             Vector3 head=a[4].position-origin,right=a[10].position-origin, rival=b[2].position-origin;
             Vector3 pair=(a[0].position+b[0].position)*.5f-origin;
-            Vector3 x=camera.transform.right,y=camera.transform.up,z=camera.transform.forward;
+            Vector3 x=billboardRight,y=billboardUp,z=viewForward;
             float opening=Gate(38,46,68,73,f);
             Vector3 halo=Vector3.Lerp(head,a[7].position-origin,Ramp(49,59,f)*.49f)+z*.19f;
             for(int i=0;i<3;i++)

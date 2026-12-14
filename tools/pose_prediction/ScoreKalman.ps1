@@ -4,7 +4,10 @@ param(
     [string] $UnityCoreModule = $env:UNITY_CORE_MODULE,
     [string] $Model,
     [switch] $Benchmark,
-    [switch] $Integrated
+    [switch] $Integrated,
+    [switch] $AllHorizons,
+    [switch] $RawV2,
+    [switch] $Stream
 )
 $ErrorActionPreference = 'Stop'
 if (-not $UnityCoreModule) {
@@ -27,5 +30,8 @@ if ($Integrated) {
     if (-not $Model) { throw '-Integrated requires -Model.' }
     $scoreArguments += '--integrated'
 }
+if ($AllHorizons) { $scoreArguments += '--all-horizons' }
+if ($Stream) { $scoreArguments += '--stream' }
+if ($RawV2) { $scoreArguments += '--raw-v2' }
 dotnet run --project $project --configuration Release "-p:UnityCoreModule=$modulePath" -- @scoreArguments
 exit $LASTEXITCODE

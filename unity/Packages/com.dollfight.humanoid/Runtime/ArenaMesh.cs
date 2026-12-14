@@ -95,14 +95,14 @@ namespace DollFight
                 Tube(p,q,thickness,thickness,color,finish,6);p=q;
             }
         }
-        public Mesh Bake(string name)
+        public Mesh Bake(string name, bool keepReadable)
         {
             var mesh=new Mesh {name=name};
             if(positions.Count>65535) mesh.indexFormat=IndexFormat.UInt32;
             mesh.SetVertices(positions);mesh.SetNormals(normals);mesh.SetColors(colors);mesh.SetUVs(1,types);
             mesh.SetTriangles(triangles,0);mesh.RecalculateBounds();
             mesh.bounds=new Bounds(mesh.bounds.center,mesh.bounds.size+Vector3.one*.55f);
-            mesh.UploadMeshData(true);
+            mesh.UploadMeshData(!keepReadable);
             return mesh;
         }
     }

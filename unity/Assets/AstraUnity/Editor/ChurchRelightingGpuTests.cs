@@ -193,6 +193,21 @@ namespace AstraUnity.Editor
                     Assert.That(shaded[3].rg >> 16, Is.LessThan(rest[3].rg >> 16), "Projected torso on the dark side");
                     Assert.That(shaded[4], Is.EqualTo(rest[4]), "Opposite side of stance");
 
+                    // Isolate one sole at sample 4, outside the torso shadow. Compensate for the
+                    // light direction so each height samples the centre of the same footprint.
+                    float SoleOpacity(float gap)
+                    {
+                        var feet = new Vector4[4];
+                        feet[0] = new Vector4(-.48f, 0, 0, .23f);
+                        feet[1] = new Vector4(.48f - probe[3].x * gap, gap, -probe[3].y * gap, .23f);
+                        scan.SetContactShadows(atlas, feet, new[] { new Vector4(0, 1.3f, 0, .34f), Vector4.zero });
+                        float red = Mathf.HalfToFloat((ushort)(ReadView(scan, camera)[4].rg >> 16));
+                        return 1f - red / Mathf.HalfToFloat((ushort)(rest[4].rg >> 16));
+                    }
+                    Assert.That(SoleOpacity(0f), Is.EqualTo(.46f).Within(.003f), "Grounded shoe");
+                    Assert.That(SoleOpacity(.09f), Is.EqualTo(.115f).Within(.003f), "Half-height fade");
+                    Assert.That(SoleOpacity(.18f), Is.EqualTo(0f).Within(.001f), "Raised shoe");
+
                     actors[0].transform.position += Vector3.right * .48f;
                     Tick();
                     Assert.That(ReadView(scan, camera)[4].rg >> 16, Is.LessThan(rest[4].rg >> 16), "Moving sole");

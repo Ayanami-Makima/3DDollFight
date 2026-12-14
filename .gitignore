@@ -129,6 +129,7 @@ tools/gemini_tracking/__pycache__/
 !integrations/astra-unity-bridge/build/**
 !outputs/
 !outputs/**
+/outputs/*/Library/AstraLiveStatus*.txt
 !unity/Assets/StreamingAssets/DollFight/
 !unity/Assets/StreamingAssets/DollFight/**
 !unity/Assets/StreamingAssets/DollFight.meta
@@ -138,3 +139,6 @@ tools/gemini_tracking/__pycache__/
 !astra-color-SMOKE.png
 !tools/hand_tracking/P*-joints.csv
 !tools/hand_tracking/P*-trace.csv
+
+# Local standalone build used by the top-level launcher.
+/Game/

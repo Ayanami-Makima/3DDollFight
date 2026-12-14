@@ -1,4 +1,4 @@
-"""Train Context-Gated Equivariant DCT-Manifold-siMLPe on CMU and benchmark Astra recordings."""
+"""Shared pose primitives and historical V1 reproduction. Use train_v2.py for new weights."""
 
 import argparse
 import csv
@@ -78,12 +78,12 @@ RESIDUAL_CAP = np.float32(0.30)
 LEGACY_INPUT, LEGACY_HIDDEN, LEGACY_OUTPUT = 8 * (19 * 4 + 1), 16, 2 * 19 * 3
 
 
-def _build_dct_basis():
-    basis = np.zeros((DCT_MODES, FRAMES), dtype=np.float32)
+def _build_dct_basis(frames=FRAMES):
+    basis = np.zeros((DCT_MODES, frames), dtype=np.float32)
     for k in range(DCT_MODES):
-        weight = np.sqrt(1.0 / FRAMES) if k == 0 else np.sqrt(2.0 / FRAMES)
-        for t in range(FRAMES):
-            basis[k, t] = np.float32(weight * np.cos(np.pi * (2 * t + 1) * k / (2.0 * FRAMES)))
+        weight = np.sqrt(1.0 / frames) if k == 0 else np.sqrt(2.0 / frames)
+        for t in range(frames):
+            basis[k, t] = np.float32(weight * np.cos(np.pi * (2 * t + 1) * k / (2.0 * frames)))
     return basis
 
 
@@ -110,7 +110,7 @@ def _to_body(vec, ux, uz):
     v = np.asarray(vec, dtype=np.float32)
     vx = v[..., 0].astype(np.float64)
     vz = v[..., 2].astype(np.float64)
-    ux64, uz64 = np.float64(ux), np.float64(uz)
+    ux64, uz64 = np.asarray(ux, dtype=np.float64), np.asarray(uz, dtype=np.float64)
     out = np.empty_like(v, dtype=np.float32)
     out[..., 0] = (vx * ux64 + vz * uz64).astype(np.float32)
     out[..., 1] = v[..., 1]
@@ -122,7 +122,7 @@ def _from_body(vec, ux, uz):
     v = np.asarray(vec, dtype=np.float32)
     vx = v[..., 0].astype(np.float64)
     vz = v[..., 2].astype(np.float64)
-    ux64, uz64 = np.float64(ux), np.float64(uz)
+    ux64, uz64 = np.asarray(ux, dtype=np.float64), np.asarray(uz, dtype=np.float64)
     out = np.empty_like(v, dtype=np.float32)
     out[..., 0] = (vx * ux64 - vz * uz64).astype(np.float32)
     out[..., 1] = v[..., 1]
@@ -145,7 +145,7 @@ def legacy_features(points, stamps):
     return inputs.ravel().astype(np.float32), last
 
 
-def manifold_features(points, stamps):
+def manifold_features(points, stamps, *, trajectories=False):
     """Extract equivariant motion & context tensors matching PoseResidualMlp.cs in float32."""
     pts = np.asarray(points, dtype=np.float64)
     finite_joint = np.isfinite(pts).all(axis=2)
@@ -403,6 +403,8 @@ def manifold_features(points, stamps):
         "ux": ux,
         "uz": uz,
     }
+    if trajectories:
+        meta.update(body=body_carried, visible=vis)
     return mot, ctx, meta
 
 
@@ -467,7 +469,12 @@ def manifold_predict_single(points, stamps, weights):
 def manifold_predict_batch(mot_batch, ctx_batch, metas, weights):
     """Vectorized batch inference matching manifold_predict_single across N windows."""
     raw = equivariant_raw_forward(mot_batch, ctx_batch, weights)
-    n = len(mot_batch)
+    return reconstruct(raw, metas)
+
+
+def reconstruct(raw, metas, confidence=None, bone_filter=None):
+    """Project local residuals and compose camera-space poses for any horizon count."""
+    n, horizons = raw.shape[:2]
     anchor = metas["anchor"]
     bone_len = metas["bone_len"]
     ever_seen = metas["ever_seen"]
@@ -481,31 +488,30 @@ def manifold_predict_batch(mot_batch, ctx_batch, metas, weights):
     g = obs_gate[:, None, :, None]
     u = np.tanh((raw / RESIDUAL_CAP).astype(np.float64)).astype(np.float32)
     res = np.where(g > np.float32(0.0), RESIDUAL_CAP * u * g, np.float32(0.0)).astype(np.float32)
+    if confidence is not None:
+        res *= confidence
     res[:, :, ROOT_JOINT] = np.float32(0.0)
 
     b_new = (b_anc[:, None] + res).astype(np.float32)
     proj_mask = (bone_len > np.float32(0.015)) & ever_seen & ever_seen[:, PARENT_SAFE]
     proj_mask[:, ROOT_JOINT] = False
 
-    norms = _norm3(b_new)
-    valid_proj = proj_mask[:, None, :] & (norms > np.float32(1e-6))
-    len_b = bone_len[:, None, :]
-    lo = np.float32(0.95) * len_b
-    hi = np.float32(1.05) * len_b
-    clamped_len = np.clip(norms, lo, hi).astype(np.float32)
-    target_len = np.where(~vis_last[:, None, :], len_b, clamped_len).astype(np.float32)
-    scale = np.where(
-        valid_proj,
-        (target_len / np.maximum(norms, np.float32(1e-6))).astype(np.float32),
-        np.float32(1.0),
-    )
-    b_tilde = b_new * scale[..., None]
-    b_tilde[:, :, ROOT_JOINT] = np.float32(0.0)
-
-    pred_body = np.zeros((n, OUT_HORIZONS, JOINTS, 3), dtype=np.float32)
+    if bone_filter is not None:
+        b_new, hold, strength = bone_filter(b_new)
+    pred_body = np.zeros((n, horizons, JOINTS, 3), dtype=np.float32)
     for j in ROOT_FIRST[1:]:
         p = PARENT[j]
-        pred_body[:, :, j] = pred_body[:, :, p] + b_tilde[:, :, j]
+        parent = pred_body[:, :, p]
+        bone = b_new[:, :, j]
+        if bone_filter is not None:
+            # Retreat towards the last observation in pelvis space. Project AFTER
+            # subtracting the predicted parent so that the constraint still holds.
+            bone = bone + (hold[:, None, j] - parent - bone) * strength[:, None, j, None]
+        norm = _norm3(bone)
+        length = bone_len[:, None, j]
+        target = np.where(vis_last[:, None, j], np.clip(norm, 0.95 * length, 1.05 * length), length)
+        scale = np.where(proj_mask[:, None, j] & (norm > 1e-6), target / np.maximum(norm, 1e-6), 1)
+        pred_body[:, :, j] = parent + bone * scale[..., None]
 
     vx = pred_body[..., 0].astype(np.float64)
     vz = pred_body[..., 2].astype(np.float64)
@@ -551,7 +557,11 @@ def _stack_metas(meta_list):
 
 
 def cmu_windows():
-    """Build zero-leakage CMU train/validation splits with structured-light RGB-D noise."""
+    """Reproduce the frozen V1 simulator, including its original world-space depth offset.
+
+    Only used when reproducing the historical baseline. New training uses
+    training_data.cmu_samples, with anchor placement and per-joint depth noise.
+    """
     manifold_splits = {key: ([], [], [], [], []) for key in ("train", "validation")}
     legacy_splits = {key: ([], []) for key in ("train", "validation")}
     clips = {key: [] for key in manifold_splits}
@@ -708,6 +718,11 @@ def train_legacy(splits):
     return best
 
 
+def validation_mpjpe(err, weights):
+    """Average over all scored joints AND horizons, with masked joint weighting."""
+    return float(np.average(err, weights=np.broadcast_to(weights, err.shape)))
+
+
 def train(splits):
     """Train Equivariant DCT-Manifold-siMLPe end-to-end through Riemannian S^2 bone projection."""
     rng = np.random.default_rng(2026)
@@ -826,7 +841,7 @@ def train(splits):
 
         val_pred = manifold_predict_batch(va_mot, va_ctx, va_meta, weights)
         val_err = np.linalg.norm(val_pred - va_y_cam, axis=-1)
-        loss = float((val_err * val_weights).sum() / val_weights.sum())
+        loss = validation_mpjpe(val_err, val_weights)
         if loss < best_loss:
             best_loss, best_epoch = loss, epoch
             best = [w.copy() for w in weights]
@@ -872,8 +887,8 @@ def astra_windows():
             yield from _windows_from_series(path.stem[:2], series)
 
 
-def dual_capture_windows(capture_path):
-    """Extract evaluation windows from a dual-camera body-frames.jsonl.gz or .zip capture."""
+def dual_capture_series(capture_path):
+    """Read separate camera/person time series from a body-frames.jsonl.gz or .zip."""
     people = {}
 
     def _consume(lines):
@@ -916,6 +931,11 @@ def dual_capture_windows(capture_path):
             _consume(stream)
 
     for (cam, _body_id), series in sorted(people.items()):
+        yield cam, series
+
+
+def dual_capture_windows(capture_path):
+    for cam, series in dual_capture_series(capture_path):
         yield from _windows_from_series(cam, series)
 
 
@@ -1027,28 +1047,56 @@ def score_recording_windows(windows, estimates):
     return report
 
 
-def named_occlusion():
+def occlusion_frames(seed, noise_mm, *, fast=False):
+    """Return the same SDK observations and clean labels for windows and continuous replay."""
     from dollfight.pipeline import load_clip, make_run
 
-    config = {"source": "occlusion", "seed": 42, "noise_mm": 5, "dropout": 0}
-    run = make_run(config)
-    truth = sdk_order(load_clip("occlusion")["points"])
-    raw = np.array(
-        [
-            [xyz if xyz is not None else [np.nan] * 3 for xyz in frame["raw"]]
-            for frame in run["frames"]
-        ]
-    )
+    config = {"source": "occlusion", "seed": seed, "noise_mm": noise_mm, "dropout": 0}
+    clip = load_clip("occlusion")
+    truth = sdk_order(clip["points"])
+    fps = clip["fps"]
+    stamps = np.arange(len(truth)) / fps
+    if fast:
+        # Reproduce only make_run's observation stage for noise sweeps. Round
+        # exactly as the raw frame serializer does, before changing joint order.
+        clean = clip["points"]
+        sigma = np.clip(float(noise_mm), 0, 80) / 1000
+        noisy = clean + np.random.default_rng(seed).normal(0, sigma, clean.shape)
+        raw = np.fromiter((round(float(x), 5) for x in noisy.flat), dtype=float).reshape(
+            clean.shape
+        )
+        raw[(stamps > 1.5) & (stamps < 2.1), 6:8] = np.nan
+        raw[(stamps > 8.8) & (stamps < 9.1), 16:18] = np.nan
+    else:
+        run = make_run(config)
+        raw = np.array(
+            [
+                [xyz if xyz is not None else [np.nan] * 3 for xyz in frame["raw"]]
+                for frame in run["frames"]
+            ]
+        )
     observed = sdk_order(raw)
     observed[:, :, 2] += 2.5  # Place the synthetic actor in SDK camera space.
+    return observed, truth, stamps, {"config": config, "fps": fps}
+
+
+def occlusion_masks(observed):
+    """Ignore the pelvis and the two hand centres synthesized by sdk_order."""
     visible = np.isfinite(observed).all(-1)
-    stamps = np.arange(len(truth)) / run["fps"]
-    last_seen = np.maximum.accumulate(np.where(visible, np.arange(len(truth))[:, None], -1), axis=0)
+    last_seen = np.maximum.accumulate(
+        np.where(visible, np.arange(len(observed))[:, None], -1), axis=0
+    )
     physical = np.ones(19, dtype=bool)
     physical[[4, 7, ROOT_JOINT]] = False
+    return ~visible & physical, last_seen, physical
+
+
+def named_occlusion(seed=42, noise_mm=5, *, fast=False):
+    observed, truth, stamps, info = occlusion_frames(seed, noise_mm, fast=fast)
+    hidden_joints, last_seen, physical = occlusion_masks(observed)
     windows, masked, expired = [], [], []
     for anchor in range(7, len(truth) - max(HORIZONS)):
-        missing = ~visible[anchor] & physical
+        missing = hidden_joints[anchor]
         if not missing.any():
             continue
         future = anchor + HORIZONS
@@ -1057,8 +1105,8 @@ def named_occlusion():
         windows.append(
             ("occlusion", observed[history], stamps[history], target, np.where(missing)[0])
         )
-        hidden = missing & ~visible[future]
-        age = (future[:, None] - last_seen[anchor]) / run["fps"]
+        hidden = missing & hidden_joints[future]
+        age = (future[:, None] - last_seen[anchor]) / info["fps"]
         masked.append(hidden)
         expired.append(hidden & (age > 0.18))
     masks = {
@@ -1066,7 +1114,7 @@ def named_occlusion():
         "masked_at_anchor_and_target": np.array(masked),
         "masked_beyond_180ms": np.array(expired),
     }
-    return windows, masks, {"config": config, "fps": run["fps"], "windows": len(windows)}
+    return windows, masks, {**info, "windows": len(windows)}
 
 
 def occlusion_metrics(windows, masks, estimates):
@@ -1101,9 +1149,9 @@ def occlusion_metrics(windows, masks, estimates):
     return report
 
 
-def main():
+def reproduce_v1():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "outputs/pose-prediction")
+    parser.add_argument("--output", type=Path, default=ROOT / ".scratch/pose-v1-reproduction")
     parser.add_argument(
         "--dual-capture",
         type=Path,
@@ -1155,9 +1203,6 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     raw_weights = b"".join(w.astype("<f4").tobytes() for w in weights)
     (args.output / "pose-mlp.bin").write_bytes(raw_weights)
-    unity_weights = ROOT / "unity/Assets/Resources/DollFight/PosePrediction/pose-mlp.bytes"
-    if unity_weights.parent.exists():
-        unity_weights.write_bytes(raw_weights)
 
     first_mot, first_ctx, first_meta = manifold_features(windows[0][1], windows[0][2])
     first_bm = first_mot[None]
@@ -1193,4 +1238,14 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    if "--reproduce-v1" in sys.argv:
+        sys.argv.remove("--reproduce-v1")
+        reproduce_v1()
+    else:
+        if __package__:
+            from .benchmark_v2 import main
+        else:
+            from benchmark_v2 import main
+        main()

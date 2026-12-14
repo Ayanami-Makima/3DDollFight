@@ -1,10 +1,16 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if not exist "outputs\arcade-select\DollFight.exe" (
+set "player=outputs\arcade-select\DollFight.exe"
+if exist "Game\DollFight.exe" set "player=Game\DollFight.exe"
+if not exist "%player%" (
     echo No local Unity build yet. Open Start-Unity.cmd and build with:
     echo DollFight - Build Windows Demo
     pause
     exit /b 1
 )
-start "DollFight Unity" "outputs\arcade-select\DollFight.exe" -dollfightDualCamera -force-d3d12 -screen-width 1440 -screen-height 900 -screen-fullscreen 0 %*
+if exist "DollFight.exe" (
+    start "" "DollFight.exe" %*
+) else (
+    start "" "%player%" -dollfightDualCamera -force-d3d11 -screen-fullscreen 1 -window-mode borderless %*
+)

@@ -86,7 +86,7 @@ namespace DollFight
             Vector2 target = new Vector2(DeadZone(sensorStep.x, .35f), DeadZone(sensorStep.y, .55f) * gain);
             if (Cover != null) target.x *= 3; // A station sidestep must clear a scan pillar.
             float oldAdvance = Mathf.Max(0, steps[player].y);
-            steps[player] = Vector2.Lerp(steps[player], target, 1f - Mathf.Exp(-dt / .065f));
+            steps[player] = Vector2.Lerp(steps[player], target, 1f - Mathf.Exp(-dt / .040f));
             // After winning ground, the attacker can bring their feet back to the camera
             // centre, then take another step. Each metre claimed must first be earned by
             // knockback and physically recovered. A held lean cannot walk down the stage.

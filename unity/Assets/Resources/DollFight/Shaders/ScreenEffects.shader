@@ -12,6 +12,7 @@ Shader "DollFight/ScreenEffects"
     UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
     float _FocusDepth;
     float4 _ImpactTint;
+    float4 _GuardBreak;         // xy viewport contact, z phase, w strength
     float4 _Shockwave;          // xy viewport impact centre, z normalized progress (-1 off), w strength
     float4 _Threshold;          // x threshold, y knee, z clamp
     float _BloomIntensity, _Saturation, _Contrast, _Vignette, _Flash, _Aberration, _Radial, _ImpactFrame, _AmbientOcclusion;
@@ -70,7 +71,7 @@ Shader "DollFight/ScreenEffects"
         float shockWaveDispersion = 0;
         if (_Shockwave.z >= 0 && _Shockwave.w > .001)
         {
-            float2 toPixel = (uv - _Shockwave.xy) * float2(aspect, 1.0);
+            float2 toPixel = (uv - DepthUV(_Shockwave.xy)) * float2(aspect, 1.0);
             float dist = length(toPixel);
             float radius = lerp(.02, .56, sqrt(_Shockwave.z));
             float width = lerp(.045, .095, _Shockwave.z);
@@ -93,7 +94,7 @@ Shader "DollFight/ScreenEffects"
         float radial = _Radial;
         if (radial > .0005)
         {
-            float2 radialOrigin = _Shockwave.z >= 0 ? _Shockwave.xy : float2(.5, .5);
+            float2 radialOrigin = _Shockwave.z >= 0 ? DepthUV(_Shockwave.xy) : float2(.5, .5);
             float2 radialVec = uv - radialOrigin;
             col = 0;
             [unroll] for (int k = 0; k < 8; k++)
@@ -105,14 +106,15 @@ Shader "DollFight/ScreenEffects"
         }
         else
         {
-            float blur = validDepth ? smoothstep(3.4, 9.8, centerDepth - _FocusDepth) : 0;
+            // Keep the entire exchange sharp, including hands and feet extended away from the lens.
+            float blur = validDepth ? smoothstep(1.55, 5.8, centerDepth - _FocusDepth) : 0;
             col = tex2D(_MainTex, uv).rgb;
             if (blur > .01)
             {
                 // 8-tap golden-angle Vogel disk depth-aware bokeh eliminates boxy 4-tap artifacts.
                 half3 acc = col;
                 float weightSum = 1.0;
-                float2 radiusUV = abs(_MainTex_TexelSize.xy) * (3.6 * blur);
+                float2 radiusUV = abs(_MainTex_TexelSize.xy) * (clamp(_MainTex_TexelSize.w / 360.0, 1.6, 4.0) * blur);
                 float baseAngle = pixelNoise * 6.2831853;
                 [unroll] for (int k = 0; k < 8; k++)
                 {
@@ -123,7 +125,7 @@ Shader "DollFight/ScreenEffects"
                     float2 sampleUV = uv + float2(c, s) * (r * radiusUV);
                     float sampleRaw = SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, DepthUV(sampleUV));
                     float sampleDepth = (sampleRaw > 1e-5 && sampleRaw < .99999) ? LinearEyeDepth(sampleRaw) : centerDepth;
-                    float w = smoothstep(2.4, 6.5, sampleDepth - _FocusDepth);
+                    float w = smoothstep(1.55, 3.75, sampleDepth - _FocusDepth);
                     acc += tex2D(_MainTex, sampleUV).rgb * w;
                     weightSum += w;
                 }
@@ -177,10 +179,20 @@ Shader "DollFight/ScreenEffects"
         float3 display = LinearToGammaSpace(col);
         float noise = frac(52.9829189 * frac(dot(floor(i.pos.xy) + floor(_Time.y * 60), float2(.06711056,.00583715))));
         col = GammaToLinearSpace(saturate(display + (noise - .5) * .004));
+        if (_GuardBreak.w > 0)
+        {
+            float2 p = (uv - DepthUV(_GuardBreak.xy)) * float2(aspect, 1.0);
+            float radius = lerp(.17, .30, _GuardBreak.z);
+            half mask = (1.0 - smoothstep(.02, radius, length(p))) * _GuardBreak.w;
+            half luma = dot(col, half3(.2126, .7152, .0722));
+            half3 amber = lerp(half3(.28,.042,.012), half3(1,.77,.24), saturate(luma * 2.6));
+            col = lerp(col, amber, mask * .76);
+        }
         if (_ImpactFrame > .5)
         {
+            half3 scene = col;
             half impactLum = dot(col, half3(.2126, .7152, .0722));
-            float2 hitVec = (uv - _Shockwave.xy) * float2(aspect, 1.0);
+            float2 hitVec = (uv - DepthUV(_Shockwave.xy)) * float2(aspect, 1.0);
             float hitAngle = atan2(hitVec.y, hitVec.x);
             float speedLines = pow(saturate(.5 + .5 * sin(hitAngle * 38.0 + _ImpactFrame * 7.0)), 6.0) * smoothstep(.08, .48, length(hitVec));
             half paper = smoothstep(.21 - speedLines * .08, .36, impactLum);
@@ -190,6 +202,7 @@ Shader "DollFight/ScreenEffects"
             half3 delta=tex2D(_MainTex,uv+offset).rgb-tex2D(_MainTex,uv-offset).rgb;
             half edge=smoothstep(.11,.44,abs(dot(delta,half3(.2126,.7152,.0722)))) + speedLines * .28;
             col=lerp(col,_ImpactTint.rgb,saturate(edge)*(_ImpactFrame>1.5?.92:.54));
+            col = lerp(scene, col, _ImpactTint.a);
         }
         else col = lerp(col, _FlashColor.rgb, saturate(_Flash));
         return float4(col, 1);

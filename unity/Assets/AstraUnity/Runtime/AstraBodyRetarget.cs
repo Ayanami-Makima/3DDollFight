@@ -22,7 +22,11 @@ namespace AstraUnity
         Quaternion alignFromPelvisRef, alignFromChestRef, alignToRef;
         const float VisualAlignDuration = .35f;
         const float MaxTorsoDegreesPerSecond = 540f;
-        Vector3 headReference;
+        // In the avatar frame +pitch is chin down, +roll is left ear down.
+        const float MaxLookUp = 12f, MaxLookDown = 26f, MaxHeadRoll = 20f;
+        float headPitchBaseline, headRollBaseline, visualPitchBaseline;
+        float visualPitchWeight, lastVisualPitch;
+        Vector3 previousHeadAxis;
         float legScale = 1f;
 
         struct RotationOneEuro
@@ -287,8 +291,7 @@ namespace AstraUnity
             if (hasVisualOrientation || !tPose || !TorsoFrame(body, false, out chestReference)) chestReference = neutral;
             pelvisDelta = chestDelta = Quaternion.identity;
             pelvisFlipCount = chestFlipCount = 0;
-            if (!tPose || !Direction(body, (int)JointType.Neck, (int)JointType.Head, out headReference))
-                headReference = Vector3.up;
+            BindHead(body);
             // SDK deltas are relative to the person's calibration pose. Only
             // the T-pose shares the avatar's imported rotation reference.
             hasHeadOrientation = tPose && JointFrame(body, JointType.Head, out headOrientationBind);
@@ -480,7 +483,7 @@ namespace AstraUnity
             Drive(1, Quaternion.Slerp(pelvisDelta, chestDelta, upperChest ? .25f : .25f / .60f));
             Drive(2, Quaternion.Slerp(pelvisDelta, chestDelta, upperChest ? .60f : 1f));
             Drive(UpperChest, chestDelta);
-            PoseHead(body);
+            PoseHead(body, deltaTime);
 
             float maxArmRoll = ArmRollDegreesPerSecond * Mathf.Clamp(deltaTime, 0f, .05f);
             for (int i = 0; i < limbs.Length; i++) PoseLimb(body, i, now, maxArmRoll);
@@ -490,8 +493,12 @@ namespace AstraUnity
             {
                 var bone = liveBones[i];
                 if (bone == null) continue;
-                bone.localRotation = rotations[i].Filter(bone.localRotation, restingHz, deltaTime);
+                // Give leg segments a faster resting cutoff so subtle 5-15 degree step
+                // initiations and foot lifts do not lag behind the depth filter.
+                float boneHz = (i >= 11 && i <= 16) ? restingHz * 1.85f : restingHz;
+                bone.localRotation = rotations[i].Filter(bone.localRotation, boneHz, deltaTime);
             }
+            LimitFilteredHead();
         }
 
         void Drive(int slot, Quaternion delta)
@@ -499,30 +506,137 @@ namespace AstraUnity
             if (liveBones[slot] != null) liveBones[slot].rotation = liveFacing * delta * liveBind[slot];
         }
 
-        void PoseHead(SkeletonBody body)
+        // Decompose the measured up axis in a yaw-only frame. With the order
+        // yaw * pitch * roll, roll cannot change the elevation of the face.
+        void HeadAngles(Vector3 axis, Quaternion heading, out float pitch, out float roll)
         {
-            Vector3 axis = chestDelta * headReference;
-            if (!Direction(body, (int)JointType.Neck, (int)JointType.Head, out var current)) current = axis;
-            Quaternion swing = Quaternion.FromToRotation(axis, current);
-            float swingAngle = Quaternion.Angle(Quaternion.identity, swing);
-            if (swingAngle > 45f) swing = Quaternion.Slerp(Quaternion.identity, swing, 45f / swingAngle);
-            Quaternion fullSwing = swing * chestDelta;
-            float twist = 0f;
-            if (hasVisualOrientation)
-                twist = Mathf.Clamp(Mathf.DeltaAngle(visualChestYaw, visualHeadYaw), -75f, 75f);
-            else if (hasHeadOrientation && JointFrame(body, JointType.Head, out var head))
+            Vector3 local = Quaternion.Inverse(heading) * axis;
+            pitch = Mathf.Atan2(Vector3.Dot(local, modelDepth), local.y) * Mathf.Rad2Deg;
+            roll = -Mathf.Asin(Mathf.Clamp(Vector3.Dot(local, modelRight), -1f, 1f)) * Mathf.Rad2Deg;
+        }
+
+        // Only yaw can be held through a long occlusion. A stale facial angle
+        // would keep overriding new nods long after the face disappeared.
+        HandFrame FreshFace
+        {
+            get
             {
-                Quaternion residual = head * Quaternion.Inverse(headOrientationBind) * Quaternion.Inverse(fullSwing);
-                twist = .35f * Mathf.Clamp(RetargetRotation.TwistDegrees(residual, current), -85f, 85f);
+                if (handReceiver == null || !handReceiver.IsReceiving || handReceiver.AgeSeconds > .15) return null;
+                var frame = handReceiver.LatestFrame;
+                return frame.HasHeadPitch ? frame : null;
             }
-            Quaternion neck = Quaternion.Slerp(Quaternion.identity, swing, .5f) * chestDelta;
-            Vector3 neckAxis = neck * headReference;
+        }
+
+        float ReadVisualPitch(out float pitch)
+        {
+            pitch = 0f;
+            var frame = FreshFace;
+            if (frame == null) return 0f;
+            float elevation = frame.headPitch * Mathf.Deg2Rad, yaw = frame.headYaw * Mathf.Deg2Rad;
+            float flat = Mathf.Cos(elevation);
+            Vector3 face = new Vector3(flat * Mathf.Sin(yaw), Mathf.Sin(elevation), -flat * Mathf.Cos(yaw));
+            Vector3 world = receiver.transform.TransformDirection(receiver.ToLocalDirection(face));
+            pitch = -Mathf.Asin(Mathf.Clamp(Vector3.Dot(world, sourceUp), -1f, 1f)) * Mathf.Rad2Deg;
+            return frame.headPitchConfidence;
+        }
+
+        void BindHead(SkeletonBody body)
+        {
+            if (!Direction(body, (int)JointType.Neck, (int)JointType.Head, out previousHeadAxis))
+                previousHeadAxis = Vector3.up;
+            Quaternion heading = Quaternion.AngleAxis(hasVisualOrientation ? visualHeadYaw : 0f, Vector3.up);
+            HeadAngles(previousHeadAxis, heading, out float pitch, out float roll);
+            // Looking down at the calibration screen must not make the return
+            // to upright look like neck extension. Both binding paths sample it.
+            headPitchBaseline = Mathf.Clamp(pitch, -2f, 4f);
+            headRollBaseline = Mathf.Clamp(roll, -4f, 4f);
+            visualPitchWeight = ReadVisualPitch(out lastVisualPitch);
+            visualPitchBaseline = Mathf.Clamp(lastVisualPitch, -2f, 4f);
+        }
+
+        void UpdateHeadZero(Vector3 axis, float pitch, float roll, float visualConfidence, float visualPitch, float dt)
+        {
+            // The hip timer already excludes steps, airborne feet and crouches.
+            // Also exclude a forward guard, pronounced nods and fast head motion.
+            bool standing = uprightStillDuration >= .4f && dt > 0f && dt <= .2f &&
+                (chestDelta * Vector3.up).y > .978f;
+            bool stableDepth = axis.sqrMagnitude > .5f && previousHeadAxis.sqrMagnitude > .5f &&
+                Mathf.Abs(pitch) < 22f && Mathf.Abs(roll) < 12f && Vector3.Angle(previousHeadAxis, axis) < 18f * dt;
+            previousHeadAxis = axis;
+            if (!standing) return;
+            float alpha = 1f - Mathf.Exp(-dt / 2f);
+            if (stableDepth) headPitchBaseline = Mathf.Lerp(headPitchBaseline, pitch, alpha);
+            // Nose height relative to the ears has its own person-specific offset.
+            // This observation can remain valid with the depth head out of frame.
+            if (visualConfidence >= .6f && Mathf.Abs(visualPitch) < 25f &&
+                Mathf.Abs(visualPitch - lastVisualPitch) < 18f * dt)
+                visualPitchBaseline = Mathf.Lerp(visualPitchBaseline, visualPitch, alpha);
+        }
+
+        float HeadTwist(SkeletonBody body, Vector3 axis)
+        {
+            if (hasVisualOrientation)
+                return Mathf.Clamp(Mathf.DeltaAngle(visualChestYaw, visualHeadYaw), -75f, 75f);
+            if (!hasHeadOrientation || !JointFrame(body, JointType.Head, out var head)) return 0f;
+            Quaternion swing = Quaternion.FromToRotation(chestDelta * Vector3.up, axis) * chestDelta;
+            Quaternion residual = head * Quaternion.Inverse(headOrientationBind) * Quaternion.Inverse(swing);
+            return .35f * Mathf.Clamp(RetargetRotation.TwistDegrees(residual, axis), -85f, 85f);
+        }
+
+        void PoseHead(SkeletonBody body, float dt)
+        {
+            Vector3 chestUp = chestDelta * Vector3.up;
+            Quaternion chestHeading = Quaternion.FromToRotation(chestUp, Vector3.up) * chestDelta;
+            Vector3 reference = Vector3.Slerp(Vector3.up, chestUp, .35f);
+            bool tracked = Direction(body, (int)JointType.Neck, (int)JointType.Head, out var axis);
+            float twist = HeadTwist(body, tracked ? axis : reference);
+            Quaternion heading = Quaternion.AngleAxis(twist, Vector3.up) * chestHeading;
+            HeadAngles(tracked ? axis : reference, heading, out float pitch, out float roll);
+            float confidence = ReadVisualPitch(out float visualPitch);
+            bool reliable = tracked && body.Joint(JointType.Neck).status == 2 && body.Joint(JointType.Head).status == 2;
+            UpdateHeadZero(reliable ? axis : Vector3.zero, pitch, roll, confidence, visualPitch, dt);
+            if (tracked)
+            {
+                pitch -= headPitchBaseline;
+                roll -= headRollBaseline;
+            }
+            // A few centimetres of depth error on this short segment can
+            // look like a large upward pitch. Preserve deliberate downward nods.
+            if (pitch < 0f) pitch = .35f * Mathf.Min(0f, pitch + 6f);
+            pitch = Mathf.Clamp(pitch, -MaxLookUp, MaxLookDown);
+            if (confidence > 0f) lastVisualPitch = visualPitch;
+            float blend = 1f - Mathf.Exp(-Mathf.Max(0f, dt) / .10f);
+            visualPitchWeight = Mathf.Lerp(visualPitchWeight, confidence, blend);
+            float facePitch = Mathf.Clamp(lastVisualPitch - visualPitchBaseline, -MaxLookUp, MaxLookDown);
+            pitch = Mathf.Lerp(pitch, facePitch, visualPitchWeight);
+            roll = Mathf.Clamp(roll, -MaxHeadRoll, MaxHeadRoll);
+            Quaternion tilt = Quaternion.AngleAxis(pitch, modelRight) * Quaternion.AngleAxis(roll, modelDepth);
+            Quaternion neck = Quaternion.Slerp(chestDelta, chestHeading * tilt, .5f);
+            Vector3 neckAxis = neck * Vector3.up;
             float neckShare = liveBones[NeckTwist] != null ? .25f : .5f;
             Drive(3, Quaternion.AngleAxis(twist * neckShare, neckAxis) * neck);
             // Tripo's twist helper and Head are siblings. An in-chain helper
             // also works because the head receives its absolute target last.
             Drive(NeckTwist, Quaternion.AngleAxis(twist * .75f, neckAxis) * neck);
-            Drive(4, Quaternion.AngleAxis(twist, current) * fullSwing);
+            Drive(4, heading * tilt);
+        }
+
+        void LimitFilteredHead()
+        {
+            // Parent and child One-Euro filters can settle at different rates.
+            // Enforce the bounds on the final world pose as well as the target.
+            Transform head = liveBones[4];
+            if (head == null) return;
+            Quaternion delta = head.rotation * Quaternion.Inverse(liveBind[4]);
+            Vector3 forward = delta * modelDepth;
+            float pitch = -Mathf.Asin(Mathf.Clamp(forward.y, -1f, 1f)) * Mathf.Rad2Deg;
+            float roll = Mathf.Atan2((delta * modelRight).y, (delta * Vector3.up).y) * Mathf.Rad2Deg;
+            float dp = Mathf.Clamp(pitch, -MaxLookUp, MaxLookDown) - pitch;
+            float dr = Mathf.Clamp(roll, -MaxHeadRoll, MaxHeadRoll) - roll;
+            if (Mathf.Abs(dp) + Mathf.Abs(dr) < .001f) return;
+            head.rotation = Quaternion.AngleAxis(dp, Vector3.Cross(Vector3.up, forward)) *
+                Quaternion.AngleAxis(dr, forward) * head.rotation;
+            rotations[4].value = head.localRotation;
         }
 
         const float MaxFlex = 145f;

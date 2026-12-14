@@ -1,0 +1,561 @@
+{
+  "protocol": "Same synthetic occlusion clip, independent Gaussian noise draws. Pairs are MPJPE (mm) at 2/30 and 3/30 s. Prior means at least one observation in the previous 8 frames. Long means time since last observation > 180 ms at target.",
+  "seeds": [
+    103,
+    211,
+    307,
+    401
+  ],
+  "weights_sha256": {
+    "v1": "b8a955de64c1c3833abd640b327bf53fd2f22bdbc263106763e4ecf80fb45abb",
+    "v2": "970246fd45f558e9d9b77f118be872fe4c7cde97de41e1a9c0cbc327555862f0"
+  },
+  "targets_per_noise_level": {
+    "body_prior": [
+      1512,
+      1512
+    ],
+    "body_all": [
+      1600,
+      1600
+    ],
+    "masked_prior": [
+      104,
+      96
+    ],
+    "long_prior": [
+      56,
+      64
+    ],
+    "long_blind": [
+      64,
+      56
+    ],
+    "long_all": [
+      120,
+      120
+    ]
+  },
+  "by_noise_mm": {
+    "1": {
+      "v1": {
+        "body_prior": [
+          9.6,
+          11.75
+        ],
+        "body_all": [
+          26.62,
+          28.6
+        ],
+        "masked_prior": [
+          95.72,
+          117.79
+        ],
+        "long_prior": [
+          126.14,
+          142.4
+        ],
+        "long_blind": [
+          350.52,
+          350.49
+        ],
+        "long_all": [
+          245.81,
+          239.51
+        ]
+      },
+      "v2": {
+        "body_prior": [
+          10.08,
+          12.06
+        ],
+        "body_all": [
+          27.08,
+          28.91
+        ],
+        "masked_prior": [
+          95.07,
+          117.28
+        ],
+        "long_prior": [
+          126.22,
+          142.83
+        ],
+        "long_blind": [
+          350.34,
+          350.34
+        ],
+        "long_all": [
+          245.75,
+          239.67
+        ]
+      },
+      "stabilized": {
+        "body_prior": [
+          9.51,
+          11.67
+        ],
+        "body_all": [
+          24.12,
+          26.11
+        ],
+        "masked_prior": [
+          91.55,
+          113.59
+        ],
+        "long_prior": [
+          121.1,
+          137.28
+        ],
+        "long_blind": [
+          302.21,
+          302.19
+        ],
+        "long_all": [
+          217.69,
+          214.24
+        ]
+      }
+    },
+    "5": {
+      "v1": {
+        "body_prior": [
+          14.46,
+          16.81
+        ],
+        "body_all": [
+          31.25,
+          33.43
+        ],
+        "masked_prior": [
+          100.32,
+          121.78
+        ],
+        "long_prior": [
+          131.0,
+          146.32
+        ],
+        "long_blind": [
+          350.56,
+          350.46
+        ],
+        "long_all": [
+          248.1,
+          241.58
+        ]
+      },
+      "v2": {
+        "body_prior": [
+          17.26,
+          19.44
+        ],
+        "body_all": [
+          33.9,
+          35.91
+        ],
+        "masked_prior": [
+          101.21,
+          122.84
+        ],
+        "long_prior": [
+          132.88,
+          148.41
+        ],
+        "long_blind": [
+          349.88,
+          349.79
+        ],
+        "long_all": [
+          248.61,
+          242.39
+        ]
+      },
+      "stabilized": {
+        "body_prior": [
+          12.65,
+          14.73
+        ],
+        "body_all": [
+          27.12,
+          29.04
+        ],
+        "masked_prior": [
+          95.06,
+          116.66
+        ],
+        "long_prior": [
+          125.12,
+          140.19
+        ],
+        "long_blind": [
+          302.02,
+          301.89
+        ],
+        "long_all": [
+          219.47,
+          215.65
+        ]
+      }
+    },
+    "10": {
+      "v1": {
+        "body_prior": [
+          20.22,
+          22.72
+        ],
+        "body_all": [
+          36.78,
+          39.1
+        ],
+        "masked_prior": [
+          106.17,
+          126.9
+        ],
+        "long_prior": [
+          137.14,
+          151.52
+        ],
+        "long_blind": [
+          351.26,
+          351.13
+        ],
+        "long_all": [
+          251.34,
+          244.67
+        ]
+      },
+      "v2": {
+        "body_prior": [
+          22.75,
+          25.39
+        ],
+        "body_all": [
+          39.15,
+          41.6
+        ],
+        "masked_prior": [
+          107.63,
+          129.03
+        ],
+        "long_prior": [
+          139.79,
+          154.52
+        ],
+        "long_blind": [
+          350.99,
+          350.72
+        ],
+        "long_all": [
+          252.43,
+          246.08
+        ]
+      },
+      "stabilized": {
+        "body_prior": [
+          17.67,
+          19.83
+        ],
+        "body_all": [
+          31.9,
+          33.9
+        ],
+        "masked_prior": [
+          105.64,
+          127.41
+        ],
+        "long_prior": [
+          137.32,
+          152.84
+        ],
+        "long_blind": [
+          301.96,
+          301.57
+        ],
+        "long_all": [
+          225.13,
+          222.25
+        ]
+      }
+    },
+    "18": {
+      "v1": {
+        "body_prior": [
+          29.03,
+          31.65
+        ],
+        "body_all": [
+          45.27,
+          47.7
+        ],
+        "masked_prior": [
+          115.87,
+          135.3
+        ],
+        "long_prior": [
+          147.76,
+          160.33
+        ],
+        "long_blind": [
+          353.25,
+          353.33
+        ],
+        "long_all": [
+          257.35,
+          250.4
+        ]
+      },
+      "v2": {
+        "body_prior": [
+          32.27,
+          35.19
+        ],
+        "body_all": [
+          48.34,
+          51.06
+        ],
+        "masked_prior": [
+          118.3,
+          138.4
+        ],
+        "long_prior": [
+          151.42,
+          163.94
+        ],
+        "long_blind": [
+          353.59,
+          353.57
+        ],
+        "long_all": [
+          259.24,
+          252.43
+        ]
+      },
+      "stabilized": {
+        "body_prior": [
+          28.42,
+          30.93
+        ],
+        "body_all": [
+          42.2,
+          44.54
+        ],
+        "masked_prior": [
+          117.43,
+          137.72
+        ],
+        "long_prior": [
+          149.67,
+          163.46
+        ],
+        "long_blind": [
+          303.4,
+          302.8
+        ],
+        "long_all": [
+          231.66,
+          228.49
+        ]
+      }
+    }
+  },
+  "cmu_validation": {
+    "protocol": "Same validation subjects, repeated augmentation seeds. Four horizons from 0 to 100 ms. Weighted mean excludes pelvis and counts hidden joints twice. Masked subsets are unweighted, with fast defined by clean speed >= 1.35 m/s.",
+    "by_seed": {
+      "313": {
+        "windows": 718,
+        "masked_joints": 1583,
+        "fast_masked_joints": 102,
+        "v2": {
+          "weighted_mean_mm": 33.3669,
+          "weighted_per_step_mm": [
+            26.4187,
+            30.4372,
+            35.4976,
+            41.114
+          ],
+          "masked_mean_mm": 48.582,
+          "fast_masked_mean_mm": 188.279
+        },
+        "stabilized": {
+          "weighted_mean_mm": 33.2653,
+          "weighted_per_step_mm": [
+            26.0469,
+            30.258,
+            35.5166,
+            41.2395
+          ],
+          "masked_mean_mm": 48.734,
+          "fast_masked_mean_mm": 191.781
+        }
+      },
+      "731": {
+        "windows": 718,
+        "masked_joints": 1605,
+        "fast_masked_joints": 106,
+        "v2": {
+          "weighted_mean_mm": 33.5316,
+          "weighted_per_step_mm": [
+            26.363,
+            30.5079,
+            35.7185,
+            41.5371
+          ],
+          "masked_mean_mm": 45.999,
+          "fast_masked_mean_mm": 150.158
+        },
+        "stabilized": {
+          "weighted_mean_mm": 33.2007,
+          "weighted_per_step_mm": [
+            25.8438,
+            30.0961,
+            35.4647,
+            41.3982
+          ],
+          "masked_mean_mm": 45.767,
+          "fast_masked_mean_mm": 149.58
+        }
+      },
+      "997": {
+        "windows": 718,
+        "masked_joints": 1605,
+        "fast_masked_joints": 95,
+        "v2": {
+          "weighted_mean_mm": 33.3664,
+          "weighted_per_step_mm": [
+            26.1545,
+            30.3419,
+            35.6129,
+            41.3564
+          ],
+          "masked_mean_mm": 46.166,
+          "fast_masked_mean_mm": 175.81
+        },
+        "stabilized": {
+          "weighted_mean_mm": 33.071,
+          "weighted_per_step_mm": [
+            25.6646,
+            29.9813,
+            35.3957,
+            41.2425
+          ],
+          "masked_mean_mm": 46.274,
+          "fast_masked_mean_mm": 179.41
+        }
+      }
+    }
+  },
+  "runtime": {
+    "protocol": "Continuous C# estimator at packet time, full synthetic sequence per seed. Report coverage before scoring the common subset. Long means already missing >180 ms.",
+    "seeds": [
+      42,
+      103,
+      211,
+      307,
+      401
+    ],
+    "noise_mm": 5,
+    "packets": 3300,
+    "results": {
+      "masked": {
+        "eligible": 250,
+        "scored": 190,
+        "v1": {
+          "available": 190,
+          "mean_mm": 103.317,
+          "p95_mm": 282.084,
+          "p99_mm": 298.23,
+          "worst_5pct_mean_mm": 289.603
+        },
+        "v2": {
+          "available": 190,
+          "mean_mm": 104.144,
+          "p95_mm": 282.084,
+          "p99_mm": 298.23,
+          "worst_5pct_mean_mm": 289.603
+        },
+        "stabilized": {
+          "available": 190,
+          "mean_mm": 99.405,
+          "p95_mm": 282.084,
+          "p99_mm": 298.23,
+          "worst_5pct_mean_mm": 289.603
+        }
+      },
+      "long": {
+        "eligible": 150,
+        "scored": 90,
+        "v1": {
+          "available": 90,
+          "mean_mm": 162.155,
+          "p95_mm": 285.469,
+          "p99_mm": 303.005,
+          "worst_5pct_mean_mm": 295.464
+        },
+        "v2": {
+          "available": 90,
+          "mean_mm": 163.451,
+          "p95_mm": 285.469,
+          "p99_mm": 303.005,
+          "worst_5pct_mean_mm": 295.464
+        },
+        "stabilized": {
+          "available": 90,
+          "mean_mm": 161.935,
+          "p95_mm": 285.469,
+          "p99_mm": 303.005,
+          "worst_5pct_mean_mm": 295.464
+        }
+      },
+      "long_prior": {
+        "eligible": 40,
+        "scored": 40,
+        "v1": {
+          "available": 40,
+          "mean_mm": 105.199,
+          "p95_mm": 236.417,
+          "p99_mm": 237.466,
+          "worst_5pct_mean_mm": 237.409
+        },
+        "v2": {
+          "available": 40,
+          "mean_mm": 108.115,
+          "p95_mm": 243.197,
+          "p99_mm": 248.728,
+          "worst_5pct_mean_mm": 248.231
+        },
+        "stabilized": {
+          "available": 40,
+          "mean_mm": 104.704,
+          "p95_mm": 245.316,
+          "p99_mm": 249.508,
+          "worst_5pct_mean_mm": 249.435
+        }
+      },
+      "long_blind": {
+        "eligible": 110,
+        "scored": 50,
+        "v1": {
+          "available": 50,
+          "mean_mm": 207.72,
+          "p95_mm": 293.159,
+          "p99_mm": 303.096,
+          "worst_5pct_mean_mm": 301.277
+        },
+        "v2": {
+          "available": 50,
+          "mean_mm": 207.72,
+          "p95_mm": 293.159,
+          "p99_mm": 303.096,
+          "worst_5pct_mean_mm": 301.277
+        },
+        "stabilized": {
+          "available": 50,
+          "mean_mm": 207.72,
+          "p95_mm": 293.159,
+          "p99_mm": 303.096,
+          "worst_5pct_mean_mm": 301.277
+        }
+      }
+    }
+  }
+}

@@ -18,8 +18,8 @@ Shader "DollFight/SummitBedrock"
             #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
             #include "UnityCG.cginc"
             #include "AutoLight.cginc"
+            #include "ArenaLighting.cginc"
             sampler2D _Rock,_Normal;
-            float4 _KeyDir;
             struct App {float4 vertex:POSITION;float3 normal:NORMAL;float4 color:COLOR;};
             struct V {float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 normal:TEXCOORD1;float4 color:COLOR;SHADOW_COORDS(2)};
             V vert(App v)
@@ -47,10 +47,10 @@ Shader "DollFight/SummitBedrock"
                 albedo*=.89+.17*smoothstep(.08,.76,layer);
                 float lichen=smoothstep(.47,.85,n.y)*smoothstep(.21,.41,macro);
                 albedo=lerp(albedo,albedo*float3(.82,.98,.74),lichen*.65);
-                float sun=saturate(dot(detail,normalize(_KeyDir.xyz)));
-                float facingUp=saturate(.57+.43*detail.y);
-                float3 light=float3(.35,.44,.52)*(.53+.64*facingUp)+float3(1.12,.99,.82)*(.17+sun*.95)*lerp(.32,1,SHADOW_ATTENUATION(i));
-                float3 result=albedo*light;
+                float3 normalWS=UnityObjectToWorldNormal(detail);
+                float sun=saturate(dot(normalWS,_WorldSpaceLightPos0.xyz));
+                float3 light=ArenaAmbient(normalWS.y)+_LightColor0.rgb*(.17+sun*.95)*lerp(_DuelShadowColor*.65,1,SHADOW_ATTENUATION(i));
+                float3 result=ArenaFog(albedo*light, length(UnityObjectToViewPos(p)));
                 // Moist air collects below the summit shoulders and softens the distant cliffs.
                 float low=1-smoothstep(-3.8,-.23,p.y);
                 float mist=saturate(smoothstep(8,28,length(p.xz))*.46+low*(.14+.29*macro));

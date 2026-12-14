@@ -58,6 +58,8 @@ namespace AstraUnity
         float palmOffsetDegrees = -1f;
         [Tooltip("Flip if a forward reach puts the avatar's arms behind its back.")]
         public bool flipArmDepth;
+        [Tooltip("Added to the measured pitch at calibration. Positive tilts station up toward sensor +Z, away from the camera.")]
+        [Range(-15f, 15f)] public float cameraPitchOffsetDegrees;
         public string status = "Waiting for game and camera";
         string calibratedStatus;
         public bool Calibrated { get; private set; }
@@ -86,6 +88,12 @@ namespace AstraUnity
         // was placed with its shoes on the floor, so keeping the ankles there is
         // a usable ground reference when the shoe surface cannot be measured.
         private float initialAnkleY;
+        private readonly float[] bindAnkleClearance = { .08f, .08f };
+        private readonly Vector3[] footBindUpLocal = { Vector3.up, Vector3.up };
+        private readonly Vector3[] footBindForwardLocal = { Vector3.forward, Vector3.forward };
+        private readonly Vector3[] sensorFootHome = new Vector3[2];
+        private readonly bool[] hasSensorFootHome = new bool[2];
+        private float smoothedSoleDrop;
         private float cameraPitchRad;
         private float uprightStillDuration;
         private Vector3 previousHipWorldForZero;
@@ -221,13 +229,13 @@ namespace AstraUnity
         private const float KneeFloorClearance = 0.05f;
         private const float HipFloorClearance = 0.12f;
         // The same residual in the other direction: a shoe hovering just above
-        // the floor is the model's leg length, not a jump. Anything larger is
-        // left alone so a raised foot is not pulled back down.
-        private const float maxSoleDrop = 0.04f;
-        // How close to the floor a shoe has to be before its angle is taken to
-        // mean something. Above this the foot is mid-step and its angle is the
-        // animation, not an error.
-        private const float GroundedBand = 0.03f;
+        // the floor during a flat crouch is a slight model/person leg-ratio
+        // mismatch, never a magnet that pulls hops, tiptoes, or lifted steps back down.
+        private const float maxSoleDrop = 0.012f;
+        private const float PlantFullClearance = 0.004f;
+        private const float PlantReleaseClearance = 0.022f;
+        // Fallback clearance threshold when no weighted shoe surface is available.
+        private const float GroundedBand = 0.022f;
         // How far a planted shoe may be from flat and still be levelled. Past
         // this the sole is not resting on the floor at all - it is a kick, a
         // stretch, or a bad fit - and aiming it down from there rotates the
@@ -562,7 +570,7 @@ namespace AstraUnity
         {
             var python = PipelinePython();
             var root = ProjectRoot();
-            var script = Path.Combine(root, "tools", "hand_tracking", "run.py");
+            var script = Path.Combine(TrackingFolder(root), "run.py");
             if (!File.Exists(python))
             {
                 SetSenderMessage("缺少 Python 环境，预览窗口未启动（tools\\hand_tracking\\install.cmd）");
@@ -732,10 +740,15 @@ namespace AstraUnity
             catch (InvalidOperationException) { return true; }
         }
 
+        static bool PortableRuntime(string root) => File.Exists(Path.Combine(root, "Runtime", "Tracking", "run.py"));
+        static string TrackingFolder(string root) => PortableRuntime(root)
+            ? Path.Combine(root, "Runtime", "Tracking") : Path.Combine(root, "tools", "hand_tracking");
+
         /// <summary>Path of the interpreter that runs <c>run.py</c>.</summary>
         string PipelinePython()
         {
             var root = ProjectRoot();
+            if (PortableRuntime(root)) return Path.Combine(root, "Runtime", "Python", "python.exe");
             return Path.Combine(root, "tools", "hand_tracking", ".venv", "Scripts", "python.exe");
         }
 
@@ -764,7 +777,7 @@ namespace AstraUnity
                 return;
             }
             var root = ProjectRoot();
-            var folder = Path.Combine(root, "tools", "hand_tracking");
+            var folder = TrackingFolder(root);
             var python = PipelinePython();
             var script = Path.Combine(folder, "run.py");
             if (!File.Exists(python))
@@ -948,6 +961,7 @@ namespace AstraUnity
         static string BridgePath()
         {
             var root = ProjectRoot();
+            if (PortableRuntime(root)) return Path.Combine(root, "Runtime", "Astra", "AstraUnityBridge.exe");
             return Path.Combine(root, "integrations/astra-unity-bridge/build/bin/Release/AstraUnityBridge.exe");
         }
 
@@ -1049,6 +1063,8 @@ namespace AstraUnity
                 sourceRight = sourceDepth = modelRight = modelDepth = Vector3.zero;
                 sourceUp = Vector3.up;
                 cameraPitchRad = uprightStillDuration = 0f;
+                smoothedSoleDrop = 0f;
+                hasSensorFootHome[0] = hasSensorFootHome[1] = false;
                 hasPreviousHipWorldForZero = false;
                 liveFacing = Quaternion.identity;
                 lastHandApplyAt = lastLeftHandAt = lastRightHandAt = -100f;
@@ -1224,8 +1240,10 @@ namespace AstraUnity
             SkeletonBody rawBody = body;
             if (hasVisualOrientation) body = OrientedBody(body);
             int required = useRestPose ? RequiredSegmentCount : 4;
+            bool faceVisible = FreshFace?.headPitchConfidence >= .6f;
             for (int i = 0; i < required; i++)
             {
+                if (faceVisible && segments[i,2] == (int)JointType.Head) continue;
                 Vector3 direction;
                 if (!Direction(body, segments[i,1], segments[i,2], out direction))
                 {
@@ -1272,7 +1290,11 @@ namespace AstraUnity
                 }
             }
             initialHip.y = anchor.y;
+            float bindFloor = FloorHeight();
             initialAnkleY = Mathf.Min(bones[13].position.y, bones[17].position.y);
+            bindAnkleClearance[0] = Mathf.Max(0.02f, bones[13].position.y - bindFloor);
+            bindAnkleClearance[1] = Mathf.Max(0.02f, bones[17].position.y - bindFloor);
+            smoothedSoleDrop = 0f;
             Vector3 shoulders = bones[8].position - bones[5].position;
             shoulders.y = 0;
             Vector3 opponentDirection;
@@ -1285,6 +1307,7 @@ namespace AstraUnity
             toeBindings[1] = Quaternion.Inverse(bones[17].rotation) * bones[18].rotation;
             ankleBindings[0] = Quaternion.Inverse(bones[12].rotation) * bones[13].rotation;
             ankleBindings[1] = Quaternion.Inverse(bones[16].rotation) * bones[17].rotation;
+            CaptureFootBindAxes(bones, soles);
             footBindingsOwner = actor;
             baseHip = anchor;
             liveHip = baseHip;
@@ -1309,6 +1332,7 @@ namespace AstraUnity
             hasPreviousHipWorldForZero = false;
             liveFacing = Quaternion.identity;
             if (hasVisualOrientation) body = OrientedBody(rawBody);
+            CaptureSensorFootHomes(body);
             CalibratedBodyId = body.id; calibratedSession = receiver.LatestFrame.session;
             Calibrated = true; bodySeenSince = -1f;
             lastRawBody = rawBody;
@@ -1419,10 +1443,12 @@ namespace AstraUnity
             var missing = new List<string>();
             var checkedJoint = new bool[19];
             int required = requireArms ? RequiredSegmentCount : 4;
+            bool faceVisible = FreshFace?.headPitchConfidence >= .6f;
             for (int i = 0; i < required; i++)
                 for (int n = 1; n <= 2; n++)
                 {
                     int id = segments[i,n];
+                    if (faceVisible && id == (int)JointType.Head) continue;
                     if (checkedJoint[id]) continue;
                     checkedJoint[id] = true;
                     var joint = body.Joint((JointType)id);
@@ -1431,6 +1457,7 @@ namespace AstraUnity
             if (missing.Count > 0) return "未追踪：" + string.Join("、", missing.ToArray());
             for (int i = 0; i < required; i++)
             {
+                if (faceVisible && segments[i,2] == (int)JointType.Head) continue;
                 Vector3 v;
                 if (!Direction(body, segments[i,1], segments[i,2], out v))
                     return jointNames[segments[i,1]] + "与" + jointNames[segments[i,2]] + "位置过近";
@@ -1632,51 +1659,102 @@ namespace AstraUnity
             PlantFeet(actor.Bones);
         }
 
+        Vector3 HorizontalCameraDepth(Vector3 horizontalRight)
+        {
+            Vector3 depth = receiver.transform.TransformVector(receiver.ToLocalDirection(Vector3.forward));
+            depth.y = 0f;
+            return depth.sqrMagnitude > 1e-6f ? depth.normalized : Vector3.Cross(horizontalRight.normalized, Vector3.up);
+        }
+
         void RebuildSourceBasis(Vector3 horizontalRight, float pitchRadians)
         {
             horizontalRight.y = 0f;
             if (horizontalRight.sqrMagnitude < 1e-6f) return;
+            // Visual yaw alignment can change the station heading after calibration.
+            // Keep gravity in camera space even when the shoulders turn or X is mirrored.
+            Vector3 depth = HorizontalCameraDepth(horizontalRight);
+            sourceUp = Mathf.Cos(pitchRadians) * Vector3.up + Mathf.Sin(pitchRadians) * depth;
+            horizontalRight.y = -Vector3.Dot(horizontalRight, sourceUp) / sourceUp.y;
             sourceRight = horizontalRight.normalized;
-            Vector3 flatDepth = Vector3.Cross(sourceRight, Vector3.up);
-            float c = Mathf.Cos(pitchRadians), s = Mathf.Sin(pitchRadians);
-            sourceUp = (c * Vector3.up + s * flatDepth).normalized;
-            sourceDepth = (-s * Vector3.up + c * flatDepth).normalized;
+            sourceDepth = Vector3.Cross(sourceRight, sourceUp).normalized;
         }
 
         float EstimateCameraPitchRadians(SkeletonBody rawBody, Vector3 horizontalRight, bool tPose)
         {
-            // Estimate physical camera pitch (+/-25 deg) from the measured upright torso axis
-            // (fused with symmetric planted ankles when available) so the station basis is truly orthogonal to gravity.
-            if (receiver == null || receiver.transform.up.y < .999f || rawBody == null || horizontalRight.sqrMagnitude < 1e-6f)
+            if (receiver == null || rawBody == null || horizontalRight.sqrMagnitude < 1e-6f)
                 return 0f;
-            var baseSpine = rawBody.Joint(JointType.BaseSpine);
-            var shoulderSpine = rawBody.Joint(JointType.ShoulderSpine);
-            int minStatus = tPose ? 1 : 2;
-            if (baseSpine == null || shoulderSpine == null || baseSpine.status < minStatus || shoulderSpine.status < minStatus)
-                return 0f;
+            // A tilted receiver transform already corrects the physical pitch.
+            float offset = cameraPitchOffsetDegrees;
+            if (receiver.transform.up.y < .999f) return offset * Mathf.Deg2Rad;
+
+            // For the timed bind use the same player's filtered, non-extrapolated
+            // sample. A status-1 spine can still give a usable vertical.
+            var filtered = tPose ? null : receiver.SampleBody(false);
+            var body = filtered != null && filtered.id == rawBody.id ? filtered : rawBody;
+            var baseSpine = body.Joint(JointType.BaseSpine);
+            var shoulderSpine = body.Joint(JointType.ShoulderSpine);
+            if (baseSpine == null || shoulderSpine == null || baseSpine.status < 1 || shoulderSpine.status < 1)
+                return offset * Mathf.Deg2Rad;
             Vector3 hipW = receiver.ToWorldPosition(baseSpine.position);
             Vector3 spine = receiver.ToWorldPosition(shoulderSpine.position) - hipW;
-            if (spine.y < .20f) return 0f;
-            Vector3 flatDepth = Vector3.Cross(horizontalRight.normalized, Vector3.up);
-            Vector3 verticalAxis = spine.normalized;
-            var leftFoot = rawBody.Joint(JointType.LeftFoot);
-            var rightFoot = rawBody.Joint(JointType.RightFoot);
-            if (leftFoot != null && rightFoot != null && leftFoot.status == 2 && rightFoot.status == 2)
+            if (spine.y < .20f) return offset * Mathf.Deg2Rad;
+            Vector3 depth = HorizontalCameraDepth(horizontalRight);
+            float angle = Mathf.Atan2(Vector3.Dot(spine, depth), spine.y) * Mathf.Rad2Deg;
+
+            // The long foot-to-hip axis carries most of the estimate. Limit
+            // the effect of leaning into a guard to two degrees. Symmetric
+            // knees are a shorter fallback when the camera cuts off the feet.
+            if (TryLegPitch(JointType.LeftFoot, JointType.RightFoot, .55f, out float footPitch))
+                angle = footPitch + .2f * Mathf.Clamp(angle - footPitch, -10f, 10f);
+            else if (TryLegPitch(JointType.LeftKnee, JointType.RightKnee, .27f, out float kneePitch) &&
+                Mathf.Abs(angle - kneePitch) < 20f)
+                angle = Mathf.Lerp(kneePitch, angle, .3f);
+
+            return Mathf.Clamp(angle + offset, -27f, 27f) * Mathf.Deg2Rad;
+
+            bool TryLegPitch(JointType left, JointType right, float minRise, out float pitch)
             {
-                Vector3 lf = receiver.ToWorldPosition(leftFoot.position);
-                Vector3 rf = receiver.ToWorldPosition(rightFoot.position);
-                if (Mathf.Abs(lf.y - rf.y) < .08f && Mathf.Abs(Vector3.Dot(lf - rf, flatDepth)) < .12f)
-                {
-                    Vector3 legAxis = hipW - .5f * (lf + rf);
-                    if (legAxis.y > .55f)
-                        verticalAxis = (.65f * verticalAxis + .35f * legAxis.normalized).normalized;
-                }
+                pitch = 0f;
+                var l = body.Joint(left);
+                var r = body.Joint(right);
+                if (l == null || r == null || l.status != 2 || r.status != 2) return false;
+                Vector3 a = receiver.ToWorldPosition(l.position);
+                Vector3 b = receiver.ToWorldPosition(r.position);
+                Vector3 rise = hipW - .5f * (a + b);
+                if (rise.y < minRise) return false;
+                float run = Vector3.Dot(rise, depth);
+                Vector3 up = (rise.y * Vector3.up + run * depth).normalized;
+                // Compare heights along the candidate gravity axis so a
+                // staggered stance under a pitched camera still qualifies.
+                if (Mathf.Abs(Vector3.Dot(a - b, up)) > .08f) return false;
+                pitch = Mathf.Atan2(run, rise.y) * Mathf.Rad2Deg;
+                return Mathf.Abs(pitch) < 35f;
             }
-            float angleDeg = Mathf.Atan2(Vector3.Dot(verticalAxis, flatDepth), verticalAxis.y) * Mathf.Rad2Deg;
-            if (Mathf.Abs(angleDeg) <= 1.8f) return 0f;
-            float maxDeg = tPose ? 25f : 18f;
-            float adjustedDeg = Mathf.Clamp(angleDeg - Mathf.Sign(angleDeg) * 1.8f, -maxDeg, maxDeg);
-            return adjustedDeg * Mathf.Deg2Rad;
+        }
+
+        void CaptureSensorFootHomes(SkeletonBody body)
+        {
+            if (body == null || receiver == null)
+            {
+                hasSensorFootHome[0] = hasSensorFootHome[1] = false;
+                return;
+            }
+            for (int side = 0; side < 2; side++)
+            {
+                var joint = body.Joint(side == 0 ? JointType.LeftFoot : JointType.RightFoot);
+                if (joint != null && joint.status > 0)
+                {
+                    sensorFootHome[side] = ToStation(receiver.ToWorldPosition(joint.position) - sensorHip);
+                    hasSensorFootHome[side] = true;
+                }
+                else hasSensorFootHome[side] = false;
+            }
+            if (hasSensorFootHome[0] && hasSensorFootHome[1] &&
+                Mathf.Abs(sensorFootHome[0].y - sensorFootHome[1].y) < .12f)
+            {
+                float floorY = Mathf.Min(sensorFootHome[0].y, sensorFootHome[1].y);
+                sensorFootHome[0].y = sensorFootHome[1].y = floorY;
+            }
         }
 
         void UpdateStandingHipZeroPoint(SkeletonBody body, float deltaTime)
@@ -1699,17 +1777,39 @@ namespace AstraUnity
             if (feetGrounded && notCrouching && torsoUpright && hipSpeed < .18f)
             {
                 uprightStillDuration += deltaTime;
+                if ((!hasSensorFootHome[0] || !hasSensorFootHome[1]) && uprightStillDuration >= .3f)
+                {
+                    var lf = body.Joint(JointType.LeftFoot);
+                    var rf = body.Joint(JointType.RightFoot);
+                    if (lf != null && rf != null && lf.status == 2 && rf.status == 2)
+                    {
+                        Vector3 hipStep = ToStation(hipWorld - sensorHip);
+                        Vector3 fL = ToStation(receiver.ToWorldPosition(lf.position) - sensorHip) - hipStep;
+                        Vector3 fR = ToStation(receiver.ToWorldPosition(rf.position) - sensorHip) - hipStep;
+                        if (Mathf.Abs(fL.y - fR.y) < .06f)
+                        {
+                            float floorY = Mathf.Min(fL.y, fR.y);
+                            sensorFootHome[0] = new Vector3(fL.x, floorY, fL.z);
+                            sensorFootHome[1] = new Vector3(fR.x, floorY, fR.z);
+                            hasSensorFootHome[0] = hasSensorFootHome[1] = true;
+                        }
+                    }
+                }
                 if (uprightStillDuration >= 1.5f)
                 {
-                    float alpha = 1f - Mathf.Exp(-deltaTime / 8f);
-                    sensorHip += upAxis * (alpha * heightError);
-                    // If the player backed away from the lens (> 10 cm) to stay comfortably in frame
-                    // and is standing idle, gently re-zero backward depth drift without eroding forward steps.
-                    float stationZ = Vector3.Dot(hipWorld - sensorHip, sourceDepth) * (flipArmDepth ? 1f : -1f);
-                    if (stationZ < -.10f && !Gestures.WindingUp)
+                    if (Mathf.Abs(heightError) < .08f)
                     {
+                        float alpha = 1f - Mathf.Exp(-deltaTime / 8f);
+                        sensorHip += upAxis * (alpha * heightError);
+                    }
+                    // Only absorb backward drift when the player has backed beyond the arena's 0.55 m
+                    // retreat range to stay inside the camera frustum; never erode a normal combat step back.
+                    float stationZ = Vector3.Dot(hipWorld - sensorHip, sourceDepth) * (flipArmDepth ? 1f : -1f);
+                    if (stationZ < -.56f && !Gestures.WindingUp)
+                    {
+                        float excessBack = (stationZ + .52f) * (flipArmDepth ? 1f : -1f);
                         float depthAlpha = 1f - Mathf.Exp(-deltaTime / 3.5f);
-                        sensorHip += sourceDepth * (depthAlpha * Vector3.Dot(hipWorld - sensorHip, sourceDepth));
+                        sensorHip += sourceDepth * (depthAlpha * excessBack);
                     }
                 }
             }
@@ -1742,7 +1842,8 @@ namespace AstraUnity
                 ? FaceDirection(modelDepth, opponentDirection) : liveFacing;
             float restingHz = Mathf.Max(.01f, smoothing) / (2f * Mathf.PI);
             PoseLiveSkeleton(body, facing, restingHz, Time.unscaledTime, deltaTime);
-            PlantFeet(bones);
+            PlantFeet(bones, body, deltaTime);
+            if (game.LiveMode) UpdateStationStep(body);
             UpdateStandingHipZeroPoint(body, deltaTime);
             if (!game.LiveMode) UpdatePlayerView(body);
         }
@@ -1782,6 +1883,26 @@ namespace AstraUnity
         /// contact patch is one rigid piece across both bones and only the foot
         /// is ours to aim.
         /// </summary>
+        void CaptureFootBindAxes(Transform[] bones, AvatarSoleContact soles)
+        {
+            for (int side = 0; side < 2; side++)
+            {
+                int foot = side == 0 ? 13 : 17;
+                Quaternion invFoot = Quaternion.Inverse(bones[foot].rotation);
+                Vector3 localUp = soles != null && soles.TrySoleUp(side, out Vector3 su) && su.sqrMagnitude > 1e-6f
+                    ? su.normalized
+                    : invFoot * Vector3.up;
+                Vector3 worldFwd = Vector3.ProjectOnPlane(bones[foot + 1].position - bones[foot].position, Vector3.up);
+                if (worldFwd.sqrMagnitude < 1e-6f)
+                    worldFwd = modelDepth.sqrMagnitude > 0.5f ? modelDepth : Vector3.ProjectOnPlane(bones[0].forward, Vector3.up);
+                if (worldFwd.sqrMagnitude < 1e-6f)
+                    worldFwd = Vector3.forward;
+                Vector3 localFwd = Vector3.ProjectOnPlane(invFoot * worldFwd.normalized, localUp);
+                footBindUpLocal[side] = localUp;
+                footBindForwardLocal[side] = localFwd.sqrMagnitude > 1e-6f ? localFwd.normalized : Vector3.forward;
+            }
+        }
+
         void EnsureFootBindings()
         {
             if (actor == null || footBindingsOwner == actor || !actor.Ready) return;
@@ -1789,10 +1910,39 @@ namespace AstraUnity
             toeBindings[1] = actor.BindRelativeRotation(17, 18);
             ankleBindings[0] = actor.BindRelativeRotation(12, 13);
             ankleBindings[1] = actor.BindRelativeRotation(16, 17);
+            float floor = FloorHeight();
+            bindAnkleClearance[0] = Mathf.Max(0.02f, actor.Bones[13].position.y - floor);
+            bindAnkleClearance[1] = Mathf.Max(0.02f, actor.Bones[17].position.y - floor);
+            CaptureFootBindAxes(actor.Bones, Soles());
             footBindingsOwner = actor;
         }
 
-        void PlantFeet(Transform[] bones)
+        void LiftDroopingForefoot(Transform[] bones, int side, float lift)
+        {
+            int foot = side == 0 ? 13 : 17;
+            Vector3 localUp = footBindUpLocal[side];
+            Vector3 localFwd = footBindForwardLocal[side];
+            Vector3 soleUpWorld = bones[foot].rotation * localUp;
+            if (soleUpWorld.y < -0.1f) return;
+            Vector3 footFwdWorld = bones[foot].rotation * localFwd;
+            // When lifting a foot by bending the knee, a rigid shin-to-foot bind pitches
+            // the 15-20 cm forefoot straight down into the floor, keeping SoleHeightCached near 0.
+            // Measure pitch from the bind-calibrated horizontal foot axis (never raw ankle->toe,
+            // which slopes ~37 deg downward from a high ankle in bind pose and exceeds 60 deg on a 25 deg step)
+            // and apply natural tibialis dorsiflexion around the ankle's medial-lateral hinge.
+            float noseDownDeg = Mathf.Atan2(-footFwdWorld.y, Mathf.Max(0.05f, soleUpWorld.y)) * Mathf.Rad2Deg;
+            float maxNoseDown = Mathf.Lerp(0f, 24f, Mathf.InverseLerp(0.08f, 0.35f, lift));
+            if (noseDownDeg <= maxNoseDown) return;
+            float engage = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(PlantFullClearance, 0.018f, lift));
+            if (engage <= 0f) return;
+            Vector3 localPitchAxis = Vector3.Cross(localUp, localFwd);
+            if (localPitchAxis.sqrMagnitude < 1e-6f) return;
+            bones[foot].rotation = bones[foot].rotation *
+                Quaternion.AngleAxis(-(noseDownDeg - maxNoseDown) * engage, localPitchAxis.normalized);
+            PairToe(bones, side);
+        }
+
+        void PlantFeet(Transform[] bones, SkeletonBody body = null, float deltaTime = 0f)
         {
             EnsureFootBindings();
             var soles = Soles();
@@ -1801,14 +1951,49 @@ namespace AstraUnity
             soleYaw = 0f;
             soleAirLeft = soleAirRight = false;
             float floor = FloorHeight();
+
+            float hipRise = 0f, sensorLiftL = 0f, sensorLiftR = 0f;
+            if (Calibrated && body != null && receiver != null)
+            {
+                var hipJoint = body.Joint(JointType.BaseSpine);
+                if (hipJoint != null && hipJoint.status > 0)
+                    hipRise = ToStation(receiver.ToWorldPosition(hipJoint.position) - sensorHip).y;
+                var lf = body.Joint(JointType.LeftFoot);
+                var rf = body.Joint(JointType.RightFoot);
+                bool hasL = hasSensorFootHome[0] && lf != null && lf.status == 2;
+                bool hasR = hasSensorFootHome[1] && rf != null && rf.status == 2;
+                float roomL = hasL ? ToStation(receiver.ToWorldPosition(lf.position) - sensorHip).y - sensorFootHome[0].y : 0f;
+                float roomR = hasR ? ToStation(receiver.ToWorldPosition(rf.position) - sensorHip).y - sensorFootHome[1].y : 0f;
+                if (hasL && hasR)
+                {
+                    float lowestRoom = Mathf.Min(roomL, roomR);
+                    sensorLiftL = Mathf.Max(0f, (roomL - lowestRoom) - 0.012f);
+                    sensorLiftR = Mathf.Max(0f, (roomR - lowestRoom) - 0.012f);
+                }
+                if (hipRise > 0.008f)
+                {
+                    if (hasL && roomL > 0.008f) sensorLiftL = Mathf.Max(sensorLiftL, roomL);
+                    if (hasR && roomR > 0.008f) sensorLiftR = Mathf.Max(sensorLiftR, roomR);
+                }
+            }
+
+            float liftL = 0f, liftR = 0f;
             // Hang both feet off their shins before measuring heights so the
             // support plane reflects the current leg pose.
             if (Calibrated)
             {
+                float ankleClearL = (bones[13].position.y - floor) - bindAnkleClearance[0];
+                float ankleClearR = (bones[17].position.y - floor) - bindAnkleClearance[1];
+                float ankleSupport = Mathf.Min(0f, Mathf.Min(ankleClearL, ankleClearR));
+                liftL = Mathf.Max(Mathf.Max(0f, ankleClearL - ankleSupport), sensorLiftL * legScale);
+                liftR = Mathf.Max(Mathf.Max(0f, ankleClearR - ankleSupport), sensorLiftR * legScale);
                 for (int side = 0; side < 2; side++)
                 {
                     FollowAnkle(bones, side);
                     PairToe(bones, side);
+                    float lift = side == 0 ? liftL : liftR;
+                    if (lift > PlantFullClearance)
+                        LiftDroopingForefoot(bones, side, lift);
                 }
             }
             // If the raw hip dipped below the floor before lifting, compare each
@@ -1829,13 +2014,18 @@ namespace AstraUnity
             for (int side = 0; side < 2; side++)
             {
                 int foot = side == 0 ? 13 : 17;
-                // A foot this far off the support plane is being lifted, not standing.
-                bool planted = soles == null || (side == 0 ? leftBefore : rightBefore) - supportFloor <= GroundedBand;
-                if (!planted)
+                float soleClearance = (side == 0 ? leftBefore : rightBefore) - supportFloor;
+                float effectiveClearance = Calibrated
+                    ? Mathf.Max(soleClearance, (side == 0 ? liftL : liftR) * 0.85f)
+                    : soleClearance;
+                float plantWeight = soles == null
+                    ? (effectiveClearance <= GroundedBand ? 1f : 0f)
+                    : 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(PlantFullClearance, PlantReleaseClearance, effectiveClearance));
+                if (plantWeight < 0.35f)
                 {
                     if (side == 0) soleAirLeft = true; else soleAirRight = true;
-                    continue;
                 }
+                if (plantWeight <= 0.01f) continue;
                 Vector3 up;
                 if (soles == null || !soles.TrySoleUp(side, out up)) continue;
                 Vector3 sole = bones[foot].rotation * up;
@@ -1845,10 +2035,13 @@ namespace AstraUnity
                 // and no rotation gets it back that does not take the shoe past
                 // its own side - <see cref="AimSole"/> refuses both.
                 if (sole.y > 0.2f)
-                    soleYaw = Mathf.Max(soleYaw, AimSole(bones[foot], bones[foot + 1], sole));
+                    soleYaw = Mathf.Max(soleYaw, AimSole(bones[foot], bones[foot + 1], sole, plantWeight));
                 PairToe(bones, side);
-                if (side == 0) { plantedLeft = true; upLeft = up; }
-                else { plantedRight = true; upRight = up; }
+                if (plantWeight >= 0.5f)
+                {
+                    if (side == 0) { plantedLeft = true; upLeft = up; }
+                    else { plantedRight = true; upRight = up; }
+                }
             }
             // With the shoe measured, plant its lowest point on the floor.
             // Without it, fall back to the ankle height the game spawned the
@@ -1881,12 +2074,32 @@ namespace AstraUnity
                 floor + HipFloorClearance - bones[0].position.y);
             if (float.IsFinite(bodyPenetration) && bodyPenetration > gap) gap = bodyPenetration;
             // Positive is under the floor. Lifting always recovers the full
-            // penetration (up to the sanity bound) so the avatar never sinks
-            // below the floor; lowering only pays out a small model/person
-            // leg-length mismatch and never chases a foot that has left the ground.
-            if (gap > 0.001f) soleLift = Mathf.Min(gap, maxSoleLift);
-            else if (soles != null && gap < -0.005f) soleLift = Mathf.Max(gap, -maxSoleDrop);
-            else soleLift = 0f;
+            // penetration immediately so the avatar never sinks below the floor;
+            // downward settling never pulls hops, tiptoes, or airborne steps back down.
+            if (gap > 0.001f)
+            {
+                smoothedSoleDrop = 0f;
+                soleLift = Mathf.Min(gap, maxSoleLift);
+            }
+            else if (Calibrated && (hipRise > 0.006f || (soleAirLeft && soleAirRight)))
+            {
+                // Clear the filter itself on takeoff, even if the shoes are still near the floor.
+                smoothedSoleDrop = 0f;
+                soleLift = 0f;
+            }
+            else
+            {
+                float desiredDrop = 0f;
+                if (soles != null && gap < -0.003f && gap > -PlantReleaseClearance)
+                {
+                    float taper = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.010f, PlantReleaseClearance, -gap));
+                    desiredDrop = Mathf.Max(gap, -maxSoleDrop) * taper;
+                }
+                smoothedSoleDrop = deltaTime > 0f && deltaTime <= 0.25f
+                    ? Mathf.Lerp(smoothedSoleDrop, desiredDrop, 1f - Mathf.Exp(-deltaTime / 0.04f))
+                    : desiredDrop;
+                soleLift = Mathf.Abs(smoothedSoleDrop) > 0.0005f ? smoothedSoleDrop : 0f;
+            }
             if (soleLift != 0f) bones[0].position += Vector3.up * soleLift;
         }
 
@@ -1937,26 +2150,33 @@ namespace AstraUnity
         /// leaves every vector's height alone - so the sole stays flat and the
         /// foot keeps pointing where its owner pointed it.
         /// </summary>
-        static float AimSole(Transform foot, Transform toe, Vector3 worldUp)
+        static float AimSole(Transform foot, Transform toe, Vector3 worldUp, float weight = 1f)
         {
-            if (worldUp.sqrMagnitude < 1e-6f) return 0f;
+            if (weight <= 0f || worldUp.sqrMagnitude < 1e-6f) return 0f;
             worldUp.Normalize();
             // A shoe this far from the floor is not standing on it. Swinging it
             // down from here turns the foot past its own side - which is how a
             // kick ends up with the shoe on its head - so the frame is left
             // alone instead.
             if (Vector3.Angle(worldUp, Vector3.up) > MaxSoleTilt) return 0f;
+            Quaternion original = foot.rotation;
             Vector3 before;
             bool hadToe = ToeDirection(foot, toe, out before);
             foot.rotation = Quaternion.FromToRotation(worldUp, Vector3.up) * foot.rotation;
             // The toe moved with the foot, so its new direction is the old one
             // turned by the same rotation. Anything left over is the turn the
             // levelling introduced, and it is undone here.
+            float undone = 0f;
             Vector3 after;
-            if (!hadToe || !ToeDirection(foot, toe, out after)) return 0f;
-            float undone = Vector3.Angle(after, before);
-            foot.rotation = Quaternion.FromToRotation(after, before) * foot.rotation;
-            return undone;
+            if (hadToe && ToeDirection(foot, toe, out after))
+            {
+                undone = Vector3.Angle(after, before);
+                foot.rotation = Quaternion.FromToRotation(after, before) * foot.rotation;
+            }
+            float clamped = Mathf.Clamp01(weight);
+            if (clamped < 0.999f)
+                foot.rotation = Quaternion.Slerp(original, foot.rotation, clamped);
+            return undone * clamped;
         }
 
         /// <summary>
@@ -2271,6 +2491,10 @@ namespace AstraUnity
                     " frameYaw=" + FrameYawDegrees().ToString("F1") +
                     " bodyYaw=" + BodyYawDegrees().ToString("F1") +
                     " visualPose=" + hasVisualOrientation +
+                    " cameraPitch=" + (cameraPitchRad * Mathf.Rad2Deg).ToString("F1") +
+                    " headPitchZero=" + headPitchBaseline.ToString("F1") +
+                    " rgbPitchZero=" + visualPitchBaseline.ToString("F1") +
+                    " rgbPitchWeight=" + visualPitchWeight.ToString("F2") +
                     " backFacing=" + visualBackFacing +
                     " sidesSwapped=" + sidesSwapped +
                     " armDepth=" + (flipArmDepth ? "rotation" : "mirror") +

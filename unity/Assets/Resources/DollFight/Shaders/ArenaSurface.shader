@@ -5,6 +5,24 @@ Shader "DollFight/ArenaSurface"
     {
         Tags {"Queue"="Geometry" "RenderType"="Opaque"}
         Cull Off ZWrite On
+        CGINCLUDE
+        #include "UnityCG.cginc"
+        float3 FlagWind(float3 p, float2 type)
+        {
+            if(type.x>3.5 && type.x<4.5)
+            {
+                float w=type.y;
+                float gust=.72+.28*sin(.89*_Time.y-.71*p.x);
+                float wave=3.2*_Time.y-2.45*p.x+.6*p.z-2.2*w;
+                float curl=sin(wave)+.36*sin(2.51*wave+1.8*w);
+                float swing=w*gust;
+                p.z+=swing*(.11*curl+.03);
+                p.x+=swing*(.064+.048*sin(.85*wave));
+                p.y+=swing*(.035*curl*curl+.017*cos(1.6*wave));
+            }
+            return p;
+        }
+        ENDCG
         Pass
         {
             Tags {"LightMode"="ForwardBase"}
@@ -15,27 +33,21 @@ Shader "DollFight/ArenaSurface"
             #pragma multi_compile_fwdbase nolightmap nodirlightmap nodynlightmap novertexlight
             #include "UnityCG.cginc"
             #include "AutoLight.cginc"
-            #include "Lighting.cginc"
+            #include "ArenaLighting.cginc"
             #include "WetSurface.cginc"
-            sampler2D _StoneMap,_GrainMap,_Crag,_CragNormal,_StoneNormal; float _Theme; float4 _SideGlow; float3 _DuelShadowColor;
+            sampler2D _StoneMap,_GrainMap,_Crag,_CragNormal,_StoneNormal; float _Theme; float4 _SideGlow;
             struct App {float4 vertex:POSITION; float3 normal:NORMAL; float4 color:COLOR; float2 type:TEXCOORD1;};
             struct Vin {float4 pos:SV_POSITION; float3 p:TEXCOORD0; float3 norm:TEXCOORD1; float4 tint:COLOR; float type:TEXCOORD2; float3 view:TEXCOORD3; SHADOW_COORDS(4)};
             Vin vert(App v)
             {
                 Vin o;
-                float3 p=v.vertex.xyz;
-                if(v.type.x>3.5 && v.type.x<4.5)
-                {
-                    float w=v.type.y,phase=_Time.y*2.4+p.x*2.1+p.z*.75;
-                    p.z+=w*(.075*sin(phase)+.032*sin(phase*2.17));
-                    p.x+=w*.057*sin(phase*.83);
-                    p.y+=w*.025*cos(phase*1.7);
-                }
+                float3 p=FlagWind(v.vertex.xyz,v.type);
                 if(_Theme>.5 && _Theme<1.5 && v.type.x>4.5 && v.type.x<5.5 && p.z<7)
                 {
                     float gust=sin(_Time.y*6.9+p.x*7)+.44*sin(_Time.y*13.4+p.z*4);
                     p.x+=.009*gust; p.y+=.008*gust;
                 }
+                v.vertex.xyz=p;
                 o.pos=UnityObjectToClipPos(float4(p,1));o.p=p;o.norm=v.normal;o.type=v.type.x;o.tint=v.color;
                 o.view=mul(unity_WorldToObject,float4(_WorldSpaceCameraPos,1)).xyz-p;
                 TRANSFER_SHADOW(o);
@@ -65,7 +77,7 @@ Shader "DollFight/ArenaSurface"
                 n=normalize(n+(tangent*(2*relief.r-1)+bitangent*(2*relief.g-1))*(marble>.5?.25:cliff>.5?.39:stone>.5?.60:deck>.5?.23:.085));
                 float3 tint=GammaToLinearSpace(i.tint.rgb);
                 float3 K = _LightColor0.rgb;
-                float3 rim=_Theme<.5?float3(.12,.31,.46):_Theme<1.5?float3(.19,.15,.27):float3(.27,.43,.52);
+                float3 ambient=ArenaAmbient(n.y);
                 float3 key=normalize(mul((float3x3)unity_WorldToObject, _WorldSpaceLightPos0.xyz));
                 float ndl=saturate(dot(n,key));
                 float shadow=SHADOW_ATTENUATION(i);
@@ -94,7 +106,14 @@ Shader "DollFight/ArenaSurface"
                 if(deck>.5) baseColor=tint*(.14+1.88*grainRGB);
                 if(metal>.5) baseColor*=.65+.55*smoothstep(.12,.42,grain);
                 if(style>2.5 && style<3.5) baseColor*=.74+.36*grain;
-                if(style>3.5 && style<4.5) baseColor*=(.69+.26*sin(i.p.y*31+i.p.x*4))*(.82+.40*grain);
+                if(style>3.5 && style<4.5)
+                {
+                    // Backlit dyed fabric transmits a little warm light through each moving fold.
+                    float3 fold=normalize(cross(ddx(i.p),ddy(i.p)));
+                    half scatter=.18+.34*abs(dot(fold,key));
+                    float3 cloth=tint*(.81+.38*grain)*(.15+ambient*.72+scatter*K);
+                    return float4(ArenaFog(cloth,length(i.view)),1);
+                }
                 float wetMask = floorMat * smoothstep(.68,.94,n.y) * WetCoverage(i.p.xz) * (_Theme < .5 ? 1 : _Theme < 1.5 ? .19 : .14);
                 if(deck>.5 && n.y>.68)
                 {
@@ -139,8 +158,14 @@ Shader "DollFight/ArenaSurface"
                 }
                 baseColor *= 1 - .35 * wetMask;
                 float rough = lerp(.54 - .20 * metal, .10, wetMask);
-                float3 color=baseColor*(rim*(.28+.30*saturate(n.y))+.13+K*(.14+1.24*ndl)*lerp(_DuelShadowColor*.65,1,shadow));
-                if(_Theme>.5 && _Theme<1.5)
+                float3 color=baseColor*(ambient+K*(.14+1.24*ndl)*lerp(_DuelShadowColor*.65,1,shadow));
+                if(_Theme<.5)
+                {
+                    // Warm pools under the two dock lamps in local quay coordinates.
+                    float2 lamp=float2(abs(i.p.x)-3.56,i.p.z-2.94);
+                    color+=baseColor*float3(1.2,.63,.22)*saturate(n.y)*exp2(-dot(lamp,lamp)*.88);
+                }
+                else if(_Theme<1.5)
                 {
                     float2 lamp=float2(abs(i.p.x)-3.37,i.p.z-1.47);
                     float dist=smoothstep(.55,8.0,length(i.p.xz));
@@ -163,14 +188,13 @@ Shader "DollFight/ArenaSurface"
                     color=(tint*(1.30*f)+float3(.04,.032,.025))*(_Theme>.5?.61:1);
                     if(_Theme<.5) color*=.84+.29*(i.p.x>0?_SideGlow.x:_SideGlow.y);
                 }
-                float3 reflected=reflect(-view,n);
-                float3 skyReflection=lerp(float3(.20,.23,.39),float3(.46,.65,.81),saturate(.3+.7*reflected.y));
-                float beacon=pow(saturate(dot(reflected,normalize(float3(.38,.12,.92)))),18);
-                skyReflection+=float3(.52,.27,.09)*beacon;
-                if(floorMat>.5)
+                UNITY_BRANCH if(wetMask>.001)
                 {
+                    float3 reflected=reflect(-view,n);
+                    float3 worldRay=UnityObjectToWorldDir(reflected);
+                    float3 reflection=WetReflection(worldRay,rough,unity_AmbientSky.rgb);
                     float fresnel=pow(1-saturate(dot(n,view)),2.2);
-                    color=lerp(color,skyReflection,wetMask*(.10+.64*fresnel));
+                    color=lerp(color,reflection,wetMask*(.15+.69*fresnel));
                     color+=K*StripReflection(reflected,key)*wetMask*.40;
                     if (_Theme < .5)
                     {
@@ -182,11 +206,28 @@ Shader "DollFight/ArenaSurface"
                              float3(0,.58,1)*StripReflection(reflected,blue)*(.4+_SideGlow.y));
                     }
                 }
-                float haze=saturate((length(i.view)-6)/23)*.15;
-                return float4(lerp(color,unity_FogColor.rgb,haze),1);
+                return float4(ArenaFog(color,length(i.view)),1);
             }
             ENDCG
         }
-        UsePass "Legacy Shaders/VertexLit/SHADOWCASTER"
+        Pass
+        {
+            Tags { "LightMode"="ShadowCaster" }
+            CGPROGRAM
+            #pragma vertex cast
+            #pragma fragment shadow
+            #pragma multi_compile_shadowcaster
+            struct Input { float4 vertex:POSITION; float3 normal:NORMAL; float2 type:TEXCOORD1; };
+            struct Shadow { V2F_SHADOW_CASTER; };
+            Shadow cast(Input v)
+            {
+                Shadow o;
+                v.vertex.xyz=FlagWind(v.vertex.xyz,v.type);
+                TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
+                return o;
+            }
+            float4 shadow(Shadow i):SV_Target { SHADOW_CASTER_FRAGMENT(i) }
+            ENDCG
+        }
     }
 }

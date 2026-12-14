@@ -27,6 +27,8 @@ namespace DollFight
         static readonly int ShadowTintId = Shader.PropertyToID("_ShadowTint"), HighlightTintId = Shader.PropertyToID("_HighlightTint");
         static readonly int VignetteColorId = Shader.PropertyToID("_VignetteColor"), FlashColorId = Shader.PropertyToID("_FlashColor");
         static readonly int ImpactFrameId = Shader.PropertyToID("_ImpactFrame"), ShockwaveId = Shader.PropertyToID("_Shockwave");
+        static readonly int GuardBreakId = Shader.PropertyToID("_GuardBreak"), FocusDepthId = Shader.PropertyToID("_FocusDepth");
+        static readonly int ImpactTintId = Shader.PropertyToID("_ImpactTint");
         const int MaxLevels = 7;
         DollFightDemo scene;
         Camera arenaCamera;
@@ -36,7 +38,8 @@ namespace DollFight
         bool packedBloom;
         Material material;
         DuelFeedback feedback;
-        int impactFrames, impactLength;
+        float cutStart, cutSeconds, breakStart = float.NegativeInfinity;
+        Vector3 breakPoint, shockPoint;
         float flash, flashRate, aberration, aberrationRate, radial, radialRate;
         Vector2 impactUv = new Vector2(.5f, .5f);
         float shockAge = -1, shockDuration = .26f, shockStrength;
@@ -93,21 +96,36 @@ namespace DollFight
 
         void OnImpact(DuelImpact impact)
         {
-            NotifyWorldImpact(impact.world, 0f);
-            if (impact.kind == DuelImpactKind.Parry || impact.kind == DuelImpactKind.Clash ||
-                impact.kind == DuelImpactKind.GuardBreak || impact.kind == DuelImpactKind.Hit &&
-                (impact.heavy || impact.contact?.critical == true))
+            if (!Enabled || !isActiveAndEnabled || feedback.intensity <= 0) return;
+            if (impact.UltimateHit)
             {
-                impactTint=DuelUiArt.TeamPrimary(impact.contact?.attacker??0);
-                StartImpact(2);
+                NotifyWorldImpact(impact.world, 1.25f);
+                StartImpact(.050f, impact.color);
+                Kick(.27f, .18f, .009f, .032f, .32f);
             }
+            else if (impact.kind == DuelImpactKind.GuardBreak)
+            {
+                breakPoint = impact.world;
+                breakStart = Time.unscaledTime;
+                NotifyWorldImpact(impact.world, .95f);
+            }
+            else if (impact.HeavyHit) NotifyWorldImpact(impact.world, .76f);
+        }
+
+        internal void ShowKnockout(bool match)
+        {
+            if (!Enabled || !isActiveAndEnabled || (feedback != null && feedback.intensity <= 0)) return;
+            var contact = feedback?.LastContact;
+            if (contact != null) NotifyWorldImpact(HumanoidReplay.StageToUnity(contact.position), 1.3f);
+            else impactUv = new Vector2(.5f, .5f);
+            StartImpact(match ? .065f : .05f, contact == null ? DuelUiArt.AnimeGold : DuelUiArt.TeamPrimary(contact.attacker));
+            Kick(.34f, .18f, .009f, .042f, .40f);
         }
 
         public void NotifyWorldImpact(Vector3 worldPos, float shockPower)
         {
             if (!Enabled || !enabled || arenaCamera == null) return;
-            Vector3 vp = arenaCamera.WorldToViewportPoint(worldPos);
-            if (vp.z > 0) impactUv = new Vector2(Mathf.Clamp01(vp.x), Mathf.Clamp01(vp.y));
+            shockPoint = worldPos;
             if (shockPower > 0 && (feedback == null || feedback.intensity > 0))
             {
                 float gain = feedback != null ? Mathf.Clamp(feedback.intensity, 0f, 1.5f) : 1f;
@@ -117,10 +135,11 @@ namespace DollFight
             }
         }
 
-        internal void StartImpact(int frames)
+        void StartImpact(float seconds, Color tint)
         {
-            if (Enabled && isActiveAndEnabled && (feedback == null || feedback.intensity > 0))
-                impactFrames = impactLength = frames;
+            impactTint = tint;
+            cutStart = Time.unscaledTime;
+            cutSeconds = seconds;
         }
 
         void OnCleared() { ClearKicks(); }
@@ -134,7 +153,13 @@ namespace DollFight
             if (radialAmount > radial) { radial = radialAmount; radialRate = radialAmount / Mathf.Max(.02f, seconds); }
         }
 
-        public void ClearKicks() { flash = aberration = radial = 0; impactFrames = 0; shockAge = -1; shockStrength = 0; }
+        public void ClearKicks()
+        {
+            flash = aberration = radial = cutSeconds = 0;
+            breakStart = float.NegativeInfinity;
+            shockAge = -1;
+            shockStrength = 0;
+        }
 
         void Update()
         {
@@ -187,29 +212,48 @@ namespace DollFight
             material.SetFloat(ContrastId, contrast);
             material.SetFloat(VignetteId, vignette);
             material.SetFloat(AmbientOcclusionId, ambientOcclusion);
-            material.SetFloat(FlashId, flash);
-            material.SetFloat(AberrationId, aberration);
-            material.SetFloat(RadialId, radial);
+            float gain = feedback != null ? Mathf.Clamp01(feedback.intensity) : 1f;
+            material.SetFloat(FlashId, flash * gain);
+            material.SetFloat(AberrationId, aberration * gain);
+            material.SetFloat(RadialId, radial * gain);
             material.SetColor(ShadowTintId, shadowTint);
             material.SetColor(HighlightTintId, highlightTint);
             material.SetColor(VignetteColorId, vignetteColor);
             material.SetColor(FlashColorId, flashColor);
             float shockT = shockAge >= 0 && shockDuration > 1e-4f ? Mathf.Clamp01(shockAge / shockDuration) : -1f;
-            material.SetVector(ShockwaveId, new Vector4(impactUv.x, impactUv.y, shockT, shockStrength));
-            // Eye-space depth keeps the focus attached during dollies and camera cuts.
-            float focus=arenaCamera.farClipPlane;
-            var actors=scene?.Actors;
+            if (shockT >= 0)
+            {
+                // The hit can precede camera framing, shake or a cinematic cut in LateUpdate.
+                Vector3 vp = arenaCamera.WorldToViewportPoint(shockPoint);
+                if (vp.z > 0) impactUv = new Vector2(Mathf.Clamp01(vp.x), Mathf.Clamp01(vp.y));
+                else shockT = -1;
+            }
+            material.SetVector(ShockwaveId, new Vector4(impactUv.x, impactUv.y, shockT, gain > 0 ? shockStrength : 0));
+            float breakT = (Time.unscaledTime - breakStart) / .24f;
+            Vector4 localTint = Vector4.zero;
+            if (breakT >= 0 && breakT < 1)
+            {
+                Vector3 vp = arenaCamera.WorldToViewportPoint(breakPoint);
+                if (vp.z > 0) localTint = new Vector4(vp.x, vp.y, breakT, gain * (1 - breakT) * (1 - breakT));
+            }
+            material.SetVector(GuardBreakId, localTint);
+
+            // Start the depth ramp behind the farther fighter, even in oblique close-ups.
+            float focus = arenaCamera.farClipPlane;
+            var actors = scene?.Actors;
             if (actors != null && actors.Length == 2 && actors[0] != null && actors[1] != null &&
                 actors[0].isActiveAndEnabled && actors[1].isActiveAndEnabled && actors[0].Ready && actors[1].Ready)
             {
-                Vector3 midpoint=(actors[0].Bones[2].position+actors[1].Bones[2].position)*.5f;
-                focus=Vector3.Dot(midpoint-arenaCamera.transform.position,arenaCamera.transform.forward);
+                Vector3 eye = arenaCamera.transform.position, forward = arenaCamera.transform.forward;
+                focus = Mathf.Max(Vector3.Dot(actors[0].Bones[2].position - eye, forward),
+                    Vector3.Dot(actors[1].Bones[2].position - eye, forward));
             }
-            material.SetFloat("_FocusDepth",focus);
-            material.SetColor("_ImpactTint",impactTint);
-            material.SetFloat(ImpactFrameId, impactFrames <= 0 ? 0 : impactLength - impactFrames + 1);
+            material.SetFloat(FocusDepthId, focus);
+            impactTint.a = gain;
+            material.SetColor(ImpactTintId, impactTint);
+            float elapsed = Time.unscaledTime - cutStart;
+            material.SetFloat(ImpactFrameId, elapsed < cutSeconds && gain > 0 ? (elapsed < cutSeconds * .5f ? 1f : 2f) : 0f);
             Graphics.Blit(source, destination, material, 3);
-            if (impactFrames > 0) impactFrames--;
             for (int i = 0; i < count; i++) { RenderTexture.ReleaseTemporary(levels[i]); levels[i] = null; }
         }
 

@@ -174,7 +174,8 @@ namespace AstraUnity.Editor
             long beforeBytes = GC.GetAllocatedBytesForCurrentThread();
             for (int i = 0; i < 64; i++) mlp.Predict(punch0, times, future0);
             long afterBytes = GC.GetAllocatedBytesForCurrentThread();
-            Assert.That(afterBytes - beforeBytes, Is.EqualTo(0L), "Warm DCT-Manifold-siMLPe inference must allocate zero GC memory.");
+            // Avoid boxing Is.EqualTo(0L) inside the measured interval under the .NET JIT.
+            Assert.That(afterBytes == beforeBytes, Is.True, "Warm DCT-Manifold-siMLPe inference must allocate zero GC memory.");
         }
 
         [Test]
@@ -260,6 +261,79 @@ namespace AstraUnity.Editor
         }
 
         [Test]
+        public void ManifoldUsesOnlyCompleteWindowsAndDropsHistoryAfterStall()
+        {
+            var v2 = new PoseResidualMlp(new byte[PoseResidualMlp.ExpectedByteCount]);
+            var v1 = new PoseResidualMlp(new byte[PoseResidualMlp.LegacyExpectedByteCount]);
+            Assert.That(v2.IsV2, Is.True);
+            Assert.That(v1.IsV2, Is.False);
+            var filter = new AstraPoseEstimator(v2);
+            var body = MakeBody(new Vector3(0, 0, 2200));
+            for (int t = 0; t < 21; t++)
+            {
+                filter.Observe(body, t / 30.0);
+                Assert.That(filter.ManifoldForecastFrames, Is.EqualTo(t < 7 ? 0 : t < 15 ? 8 : 16));
+                Assert.That(filter.ManifoldHistoryCount, Is.EqualTo(Math.Min(t + 1, 8)));
+            }
+            filter.SetManifoldPredictor(v1);
+            Assert.That(filter.ManifoldForecastFrames, Is.EqualTo(8));
+            filter.SetManifoldPredictor(null);
+            Assert.That(filter.ManifoldForecastFrames, Is.Zero);
+            filter.SetManifoldPredictor(v2);
+            Assert.That(filter.ManifoldForecastFrames, Is.EqualTo(16));
+            filter.Observe(body, 1.5);
+            Assert.That(filter.ManifoldForecastFrames, Is.Zero);
+            for (int t = 1; t < 8; t++) filter.Observe(body, 1.5 + t / 30.0);
+            Assert.That(filter.ManifoldForecastFrames, Is.EqualTo(8));
+        }
+
+        [TestCase(8)]
+        [TestCase(13)]
+        [TestCase(16)]
+        [TestCase(21)]
+        public void MissingWristUsesEachHeadAtItsPacketRelativeTime(int packets)
+        {
+            // Deliberately distinct heads make a time shift, stale ring entry or
+            // accidentally taking the old linear interpolation observable.
+            var weights = new float[PoseResidualMlp.ParameterCount];
+            weights[14 * PoseResidualMlp.Hidden] = .5f; // observed velocity
+            weights[18 * PoseResidualMlp.Hidden] = .15f; // long DCT
+            int output = (PoseResidualMlp.MotDim + PoseResidualMlp.CtxDim + 1) * PoseResidualMlp.Hidden;
+            weights[output] = .04f;
+            weights[output + 1] = .12f;
+            weights[output + 2] = .06f;
+            weights[output + 3] = .15f;
+            byte[] bytes = new byte[PoseResidualMlp.ExpectedByteCount];
+            Buffer.BlockCopy(weights, 0, bytes, 0, bytes.Length);
+            var model = new PoseResidualMlp(bytes);
+            var filter = new AstraPoseEstimator(model);
+            int keep = packets < PoseResidualMlp.LongFrames ? PoseResidualMlp.Frames : PoseResidualMlp.LongFrames;
+            var history = new SkeletonBody[keep];
+            var times = new double[keep];
+            for (int t = 0; t < packets; t++)
+            {
+                var body = MakePunchBody(Mathf.Max(0, t - packets + 8) * .11f, occludeWrist: t >= packets - 2);
+                filter.Observe(body, t / 30.0);
+                int idx = t - packets + keep;
+                if (idx < 0) continue;
+                history[idx] = body;
+                times[idx] = t / 30.0;
+            }
+            var future = new Vector3[PoseResidualMlp.Horizons * PoseResidualMlp.Joints];
+            model.Predict(history, times, future);
+            Vector3 root = history[keep - 1].joints[Pelvis].position;
+            for (int h = 0; h < PoseResidualMlp.Horizons; h++)
+            {
+                Assert.That(filter.TryPredictPosition(JointType.LeftWrist, h / 30.0, out var actual), Is.True);
+                var expected = root + future[h * PoseResidualMlp.Joints + Wrist];
+                Assert.That(Vector3.Distance(actual, expected), Is.LessThan(.02f), $"Wrong head at {h}/30 s");
+            }
+            Assert.That(filter.TryPredictPosition(JointType.LeftWrist, 1.0 / 60, out var half), Is.True);
+            var midpoint = Vector3.Lerp(future[Wrist], future[PoseResidualMlp.Joints + Wrist], .5f);
+            Assert.That(Vector3.Distance(half, root + midpoint), Is.LessThan(.02f));
+        }
+
+        [Test]
         public void OccludedFastPunchAdvancesContinuouslyWithoutSawtoothAndRecoversSmoothly()
         {
             var mlp = PoseResidualMlp.TryLoadDefault();
@@ -313,6 +387,87 @@ namespace AstraUnity.Editor
             var justRecovered = filter.Sample(0, false).joints[Wrist].position;
             Assert.That(Vector3.Distance(beforeRecovery, justRecovered), Is.LessThan(35f),
                 "Recovery from DCT-Manifold-siMLPe forecast caused a visual snap.");
+        }
+
+        [TestCase(350f, 40f, true)]
+        [TestCase(350f, 0f, false)]
+        [TestCase(350f, -40f, false)]
+        [TestCase(850f, 40f, false)]
+        public void DelayedPairedHintRequiresPlausibleForearmAndElbowSupport(float jump, float elbowStep, bool supported)
+        {
+            // Both wrist and hand fail the measurement gate together. Even a coherent
+            // pair is insufficient without anatomically plausible elbow support.
+            var filter = new AstraPoseEstimator(PoseResidualMlp.TryLoadDefault());
+            var control = new AstraPoseEstimator(PoseResidualMlp.TryLoadDefault());
+            var root = new Vector3(0f, 0f, 2200f);
+            const int hand = (int)JointType.LeftHand;
+            for (int i = 0; i < 8; i++)
+            {
+                filter.Observe(MakeBody(root), i / 30.0);
+                control.Observe(MakeBody(root), i / 30.0);
+            }
+            var rejected = MakeBody(root);
+            rejected.joints[Wrist].position.x += jump;
+            rejected.joints[hand].position.x += jump;
+            rejected.joints[Elbow].position.x += elbowStep;
+            var hidden = MakeBody(root);
+            hidden.joints[Wrist].status = hidden.joints[hand].status = 0;
+            hidden.joints[Elbow].position.x += elbowStep;
+            filter.Observe(rejected, 8 / 30.0);
+            control.Observe(hidden, 8 / 30.0);
+            Assert.That(filter.Sample(0).joints[Wrist].status, Is.EqualTo(1));
+            Assert.That(filter.TryPredictPosition(JointType.LeftWrist, 0, out var before), Is.True);
+            Assert.That(control.TryPredictPosition(JointType.LeftWrist, 0, out var reference), Is.True);
+            Assert.That(Vector3.Distance(before, reference), Is.LessThan(.01f));
+
+            hidden.joints[Elbow].position.x += elbowStep;
+            filter.Observe(hidden, 9 / 30.0);
+            control.Observe(hidden, 9 / 30.0);
+            Assert.That(filter.TryPredictPosition(JointType.LeftWrist, 0, out var after), Is.True);
+            Assert.That(control.TryPredictPosition(JointType.LeftWrist, 0, out reference), Is.True);
+            if (supported)
+            {
+                Assert.That(after.x, Is.GreaterThan(reference.x + 10f));
+                Assert.That(Vector3.Distance(after, reference), Is.LessThanOrEqualTo(145f));
+            }
+            else Assert.That(Vector3.Distance(after, reference), Is.LessThan(.01f));
+            Assert.That(filter.TryPredictPosition(JointType.LeftWrist, .12, out after), Is.True);
+            Assert.That(control.TryPredictPosition(JointType.LeftWrist, .12, out reference), Is.True);
+            Assert.That(Vector3.Distance(after, reference), Is.LessThan(.01f));
+        }
+
+        [Test]
+        public void LargeReacquisitionOffsetDecaysContinuouslyAcrossAnotherDrop()
+        {
+            var mlp = PoseResidualMlp.TryLoadDefault();
+            var filter = new AstraPoseEstimator(mlp);
+            var root = new Vector3(0f, 0f, 2200f);
+            for (int i = 0; i < 8; i++) filter.Observe(MakeBody(root), i / 30.0);
+            var displaced = MakeBody(root);
+            displaced.joints[Wrist].position.x += 500f;
+            filter.Observe(displaced, 8 / 30.0);
+            Assert.That(filter.TryPredictPosition(JointType.LeftWrist, 1.0 / 30, out var prior), Is.True);
+            filter.Observe(displaced, 9 / 30.0);
+            Assert.That(filter.IsRecovering(JointType.LeftWrist), Is.True);
+            Assert.That(filter.TryPredictPosition(JointType.LeftWrist, 0, out var start), Is.True);
+            Assert.That(Vector3.Distance(start, prior), Is.LessThan(1f));
+
+            // Isolate recovery from the new network prediction and bone projection.
+            var state = (Array)typeof(AstraPoseEstimator).GetField("tracks", Private).GetValue(filter);
+            object wrist = state.GetValue(Wrist);
+            var method = typeof(AstraPoseEstimator).GetMethod("RecoveryOffset", Private);
+            Vector3 Offset(double now) => (Vector3)method.Invoke(filter, new object[] {wrist, now});
+            double next = 10 / 30.0;
+            Vector3 before = Offset(next);
+            mlp.Stabilize = false;
+            Assert.That(before.magnitude, Is.LessThan(Offset(next).magnitude));
+            mlp.Stabilize = true;
+            var hidden = MakeBody(root);
+            hidden.joints[Wrist].status = 0;
+            filter.Observe(hidden, next);
+            Assert.That(Vector3.Distance(before, Offset(next)), Is.LessThan(1e-5f));
+            Assert.That(Offset(next + .016).magnitude, Is.LessThan(before.magnitude));
+            Assert.That(Offset(next + .09), Is.EqualTo(Vector3.zero));
         }
 
         [Test]

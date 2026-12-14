@@ -20,6 +20,7 @@ def synthetic_pose(
     pelvis_yaw_deg: float | None = None,
     head_yaw_deg: float | None = None,
     y_up: bool = False,
+    head_pitch_deg: float = 0.0,
 ):
     """Build 33 MediaPipe world + screen landmarks at an arbitrary 360-degree yaw.
 
@@ -40,6 +41,7 @@ def synthetic_pose(
     c_rad = math.radians(chest_yaw_deg)
     p_rad = math.radians(pelvis_yaw_deg)
     h_rad = math.radians(head_yaw_deg)
+    pitch = math.radians(head_pitch_deg)
 
     # Anatomical right vector at yaw theta: (-cos(theta), 0, +sin(theta)).
     sh_half = np.array([-0.20 * math.cos(c_rad), 0.0, 0.20 * math.sin(c_rad)])
@@ -51,7 +53,9 @@ def synthetic_pose(
     world[bo.LEFT_HIP] = np.array([0.0, 0.28, 0.0]) - hip_half
 
     ear_half = np.array([-0.07 * math.cos(h_rad), 0.0, 0.07 * math.sin(h_rad)])
-    head_forward = np.array([-math.sin(h_rad), 0.0, -math.cos(h_rad)])
+    head_forward = np.array(
+        [-math.sin(h_rad) * math.cos(pitch), -math.sin(pitch), -math.cos(h_rad) * math.cos(pitch)]
+    )
     ear_centre = np.array([0.0, -0.44, 0.0])
     world[bo.RIGHT_EAR] = ear_centre + ear_half
     world[bo.LEFT_EAR] = ear_centre - ear_half
@@ -83,6 +87,53 @@ class _StubBody:
 
 
 class BodyOrientationTests(unittest.TestCase):
+    def test_facial_pitch_is_positive_up_independent_of_y_convention_and_yaw(self):
+        for y_up in (False, True):
+            for yaw, pitch in ((0, 0), (-30, 18), (40, -27)):
+                inputs = synthetic_pose(0, head_yaw_deg=yaw, head_pitch_deg=pitch, y_up=y_up)
+                solved = bo.solve_pose_orientation(*inputs, mirrored_input=True)
+                self.assertAlmostEqual(solved.head_pitch, pitch)
+                self.assertAlmostEqual(solved.head_pitch_confidence, 1.0)
+                self.assertAlmostEqual(solved.head_yaw, yaw)
+
+    def test_pitch_fades_at_profile_and_rejects_back_view(self):
+        for yaw, expected in ((50, 1 / 3), (-55, 0), (90, 0), (180, 0)):
+            solved = bo.solve_pose_orientation(*synthetic_pose(yaw, head_pitch_deg=12))
+            self.assertAlmostEqual(solved.head_pitch_confidence, expected)
+
+    def test_unreliable_face_releases_pitch_without_dropping_body(self):
+        for cause in ("ear", "nose", "fist", "cropped", "collapsed", "nonfinite"):
+            with self.subTest(cause=cause):
+                world, screen, vis = synthetic_pose(10, head_pitch_deg=-14)
+                if cause == "ear":
+                    vis[bo.LEFT_EAR] = 0.1
+                elif cause == "nose":
+                    vis[bo.NOSE] = 0.2
+                elif cause == "fist":
+                    screen[bo.RIGHT_WRIST] = screen[bo.NOSE]
+                elif cause == "cropped":
+                    screen[bo.RIGHT_EAR, 1] = -0.1
+                elif cause == "collapsed":
+                    world[bo.NOSE] = 0.5 * (world[bo.LEFT_EAR] + world[bo.RIGHT_EAR])
+                else:
+                    world[bo.RIGHT_EAR, 2] = np.nan
+                solved = bo.solve_pose_orientation(world, screen, vis)
+                self.assertEqual(solved.head_pitch_confidence, 0)
+                self.assertAlmostEqual(solved.chest_yaw, 10)
+                self.assertAlmostEqual(solved.confidence, 1)
+
+    def test_pitch_bridges_skipped_frames_but_expires_before_held_yaw(self):
+        tracker = bo.BodyOrientationTracker(model_path=Path("missing.task"))
+        tracker._last = bo.solve_pose_orientation(*synthetic_pose(10, head_pitch_deg=15))
+        tracker._last_at = 1.0
+        skipped = tracker._held(1.04)
+        self.assertAlmostEqual(skipped.head_pitch, 15)
+        self.assertEqual(skipped.head_pitch_confidence, 1.0)
+        self.assertEqual(skipped.landmarks_uv, ())
+        missing = tracker._held(1.20)
+        self.assertEqual(missing.head_pitch_confidence, 0.0)
+        self.assertAlmostEqual(missing.head_yaw, 10)
+
     def test_octant_yaws_and_twist_are_recovered_across_both_y_conventions(self):
         for y_up in (False, True):
             for expected in (0.0, 45.0, 90.0, 135.0, 180.0, -135.0, -90.0, -45.0):
@@ -188,15 +239,11 @@ class BodyOrientationTests(unittest.TestCase):
             vis[occluded_ear] = 0.04
             solved = bo.solve_pose_orientation(world, screen, vis)
             self.assertIsNotNone(solved)
-            self.assertAlmostEqual(
-                bo.delta_degrees(expected_yaw, solved.chest_yaw), 0.0, delta=6.0
-            )
+            self.assertAlmostEqual(bo.delta_degrees(expected_yaw, solved.chest_yaw), 0.0, delta=6.0)
             self.assertAlmostEqual(
                 bo.delta_degrees(expected_yaw, solved.pelvis_yaw), 0.0, delta=6.0
             )
-            self.assertAlmostEqual(
-                bo.delta_degrees(expected_yaw, solved.head_yaw), 0.0, delta=6.0
-            )
+            self.assertAlmostEqual(bo.delta_degrees(expected_yaw, solved.head_yaw), 0.0, delta=6.0)
 
     def test_pair_hands_with_pose_keeps_anatomical_hands_at_0_and_180(self):
         def make_hand(u: float, v: float, wrong_label: str) -> dict:

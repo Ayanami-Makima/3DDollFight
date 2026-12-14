@@ -534,7 +534,173 @@ namespace AstraUnity.Editor
             body.Joint(JointType.Head).position = neck + Quaternion.Euler(80f, 0f, 0f) * Vector3.up * 85f;
             Pose(Quaternion.identity);
             float headTilt = Quaternion.Angle(neutralHead, actor.Bones[4].rotation);
-            Assert.That(headTilt, Is.EqualTo(45f).Within(.5f));
+            Assert.That(headTilt, Is.EqualTo(12f).Within(.15f));
+        }
+
+        void SetHeadAxis(float down, float roll = 0f, float yaw = 0f)
+        {
+            Vector3 axis = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(down, 0f, roll) * Vector3.up;
+            body.Joint(JointType.Head).position = body.Joint(JointType.Neck).position +
+                95f * new Vector3(axis.x, axis.y, -axis.z);
+        }
+
+        [TestCase(25f)]
+        [TestCase(30f)]
+        [TestCase(35f)]
+        public void ShortHeadSegmentRejectsCentimetresOfDepthNoise(float depthMm)
+        {
+            var bind = actor.Bones[4].rotation;
+            body.Joint(JointType.Head).position = body.Joint(JointType.Neck).position +
+                new Vector3(0f, 95f, depthMm);
+            Pose(Quaternion.identity);
+            float raw = Mathf.Atan2(depthMm, 95f) * Mathf.Rad2Deg;
+            Assert.That(HeadPitch(bind), Is.EqualTo(-.35f * (raw - 6f)).Within(.15f));
+        }
+
+        [Test]
+        public void FilteredHeadRespectsWorldLimitsWhileChestChangesDirection()
+        {
+            var bind = actor.Bones[4].rotation;
+            var mid = body.Joint(JointType.MidSpine).position;
+            for (int i = 0; i < 60; ++i)
+            {
+                float sign = i % 20 < 10 ? 1f : -1f;
+                body.Joint(JointType.ShoulderSpine).position = mid + new Vector3(0f, 230f, sign * 175f);
+                SetHeadAxis(-70f, -sign * 30f);
+                Pose(Quaternion.Euler(0f, i * 3f, 0f), restingHz: 1.9f);
+                Assert.That(HeadPitch(bind), Is.InRange(-12.01f, 26.01f), $"pitch at {i}");
+                Quaternion delta = actor.Bones[4].rotation * Quaternion.Inverse(bind);
+                float roll = Mathf.Atan2((delta * Vector3.right).y, (delta * Vector3.up).y) * Mathf.Rad2Deg;
+                Assert.That(Mathf.Abs(roll), Is.LessThanOrEqualTo(20.01f), $"roll at {i}");
+            }
+        }
+
+        float HeadPitch(Quaternion bind)
+        {
+            Vector3 forward = actor.Bones[4].rotation * Quaternion.Inverse(bind) * Vector3.forward;
+            return -Mathf.Asin(Mathf.Clamp(forward.y, -1f, 1f)) * Mathf.Rad2Deg;
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void LookingDownDuringEitherBindDoesNotTiltTheNeutralHeadBack(bool tPose)
+        {
+            SetHeadAxis(23f);
+            if (tPose) Assert.That(live.Calibrate(body), Is.True);
+            else BindStanding();
+            Quaternion bind = actor.Bones[4].rotation;
+            SetHeadAxis(0f);
+            Pose(Quaternion.identity);
+            Rotation(bind, actor.Bones[4].rotation);
+            SetHeadAxis(14f);
+            Pose(Quaternion.identity);
+            Assert.That(HeadPitch(bind), Is.EqualTo(10f).Within(.15f));
+        }
+
+        [TestCase(-5f, 0f)]
+        [TestCase(-18f, -4.2f)]
+        [TestCase(18f, 18f)]
+        [TestCase(55f, 26f)]
+        public void DepthPitchIsAsymmetricAndIndependentOfRollAndYaw(float down, float expected)
+        {
+            Quaternion bind = actor.Bones[4].rotation;
+            Quaternion facing = Quaternion.Euler(0f, -80f, 0f);
+            SetVisualOrientation(0f, 0f, 65f, false);
+            SetHeadAxis(down, 32f, 65f);
+            Pose(facing);
+            Rotation(facing * Quaternion.Euler(0f, 65f, 0f) * Quaternion.Euler(expected, 0f, 20f) * bind,
+                actor.Bones[4].rotation);
+        }
+
+        [Test]
+        public void GuardLeanDoesNotRaiseTheHeadOrTrainTheStandingZero()
+        {
+            Quaternion bind = actor.Bones[4].rotation;
+            var mid = body.Joint(JointType.MidSpine).position;
+            body.Joint(JointType.ShoulderSpine).position = mid + new Vector3(0f, 230f, -107f);
+            SetHeadAxis(0f);
+            Pose(Quaternion.identity);
+            Rotation(bind, actor.Bones[4].rotation);
+            body.Joint(JointType.Head).status = 0;
+            Pose(Quaternion.identity);
+            Assert.That(HeadPitch(bind), Is.EqualTo(8.73f).Within(.2f));
+            body.Joint(JointType.Head).status = 2;
+            SetHeadAxis(15f);
+            var update = typeof(AstraLivePlayer).GetMethod("UpdateStandingHipZeroPoint", Private);
+            for (int i = 0; i < 65; i++)
+            {
+                Pose(Quaternion.identity, deltaTime: .1f);
+                update.Invoke(live, new object[] { body, .1f });
+            }
+            Assert.That(HeadPitch(bind), Is.EqualTo(15f).Within(.15f));
+            body.Joint(JointType.ShoulderSpine).position = mid + Vector3.up * 230f;
+            for (int i = 0; i < 65; i++)
+            {
+                Pose(Quaternion.identity, deltaTime: .1f);
+                update.Invoke(live, new object[] { body, .1f });
+            }
+            Assert.That(HeadPitch(bind), Is.InRange(.45f, .85f));
+        }
+
+        [Test]
+        public void VisualPitchFadesBackToDepthBeforeTheYawHoldExpires()
+        {
+            var bind = actor.Bones[4].rotation;
+            SetVisualOrientation(0f, 0f, 0f, false);
+            var frame = live.handReceiver.LatestFrame;
+            Assert.That(frame.IsValid() && !frame.HasHeadPitch, Is.True);
+            SetHeadAxis(-18f);
+            frame.headPitch = -15f;
+            frame.headPitchConfidence = 1f;
+            for (int i = 0; i < 15; i++) Pose(Quaternion.identity, deltaTime: .05f);
+            Assert.That(HeadPitch(bind), Is.EqualTo(15f).Within(.15f));
+            typeof(AstraHandReceiver).GetField("lastAcceptedTicks", Private).SetValue(live.handReceiver,
+                System.Diagnostics.Stopwatch.GetTimestamp() - System.Diagnostics.Stopwatch.Frequency / 4);
+            Pose(Quaternion.identity, deltaTime: .05f);
+            Assert.That(HeadPitch(bind), Is.InRange(6f, 10f));
+            for (int i = 0; i < 12; i++) Pose(Quaternion.identity, deltaTime: .05f);
+            Assert.That(HeadPitch(bind), Is.EqualTo(-4.2f).Within(.15f));
+            frame.headPitch = float.NaN;
+            Assert.That(frame.HasHeadPitch, Is.False);
+            Assert.That(frame.IsValid(), Is.True, "An invalid optional pitch should not discard the hands or yaw");
+        }
+
+        [Test]
+        public void CroppedDepthHeadCanBindOnlyWithAFreshFaceAndNeverCreatesASensorJoint()
+        {
+            SetVisualOrientation(0f, 0f, 0f, false);
+            var frame = live.handReceiver.LatestFrame;
+            body.Joint(JointType.Head).status = 0;
+            var issue = typeof(AstraLivePlayer).GetMethod("CalibrationIssue", Private);
+            Assert.That(issue.Invoke(live, new object[] { body, true }), Is.Not.Null);
+            Assert.That(live.Calibrate(body), Is.False);
+            frame.headPitchConfidence = 1f;
+            Assert.That(issue.Invoke(live, new object[] { body, true }), Is.Null);
+            Assert.That(live.Calibrate(body), Is.True);
+            Assert.That(live.SensorPose.visible[4], Is.False);
+            Assert.That(live.SensorPose.height, Is.EqualTo(.565f + .11f + .89f + .18f).Within(.001f));
+            var bind = actor.Bones[4].rotation;
+            frame.headPitch = -17f;
+            Pose(Quaternion.identity);
+            Assert.That(HeadPitch(bind), Is.EqualTo(17f).Within(.15f));
+        }
+
+        [Test]
+        public void CameraRelativeVisualElevationIsCorrectedBeforeBlending()
+        {
+            Quaternion bind = actor.Bones[4].rotation;
+            SetVisualOrientation(0f, 0f, 0f, false);
+            Pose(Quaternion.identity);
+            typeof(AstraLivePlayer).GetMethod("RebuildSourceBasis", Private).Invoke(live,
+                new object[] { Vector3.right, 20f * Mathf.Deg2Rad });
+            var frame = live.handReceiver.LatestFrame;
+            frame.headPitch = 20f;
+            frame.headPitchConfidence = 1f;
+            for (int i = 0; i < 15; i++) Pose(Quaternion.identity, deltaTime: .05f);
+            Assert.That(HeadPitch(bind), Is.EqualTo(0f).Within(.15f));
+            frame.headPitch = 44f;
+            Pose(Quaternion.identity);
+            Assert.That(HeadPitch(bind), Is.EqualTo(-12f).Within(.15f));
         }
 
         void SetVisualOrientation(float chestYaw, float pelvisYaw, float headYaw, bool backFacing, float confidence = .92f)
@@ -785,6 +951,88 @@ namespace AstraUnity.Editor
             Assert.That(actor.SoleContact.LowestSole(), Is.GreaterThanOrEqualTo(-0.002f));
             Assert.That((bool)typeof(AstraLivePlayer).GetField("soleAirLeft", Private).GetValue(live), Is.True);
             Assert.That((bool)typeof(AstraLivePlayer).GetField("soleAirRight", Private).GetValue(live), Is.False);
+        }
+
+        [Test]
+        public void ModerateKneeBendFootLiftClearsFloorInsteadOfStickingViaDroopingToes()
+        {
+            var demo = station.AddComponent<DollFightDemo>();
+            typeof(AstraLivePlayer).GetField("game", Private).SetValue(live, demo);
+            var apply = typeof(AstraLivePlayer).GetMethod("ApplyBodyPose", Private);
+            var leftHip = body.Joint(JointType.LeftHip).position;
+            var leftKnee = leftHip + Vector3.down * 430f;
+            body.Joint(JointType.LeftKnee).position = leftKnee;
+            // Bend knee 26 degrees backward (~44 mm ankle lift) over 0.16 s at 60 Hz with default smoothing.
+            float rad = 26f * Mathf.Deg2Rad;
+            body.Joint(JointType.LeftFoot).position = leftKnee +
+                new Vector3(0f, -430f * Mathf.Cos(rad), 430f * Mathf.Sin(rad));
+            for (int frame = 0; frame < 10; frame++)
+                apply.Invoke(live, new object[] { body, 1f / 60f });
+            Assert.That(actor.SoleContact.SoleHeight(0), Is.GreaterThan(0.025f));
+            Assert.That(actor.SoleContact.SoleHeight(1), Is.EqualTo(0f).Within(0.002f));
+            Assert.That((bool)typeof(AstraLivePlayer).GetField("soleAirLeft", Private).GetValue(live), Is.True);
+            Assert.That((bool)typeof(AstraLivePlayer).GetField("soleAirRight", Private).GetValue(live), Is.False);
+        }
+
+        [Test]
+        public void TiptoeAndSmallHopRiseImmediatelyWithoutDownwardHipSuction()
+        {
+            var demo = station.AddComponent<DollFightDemo>();
+            typeof(AstraLivePlayer).GetField("game", Private).SetValue(live, demo);
+            var apply = typeof(AstraLivePlayer).GetMethod("ApplyBodyPose", Private);
+            apply.Invoke(live, new object[] { body, 1f / 60f });
+            Assert.That(actor.SoleContact.LowestSole(), Is.EqualTo(0f).Within(0.002f));
+            foreach (var joint in body.joints) joint.position.y += 30f;
+            apply.Invoke(live, new object[] { body, 1f / 60f });
+            Assert.That((float)typeof(AstraLivePlayer).GetField("soleLift", Private).GetValue(live), Is.EqualTo(0f).Within(0.0005f));
+            Assert.That(actor.SoleContact.LowestSole(), Is.GreaterThan(0.020f));
+        }
+
+        [TestCase(.010f, .010f)]
+        [TestCase(.010f, .001f)]
+        [TestCase(0f, .030f)]
+        public void TakeoffClearsAnExistingGroundCorrectionOnTheFirstFrame(float hipRise, float clearance)
+        {
+            var demo = station.AddComponent<DollFightDemo>();
+            typeof(AstraLivePlayer).GetField("game", Private).SetValue(live, demo);
+            const float dt = 1f / 60f;
+            typeof(AstraLivePlayer).GetMethod("ApplyBodyPose", Private).Invoke(live, new object[] { body, dt });
+            var plant = typeof(AstraLivePlayer).GetMethod("PlantFeet", Private);
+            var drop = typeof(AstraLivePlayer).GetField("smoothedSoleDrop", Private);
+            Vector3 standing = actor.Bones[0].position;
+
+            // First settle a real 9 mm shoe gap while the sensor still reports standing.
+            actor.Bones[0].position = standing + Vector3.up * .009f;
+            plant.Invoke(live, new object[] { actor.Bones, body, dt });
+            Assert.That((float)drop.GetValue(live), Is.LessThan(-.001f));
+
+            // Sensor rise can precede the avatar's motion, or both shoes can lift before the hip.
+            foreach (var joint in body.joints) joint.position.y += hipRise * 1000f;
+            Vector3 target = standing + Vector3.up * clearance;
+            actor.Bones[0].position = target;
+            plant.Invoke(live, new object[] { actor.Bones, body, dt });
+            Assert.That((float)drop.GetValue(live), Is.Zero);
+            Assert.That(actor.Bones[0].position.y, Is.EqualTo(target.y).Within(.0001f));
+        }
+
+        [Test]
+        public void SteppingFootLeadsLaggingPelvisWithoutAlteringStationaryHipLean()
+        {
+            var demo = station.AddComponent<DollFightDemo>();
+            typeof(AstraLivePlayer).GetField("game", Private).SetValue(live, demo);
+            var updateStep = typeof(AstraLivePlayer).GetMethod("UpdateStationStep", Private);
+
+            // Stationary-feet hip lean (120 mm forward): no stride lead attenuation.
+            body.Joint(JointType.BaseSpine).position.z -= 120f;
+            updateStep.Invoke(live, new object[] { body });
+            Assert.That(live.StationStep.y, Is.EqualTo(0.12f).Within(0.001f));
+
+            // Stepping right foot 320 mm forward while damped pelvis has only moved 30 mm.
+            body.Joint(JointType.BaseSpine).position.z = 1970f;
+            body.Joint(JointType.RightFoot).position += new Vector3(0f, 45f, -320f);
+            typeof(AstraLivePlayer).GetMethod("ApplyBodyPose", Private).Invoke(live, new object[] { body, 1f / 60f });
+            updateStep.Invoke(live, new object[] { body });
+            Assert.That(live.StationStep.y, Is.GreaterThan(0.09f));
         }
     }
 }

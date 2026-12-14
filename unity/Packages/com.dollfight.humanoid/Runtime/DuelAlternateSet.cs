@@ -37,7 +37,7 @@ namespace DollFight
                 {
                     for(int i=0;i<18;i++)
                     {
-                        Vector3 p=pelvis+Vector3.up*(Noise(i+11)*.87f-.32f)+camera.transform.right*(Noise(i+52)*.55f-.28f);
+                        Vector3 p=pelvis+Vector3.up*(Noise(i+11)*.87f-.32f)+billboardRight*(Noise(i+52)*.55f-.28f);
                         Stroke(p-facing*(.42f+.75f*Noise(i+88)),p,.023f+.023f*Noise(i),Tint(Ivory,.36f*rush));
                     }
                 }
@@ -58,7 +58,7 @@ namespace DollFight
                 ImpactAtSite(2,time,DuelSkillAnimation.SwingSlam,Vector3.Lerp(chest,other[4].position-origin,.62f),.29f,1.36f,-22);
                 FloorBurst(3,time,DuelSkillAnimation.SwingSlam,other[4].position-origin,.82f,true);
                 float grip=Gate(4.04f,4.20f,4.52f,4.78f,time);
-                BladeArc(Vector3.Lerp(left,right,.5f),camera.transform.right,camera.transform.up,grip,.33f,time*9,time*9+5.2f,time,Amber);
+                BladeArc(Vector3.Lerp(left,right,.5f),billboardRight,billboardUp,grip,.33f,time*9,time*9+5.2f,time,Amber);
                 float spin=Gate(4.58f,4.86f,7.18f,7.48f,time);
                 Vector3 outer=other[2].position-origin;
                 HoldTrail(time,outer,other[7].position-origin,spin*.76f,Silver);
@@ -86,8 +86,8 @@ namespace DollFight
         void ChargeHalo(Vector3 center,float t,float gain)
         {
             if(gain<=.001f)return;
-            center+=camera.transform.forward*.35f;
-            Vector3 x=camera.transform.right,y=camera.transform.up;
+            center+=viewForward*.35f;
+            Vector3 x=billboardRight,y=billboardUp;
             for(int band=0;band<3;band++)
             {
                 float radius=.54f+band*.115f;
@@ -142,14 +142,14 @@ namespace DollFight
         {
             float age=t-at;
             if(age<0 || age>=duration)return;
-            Vector3 center=Site(id,actual)-camera.transform.forward*.13f;
+            Vector3 center=Site(id,actual)-viewForward*.13f;
             float u=age/duration, size=metres*(.71f+.68f*(1-Mathf.Exp(-u*7)));
             float fade=1-Ramp(.18f,1,u);
-            Quaternion rotate=Quaternion.AngleAxis(roll+u*12,camera.transform.forward);
-            Vector3 x=rotate*camera.transform.right*size*.53f,y=rotate*camera.transform.up*size*.53f;
+            Quaternion rotate=Quaternion.AngleAxis(roll+u*12,viewForward);
+            Vector3 x=rotate*billboardRight*size*.53f,y=rotate*billboardUp*size*.53f;
             // Two banks of sparks expand from a fixed world contact while the camera can keep moving.
             haze.Quad(center-x-y,center+x-y,center+x+y,center-x+y,Tint(Color.white,fade),10);
-            Vector3 core=center-camera.transform.forward*.012f;
+            Vector3 core=center-viewForward*.012f;
             lightStreaks.Quad(core-x-y,core+x-y,core+x+y,core-x+y,Tint(Ivory,fade*.62f),10);
             for(int i=0;i<17;i++)
             {
@@ -211,7 +211,7 @@ namespace DollFight
 
         void Stroke(Vector3 a,Vector3 b,float width,Color tint)
         {
-            Vector3 across=Vector3.Cross(camera.transform.forward,b-a).normalized*(width*.5f);
+            Vector3 across=Vector3.Cross(viewForward,b-a).normalized*(width*.5f);
             lightStreaks.Quad(a-across,a+across,b+across,b-across,tint,2);
         }
     }

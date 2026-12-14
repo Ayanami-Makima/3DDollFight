@@ -6,12 +6,16 @@ namespace DollFight
     sealed partial class DuelArenaScenery
     {
         static Vector3 ArcPoint(float radius,float angle,float y) => P(radius*Mathf.Cos(angle),y,radius*Mathf.Sin(angle));
+        const int CableSegments = 12;
+        static Vector3 CablePoint(Vector3 a,Vector3 b,float sag,float u) =>
+            Vector3.Lerp(a,b,u)+Vector3.down*(4*u*(1-u)*sag);
+
         static void Cable(ArenaMesh g,Vector3 a,Vector3 b,float sag,float wire,Color color)
         {
             Vector3 prev=a;
-            for(int i=1;i<=12;i++)
+            for(int i=1;i<=CableSegments;i++)
             {
-                float u=i/12f;Vector3 next=Vector3.Lerp(a,b,u)+Vector3.down*(4*u*(1-u)*sag);
+                Vector3 next=CablePoint(a,b,sag,i/(float)CableSegments);
                 g.Tube(prev,next,wire,wire,color,Finish.Iron,6);prev=next;
             }
         }
@@ -21,26 +25,27 @@ namespace DollFight
             Color[] dyes={C(132,66,48),C(174,144,87),C(75,98,116),C(165,157,128),C(76,109,98)};
             for(int i=0;i<count;i++)
             {
-                float u=(i+.52f)/count;
-                Vector3 p=Vector3.Lerp(a,b,u)-Vector3.up*(4*u*(1-u)*sag);
-                Vector3 across=(b-a).normalized*((b-a).magnitude/count*.34f);
-                float length=(longFlags?.371f:.24f)*(.76f+.48f*Hash(130+i));
-                Vector3 hem=P(.075f,-length,.11f);
-                for(int fold=0;fold<7;fold++)
+                float length=(longFlags?.371f:.24f)*(.82f+.46f*Hash(130+i));
+                const int folds=7, rows=5;
+                Vector3 Cloth(int k,float drop)
                 {
-                    Vector3 Cloth(int k,float drop)
-                    {
-                        float u=k/7f;
-                        float notch=longFlags ? (.053f*(1-Mathf.Abs(2*u-1))+.026f*Hash(i*17+k))*drop*drop : 0;
-                        return p+Vector3.up*notch+across*((2*u-1)*(1-.12f*drop))+hem*drop+
-                            P(0,-.032f*Mathf.Sin(4*u+i)*drop,.061f*Mathf.Sin(2.7f*Mathf.PI*u+.85f*i)*(.24f+.76f*drop));
-                    }
-                    for(int v=0;v<2;v++)
-                    {
-                        float upper=v*.5f,lower=(v+1)*.5f;
-                        g.Quad(Cloth(fold,upper),Cloth(fold+1,upper),Cloth(fold+1,lower),Cloth(fold,lower),
-                            dyes[i%dyes.Length],Finish.Cloth,upper,upper,lower,lower);
-                    }
+                    float u=k/(float)folds;
+                    // Pin every stitch to the actual piecewise straight wire, including the steep ends.
+                    float at=(i+.5f+.68f*(u-.5f))/count*CableSegments;
+                    int segment=Mathf.FloorToInt(at);
+                    Vector3 start=CablePoint(a,b,sag,segment/(float)CableSegments);
+                    Vector3 end=CablePoint(a,b,sag,(segment+1)/(float)CableSegments);
+                    float pleat=Mathf.Sin(2.7f*Mathf.PI*u+.85f*i+.6f*drop);
+                    return Vector3.Lerp(start,end,at-segment)+
+                        P(.12f,-.96f-.04f*Mathf.Sin(4*u+i),.2f+.095f*pleat)*(drop*length);
+                }
+                for(int fold=0;fold<folds;fold++)
+                for(int v=0;v<rows;v++)
+                {
+                    float upper=v/(float)rows,lower=(v+1)/(float)rows;
+                    float wind=longFlags?1:.44f;
+                    g.Quad(Cloth(fold,upper),Cloth(fold+1,upper),Cloth(fold+1,lower),Cloth(fold,lower),
+                        dyes[i%dyes.Length],Finish.Cloth,upper*wind,upper*wind,lower*wind,lower*wind);
                 }
             }
         }
@@ -80,7 +85,8 @@ namespace DollFight
                 g.Box(hood-Vector3.up*.07f,P(.43f,.14f,.25f),Iron,Finish.Iron);
                 g.Box(hood-Vector3.up*.15f,P(.37f,.025f,.19f),C(255,207,128),Finish.Lamp);
             }
-
+            // Small signal flags on the workboat's mast spreader.
+            Pennants(g,P(-2.61f,2.23f,8.04f),P(-1.03f,2.23f,8.04f),.035f,6,false);
         }
 
         static void Candles(ArenaMesh g,Vector3 p,int stems)

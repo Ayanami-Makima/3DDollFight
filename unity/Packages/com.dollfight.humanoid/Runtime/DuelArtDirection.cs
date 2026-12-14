@@ -6,13 +6,16 @@ using UnityEngine.Rendering;
 namespace DollFight
 {
     /// <summary>Owns the local arena art and one-time, pose-preserving HUD portraits.</summary>
-    [DefaultExecutionOrder(12500)]
+    // Read the final live pose (12700) before the particle pass (13500).
+    [DefaultExecutionOrder(13200)]
     public sealed class DuelArtDirection : MonoBehaviour
     {
         readonly List<Object> owned = new List<Object>();
         readonly RenderTexture[] portraits = new RenderTexture[2];
+        readonly RenderTexture[] podium = new RenderTexture[2];
         readonly Transform[,] shadows = new Transform[2, 2];
         readonly Material[,] shadowMaterials = new Material[2, 2];
+        readonly Vector3[,] soleCentres = new Vector3[2, 2];
         readonly Transform[] primaryShadows = new Transform[2];
         readonly Material[] primaryShadowMaterials = new Material[2];
         readonly Transform[] calibrationRings = new Transform[2];
@@ -26,7 +29,7 @@ namespace DollFight
         readonly float[] impactLightAges = { -1, -1 }, impactLightDurations = new float[2], impactLightPeaks = new float[2];
         readonly Light[] palmLights = new Light[2];
         readonly float[] palmLightTargets = new float[2];
-        Light faceFill;
+        readonly Light[] fighterFills = new Light[2];
         ReflectionProbe stageProbe;
         readonly float[] teamBoost = new float[2];
         readonly List<GroundPulse> groundPulses = new List<GroundPulse>(12);
@@ -46,6 +49,7 @@ namespace DollFight
         bool portraitCaptureStarted;
         bool splatContactShadows;
 
+        public Texture Podium(int player) => player >= 0 && player < podium.Length ? podium[player] : null;
         public Texture Portrait(int player) => player >= 0 && player < portraits.Length ? portraits[player] : null;
 
         public void Initialize(DollFightDemo owner, Shader surface, Shader unlit)
@@ -110,58 +114,34 @@ namespace DollFight
         void BuildLighting()
         {
             string stage = demo.SelectedStageId;
-            Color keyColor = new Color(.92f, .95f, 1f), rimColor = new Color(.74f, .92f, 1f);
-            Color shade = new Color(.50f, .58f, .80f), fog = new Color(.27f, .38f, .54f);
-            Color skyAmb = new Color(.36f, .46f, .62f), eqAmb = new Color(.24f, .32f, .46f), gndAmb = new Color(.14f, .19f, .31f);
-            Vector3 keyEuler = new Vector3(43, 134, 0), rimEuler = new Vector3(18, -38, 0);
-            float keyIntensity = .98f, rimIntensity = .92f, shadowStrength = .62f, density = .030f;
-            switch(stage)
-            {
-                case "saint-maurice":
-                    keyColor = new Color(1f, .89f, .74f); rimColor = new Color(1f, .91f, .79f);
-                    shade = new Color(.64f, .59f, .78f); fog = new Color(.49f, .50f, .60f);
-                    skyAmb = new Color(.44f, .42f, .56f); eqAmb = new Color(.32f, .30f, .42f); gndAmb = new Color(.20f, .18f, .28f);
-                    keyEuler = new Vector3(48, 124, 0); keyIntensity = 1.02f; rimIntensity = .92f;
-                    shadowStrength = .58f; density = .017f; break;
-                case "cloud":
-                    keyColor = new Color(1f, .94f, .85f); rimColor = new Color(.78f, .94f, 1f);
-                    shade = new Color(.54f, .68f, .84f); fog = new Color(.51f, .67f, .79f);
-                    skyAmb = new Color(.45f, .55f, .70f); eqAmb = new Color(.33f, .42f, .55f); gndAmb = new Color(.21f, .27f, .38f);
-                    keyEuler = new Vector3(39, 138, 0); keyIntensity = 1.04f; rimIntensity = .96f;
-                    shadowStrength = .60f; density = .028f; break;
-                case "dohyo":
-                    keyColor = new Color(1f, .83f, .66f); rimColor = new Color(.77f, .87f, 1f);
-                    shade = new Color(.62f, .59f, .80f); fog = new Color(.45f, .48f, .63f);
-                    skyAmb = new Color(.44f, .39f, .56f); eqAmb = new Color(.32f, .30f, .44f); gndAmb = new Color(.20f, .18f, .30f);
-                    keyEuler = new Vector3(25, 142, 0); keyIntensity = 1.05f; rimIntensity = .92f;
-                    shadowStrength = .62f; density = .023f; break;
-                case "orrery":
-                    keyColor = new Color(.89f, .92f, 1f); rimColor = new Color(.94f, .89f, 1f);
-                    shade = new Color(.54f, .59f, .80f); fog = new Color(.33f, .40f, .57f);
-                    skyAmb = new Color(.34f, .40f, .56f); eqAmb = new Color(.24f, .29f, .42f); gndAmb = new Color(.15f, .18f, .29f);
-                    keyEuler = new Vector3(50, 128, 0); keyIntensity = .96f; rimIntensity = .90f;
-                    shadowStrength = .64f; density = .031f; break;
-            }
-            Shader.SetGlobalColor("_DuelShadowColor",shade);
+            var lighting = StageLighting.For(stage);
+            Shader.SetGlobalColor("_DuelShadowColor", lighting.shadow.tint);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = fog;
-            RenderSettings.fogDensity = density;
+            RenderSettings.fogColor = lighting.fog.color;
+            RenderSettings.fogDensity = lighting.fog.density;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = skyAmb;
-            RenderSettings.ambientEquatorColor = eqAmb;
-            RenderSettings.ambientGroundColor = gndAmb;
-            var key = NewLight("Arena side key", LightType.Directional, keyColor, keyIntensity);
-            key.transform.rotation = Quaternion.Euler(keyEuler);
-            key.shadows = LightShadows.Soft; key.shadowStrength = shadowStrength;
+            RenderSettings.ambientSkyColor = lighting.ambient.sky;
+            RenderSettings.ambientEquatorColor = lighting.ambient.equator;
+            RenderSettings.ambientGroundColor = lighting.ambient.ground;
+
+            var key = NewLight("Arena side key", LightType.Directional, lighting.key.color, lighting.key.intensity);
+            key.transform.rotation = Quaternion.Euler(lighting.key.pitch, lighting.key.yaw, 0);
+            key.shadows = LightShadows.Soft;
+            key.shadowStrength = lighting.shadow.strength;
             key.shadowBias = .0035f; key.shadowNormalBias = .012f;
             RenderSettings.sun = key;
-            faceFill=NewLight("Face Soft Fill",LightType.Directional,new Color32(236,244,255,255),.14f);
-            faceFill.transform.rotation=Quaternion.Euler(12,180,0);
-            faceFill.cullingMask=(1<<8)|(1<<9)|(1<<10)|(1<<11)|(1<<12)|(1<<13);
-            faceFill.renderMode=LightRenderMode.ForcePixel;
-            var rim = NewLight("Silhouette backlight", LightType.Directional, rimColor, rimIntensity);
-            rim.transform.rotation = Quaternion.Euler(rimEuler);
+            // Each softbox lights just its fighter, including the first-person copy.
+            for (int p = 0; p < fighterFills.Length; p++)
+            {
+                var fill = NewLight("Fighter softbox P" + (p + 1), LightType.Directional,
+                    lighting.fill.color, lighting.fill.intensity);
+                fill.cullingMask = (3 << (8 + 2 * p)) | (1 << (12 + p));
+                fill.renderMode = LightRenderMode.ForcePixel;
+                fighterFills[p] = fill;
+            }
+            var rim = NewLight("Silhouette backlight", LightType.Directional, lighting.rim.color, lighting.rim.intensity);
+            rim.transform.rotation = Quaternion.Euler(lighting.rim.pitch, lighting.rim.yaw, 0);
             Shader.SetGlobalVector("_DuelRimDir", -rim.transform.forward);
             if (stage == "orrery")
             {
@@ -177,7 +157,7 @@ namespace DollFight
             }
             if (stage == "dohyo")
             {
-                var bounce = NewLight("Water bounce", LightType.Point, rimColor, .64f);
+                var bounce = NewLight("Water bounce", LightType.Point, lighting.rim.color, .64f);
                 bounce.transform.position = new Vector3(0, .45f, -2); bounce.range = 5.5f;
                 var lantern = NewLight("Dohyo lantern warm glow", LightType.Point, new Color(1f, .58f, .28f), .52f);
                 lantern.transform.position = new Vector3(0, 2.35f, 2.6f); lantern.range = 6.2f;
@@ -356,9 +336,8 @@ namespace DollFight
         {
             if (demo == null || demo.Actors == null || demo.Actors.Length < 2) return;
             var frame = demo.CurrentFrame;
-            bool showForMatch = !demo.SelectionOpen && (demo.LiveMode
-                ? (frame == null || frame.roundState == "waiting" || frame.roundState == "ready")
-                : demo.time < 1.85f);
+            bool showForMatch = demo.LiveMode && !demo.IntroLocked && !demo.SelectionOpen &&
+                (frame == null || frame.roundState == "waiting");
             float now = Time.unscaledTime;
 
             for (int p = 0; p < 2; p++)
@@ -422,55 +401,99 @@ namespace DollFight
         void LateUpdate()
         {
             if (demo == null || !demo.Ready) return;
-            if (faceFill != null && demo.MainCamera != null)
+            if (demo.MainCamera != null && demo.Actors?[0] != null && demo.Actors[1] != null)
             {
-                Vector3 forward = Vector3.ProjectOnPlane(demo.MainCamera.transform.forward, Vector3.up);
-                if (forward.sqrMagnitude > .01f)
-                    faceFill.transform.rotation = Quaternion.LookRotation(forward.normalized + Vector3.down*.21f);
+                var cameraTransform = demo.MainCamera.transform;
+                Vector3 across = demo.Actors[0].Bones[0].position - demo.Actors[1].Bones[0].position;
+                // Use projected separation so a reverse angle or crossover swaps the light directions
+                // smoothly. Near a tie both lights face the camera instead of flickering sides.
+                float side = Mathf.Clamp(Vector3.Dot(across, cameraTransform.right) / .42f, -1f, 1f);
+                Vector3 forward = cameraTransform.forward + Vector3.down * .08f;
+                Vector3 offset = cameraTransform.right * (.78f * side);
+                for (int p = 0; p < fighterFills.Length; p++)
+                    if (fighterFills[p] != null)
+                        fighterFills[p].transform.rotation = Quaternion.LookRotation(forward + (p == 0 ? offset : -offset));
             }
             float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
-            if (!splatContactShadows) UpdateContactShadows();
+            UpdateContactShadows();
             UpdateCalibrationRings(dt);
             UpdateTeamLights(dt);
             UpdateTransientLights(dt);
             UpdateGroundImpulses(dt);
         }
 
+        // The y component is clearance above the arena, not the ankle's height.
+        internal Vector3 SoleCentre(int player, int side) => soleCentres[player, side];
+
+        static Vector3 ShoeCentre(Vector3 ankle, Vector3 toes, float clearance, float pitch)
+        {
+            // Positive pitch means the heel is raised. Shift the dark core to the forefoot.
+            Vector3 centre = Vector3.Lerp(ankle, toes, .5f + .42f * Mathf.Clamp(pitch * 2f, -1f, 1f));
+            centre.y = Mathf.Max(0f, clearance);
+            return centre;
+        }
+
         void UpdateContactShadows()
         {
             for (int p = 0; p < 2; p++)
             {
-                Transform left = null, right = null;
+                var actor = demo.Actors[p];
+                if (actor == null || !actor.isActiveAndEnabled || !actor.Ready)
+                {
+                    soleCentres[p, 0] = soleCentres[p, 1] = Vector3.positiveInfinity;
+                    for (int f = 0; f < 2; f++)
+                        if (shadows[p, f] != null) shadows[p, f].gameObject.SetActive(false);
+                    if (primaryShadows[p] != null) primaryShadows[p].gameObject.SetActive(false);
+                    continue;
+                }
+                var contact = actor.SoleContact;
+                contact?.Refresh();
                 for (int f = 0; f < 2; f++)
                 {
-                    var shadow = shadows[p, f]; if (shadow == null) continue;
-                    var foot = demo.Actors[p].Bones[f == 0 ? 13 : 17];
-                    if (f == 0) left = foot; else right = foot;
-                    float height = Mathf.Max(0, foot.position.y - .07f);
-                    float strength = Mathf.Clamp01(1 - height / .55f);
-                    shadow.gameObject.SetActive(strength > .01f);
-                    shadow.position = new Vector3(foot.position.x, .012f, foot.position.z);
-                    shadow.localScale = new Vector3(.44f + height * .2f, .3f + height * .2f, 1);
-                    shadowMaterials[p, f].color = new Color(.08f, .13f, .24f, .54f * strength * strength);
+                    int index = f == 0 ? 13 : 17;
+                    Transform foot = actor.Bones[index];
+                    Vector3 ankle = foot.position, toes = actor.Bones[index + 1].position;
+                    float height = contact?.SoleHeightCached(f) ?? Mathf.Min(ankle.y - .07f, toes.y - .025f);
+                    Vector3 axis = Vector3.ProjectOnPlane(toes - ankle, Vector3.up);
+                    float pitch = contact != null && contact.TrySoleUp(f, out var normal)
+                        ? Vector3.Dot(foot.TransformDirection(normal), axis.normalized) : 0f;
+                    Vector3 centre = soleCentres[p, f] = ShoeCentre(ankle, toes, height, pitch);
+                    // The church scan draws its own contact shadows, but still uses these positions for dust.
+                    var shadow = shadows[p, f];
+                    if (splatContactShadows || shadow == null) continue;
+                    float strength = Mathf.Clamp01(1f - centre.y / .18f);
+                    bool visible = strength > .05f;
+                    if (shadow.gameObject.activeSelf != visible) shadow.gameObject.SetActive(visible);
+                    if (!visible) continue;
+                    float length = Mathf.Clamp(.26f + axis.magnitude * 1.65f, .38f, .58f);
+                    length *= 1f - .35f * Mathf.Clamp01(Mathf.Abs(pitch) * 2f);
+                    height = centre.y;
+                    centre.y = .006f;
+                    shadow.SetPositionAndRotation(centre, Quaternion.LookRotation(Vector3.down,
+                        axis.sqrMagnitude > .0001f ? axis : Vector3.forward));
+                    shadow.localScale = new Vector3(.24f + .14f * height, length + .12f * height, 1);
+                    shadowMaterials[p, f].color = new Color(.045f, .062f, .11f, .46f * strength * strength);
                 }
-                UpdatePrimaryShadow(p, left, right);
+                if (!splatContactShadows) UpdatePrimaryShadow(p, soleCentres[p, 0], soleCentres[p, 1]);
             }
         }
 
-        void UpdatePrimaryShadow(int player, Transform left, Transform right)
+        void UpdatePrimaryShadow(int player, Vector3 left, Vector3 right)
         {
             var shadow = primaryShadows[player];
-            if (shadow == null || left == null || right == null) return;
-            float leftHeight = Mathf.Max(0, left.position.y - .07f), rightHeight = Mathf.Max(0, right.position.y - .07f);
-            float leftWeight = 1 / (1 + leftHeight * 5), rightWeight = 1 / (1 + rightHeight * 5);
-            Vector3 centre = (left.position * leftWeight + right.position * rightWeight) / (leftWeight + rightWeight);
-            float strength = Mathf.Clamp01(1 - Mathf.Min(leftHeight, rightHeight) / .72f);
-            float span = Vector2.Distance(new Vector2(left.position.x, left.position.z), new Vector2(right.position.x, right.position.z));
+            if (shadow == null) return;
+            float strength = Mathf.Clamp01(1f - Mathf.Min(left.y, right.y) / .68f);
+            bool visible = strength > .06f;
+            if (shadow.gameObject.activeSelf != visible) shadow.gameObject.SetActive(visible);
+            if (!visible) return;
+            // A high kick must neither drag the shadow out from under the support leg nor stretch it.
+            float weight = 1f / (1f + Mathf.Exp((right.y - left.y) * 16f));
+            Vector3 centre = Vector3.Lerp(left, right, weight);
+            float span = Vector3.ProjectOnPlane(right - left, Vector3.up).magnitude * (4f * weight * (1f - weight));
             float overlapDamp = Mathf.Lerp(.66f, 1f, Mathf.Clamp01(span / .42f));
-            shadow.gameObject.SetActive(strength > .01f);
-            shadow.position = new Vector3(centre.x, .010f, centre.z);
-            shadow.localScale = new Vector3(.68f + span * .34f, .43f + span * .12f, 1);
-            primaryShadowMaterials[player].color = new Color(.07f, .11f, .21f, .48f * overlapDamp * strength * strength);
+            shadow.position = new Vector3(centre.x, .005f, centre.z);
+            shadow.localScale = new Vector3(.70f + span * .48f, .46f + span * .18f, 1);
+            primaryShadowMaterials[player].color = new Color(.05f, .08f, .15f, .38f * overlapDamp * strength * strength);
         }
 
         void UpdateTeamLights(float dt)
@@ -540,7 +563,7 @@ namespace DollFight
         void OnImpact(DuelImpact impact)
         {
             var contact = impact.contact;
-            if (contact == null) return;
+            if (contact == null || impact.LightHit) return;
             if (impact.kind != DuelImpactKind.Dodge && impact.kind != DuelImpactKind.Glancing)
             {
                 bool big = impact.heavy || impact.kind == DuelImpactKind.GuardBreak || impact.kind == DuelImpactKind.Clash || contact.action == "ultimate";
@@ -727,17 +750,30 @@ namespace DollFight
                     Vector3 facing = demo.Actors[1 - p].Bones[0].position - actor.Bones[0].position;
                     facing.y = 0; facing.Normalize(); if (facing.sqrMagnitude < .5f) facing = p == 0 ? Vector3.left : Vector3.right;
                     Vector3 side = Vector3.Cross(Vector3.up, facing);
-                    Vector3 target = head - Vector3.up * .03f;
+                    Vector3 target = head + Vector3.up * .012f;
                     // Face/shoulder crops deliberately let the broad hat leave frame.
-                    camera.fieldOfView = 34;
-                    float distance = 1.07f;
+                    camera.fieldOfView = 25;
+                    float distance = 1.04f;
                     camera.transform.position = target + facing * distance + side * .19f + Vector3.up * .015f;
                     camera.transform.LookAt(target); camera.aspect = .8f;
                     // Native Gaussian rendering respects these masks; Preview additionally skips its callbacks.
                     camera.cullingMask = (1 << (8 + p * 2)) | (1 << (12 + p));
                     portraits[p] = new RenderTexture(320, 400, 24, RenderTextureFormat.ARGB32)
-                    { name = "P" + (p + 1) + " transparent portrait", antiAliasing = 4 };
+                    { name = "P" + (p + 1) + " transparent portrait", antiAliasing = 4, useMipMap = true, filterMode = FilterMode.Trilinear };
                     portraits[p].Create(); studio.Render(camera,portraits[p]);
+
+                    // A separate three-quarter composition for the final screen.
+                    // Never zoom a cropped HUD headshot or re-pose live players.
+                    float height=Mathf.Max(.72f,head.y-Mathf.Min(actor.Bones[13].position.y,actor.Bones[17].position.y));
+                    target=head-Vector3.up*(height*.105f);
+                    camera.aspect=1;
+                    camera.farClipPlane=12;
+                    camera.fieldOfView=29;
+                    camera.transform.position=target+(facing+side*.54f-Vector3.up*.052f).normalized*(height*2.17f);
+                    camera.transform.LookAt(target);
+                    podium[p]=new RenderTexture(1024,1024,24,RenderTextureFormat.ARGB32)
+                        { name="P"+(p+1)+" podium",antiAliasing=2,filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp };
+                    podium[p].Create(); studio.Render(camera,podium[p],poster:true);
                 }
             }
             finally { camera.targetTexture = null; RenderTexture.active = previousActive; Destroy(cameraObject); }
@@ -748,6 +784,7 @@ namespace DollFight
             if (feedback != null) { feedback.Impacted -= OnImpact; feedback.Cleared -= OnCleared; }
             StopAllCoroutines();
             foreach (var portrait in portraits) if (portrait != null) { portrait.Release(); Destroy(portrait); }
+            foreach (var hero in podium) if (hero != null) { hero.Release(); Destroy(hero); }
             foreach (var item in owned) if (item != null) Destroy(item);
             if (artRoot != null) Destroy(artRoot.gameObject);
         }

@@ -13,7 +13,9 @@ namespace DollFight
         readonly DuelFeedback feedback;
         Vector3 basePosition, baseFocus, position, focus, initialMiddle;
         Quaternion baseRotation;
-        float baseFov, baseSeparation, fov, impactAge = ImpactSeconds, impactFov, recoil, knockoutAge = -1;
+        float baseFov, baseSeparation, fov, impactAge = ImpactSeconds, impactFov, knockoutAge = -1;
+        float airborne;
+        static readonly int[] FrameAnchors = { 4, 7, 10, 13, 14, 17, 18 };
         int loser = -1, presentedRound = -1;
         bool captured, slowActive, matchKnockout;
         float previousTimeScale = 1, lastAppliedTimeScale = 1;
@@ -54,11 +56,14 @@ namespace DollFight
             float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
             UpdateKnockout(Time.unscaledDeltaTime);
             impactAge = Mathf.Min(ImpactSeconds, impactAge + dt);
-            recoil = Mathf.MoveTowards(recoil, 0, dt * 1.4f);
 
             Vector3 one = demo.Actors[0].Bones[0].position;
             Vector3 two = demo.Actors[1].Bones[0].position;
             Vector3 middle = (one + two) * .5f;
+            float lift = Mathf.Max(AirborneHeight(demo.Actors[0]), AirborneHeight(demo.Actors[1]));
+            float airTarget = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.045f, .27f, lift));
+            // Open quickly on takeoff, but avoid pumping on small steps and landing jitter.
+            airborne = Mathf.Lerp(airborne, airTarget, 1 - Mathf.Exp(-dt * (airTarget > airborne ? 20 : 5)));
             // The captured focus already contains each scan's hand-authored vertical framing.
             // Follow floor displacement and only a small amount of aerial hip motion.
             Vector3 follow = Horizontal(middle - initialMiddle);
@@ -66,10 +71,10 @@ namespace DollFight
             float separation = Horizontal(one - two).magnitude;
             float spread = Mathf.Clamp(separation - baseSeparation, -1.4f, 3.5f);
             Vector3 back = -(baseRotation * Vector3.forward);
-            float dolly = Mathf.Clamp(spread * .38f, -.22f, 1.25f) + recoil;
+            float dolly = Mathf.Clamp(spread * .38f, -.14f, 1.25f) + .22f * airborne;
             Vector3 desiredPosition = basePosition + follow * .68f + back * dolly;
-            Vector3 desiredFocus = baseFocus + follow * .55f;
-            float desiredFov = baseFov + Mathf.Clamp(spread * 1.25f, -1.8f, 4.5f);
+            Vector3 desiredFocus = baseFocus + follow * .55f + Vector3.up * (.13f * airborne);
+            float desiredFov = CombatLens(baseFov, separation, airborne);
 
             float push = 0;
             if (knockoutAge >= 0)
@@ -87,7 +92,7 @@ namespace DollFight
             position = Vector3.Lerp(position, desiredPosition, followBlend);
             focus = Vector3.Lerp(focus, desiredFocus, followBlend);
             float impact = impactAge < ImpactSeconds ? impactFov * Mathf.Pow(1 - impactAge / ImpactSeconds, 1.6f) : 0;
-            fov = Mathf.Lerp(fov, desiredFov + impact, 1 - Mathf.Exp(-dt * 18));
+            fov = Mathf.Lerp(fov, desiredFov + impact, 1 - Mathf.Exp(-dt * (impactAge < ImpactSeconds ? 24f : 10f)));
 
             float clock = Time.unscaledTime;
             Vector3 breath = baseRotation * Vector3.right * (Mathf.Sin(clock * 1.31f) * .0055f) +
@@ -97,7 +102,47 @@ namespace DollFight
             Quaternion look = viewDir.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(viewDir, Vector3.up) : baseRotation;
             float tilt = loser >= 0 ? push * (loser == 0 ? -2.2f : 2.2f) : 0;
             camera.transform.rotation = look * Quaternion.Euler(Mathf.Sin(clock * 1.11f) * .025f, 0, tilt);
+            // During a normal exchange a fast wrist or raised foot can pass the hips by
+            // a metre. Keep it in shot immediately, then let the normal lens ease back.
+            if (knockoutAge < 0) fov = Mathf.Max(fov, Mathf.Min(75f, MinimumActionLens()));
             camera.fieldOfView = Mathf.Clamp(fov, 28, 75);
+        }
+
+        static float CombatLens(float stageLens, float separation, float airborne)
+        {
+            float wide = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.8f, 3.45f, separation));
+            return stageLens * Mathf.Lerp(.90f, 1f, wide) + airborne * 5.5f +
+                Mathf.Clamp((separation - 3.45f) * 1.25f, 0, 4.5f);
+        }
+
+        static float AirborneHeight(HumanoidReplay actor)
+        {
+            if (actor.SoleContact != null) return actor.SoleContact.LowestSole();
+            var bones = actor.Bones;
+            float left = bones[14] ? bones[14].position.y - .05f : bones[13].position.y - .13f;
+            float right = bones[18] ? bones[18].position.y - .05f : bones[17].position.y - .13f;
+            return Mathf.Min(left, right);
+        }
+
+        float MinimumActionLens()
+        {
+            Matrix4x4 view = camera.transform.worldToLocalMatrix;
+            float tangent = 0f, halfWidth = Mathf.Max(.1f, camera.aspect) * .90f;
+            foreach (var actor in demo.Actors)
+                foreach (int index in FrameAnchors)
+                {
+                    var bone = actor.Bones[index];
+                    if (bone == null) continue;
+                    Vector3 point = view.MultiplyPoint3x4(bone.position);
+                    if (point.z <= .1f) continue;
+                    // Protect the HUD at the top and leave room for hair, shoes and gloves.
+                    float vertical = point.y > 0
+                        ? (point.y + (index == 4 ? .40f : .15f)) / .75f
+                        : (.16f - point.y) / .91f;
+                    float horizontal = (Mathf.Abs(point.x) + .18f) / halfWidth;
+                    tangent = Mathf.Max(tangent, Mathf.Max(horizontal, vertical) / point.z);
+                }
+            return 2 * Mathf.Rad2Deg * Mathf.Atan(tangent);
         }
 
         void UpdateKnockout(float dt)
@@ -118,7 +163,7 @@ namespace DollFight
                 ResetKnockout();
                 presentedRound = frame.round;
                 matchKnockout = finished;
-                if (finished) demo.ScreenEffects?.StartImpact(3);
+                demo.ScreenEffects?.ShowKnockout(finished);
                 knockoutAge = 0;
                 int winner = legacyMatchKo ? frame.matchWinner : frame.roundWinner;
                 loser = frame.roundReason != "double_ko" && (winner == 0 || winner == 1) ? 1 - winner : -1;
@@ -154,18 +199,15 @@ namespace DollFight
 
         void OnImpact(DuelImpact impact)
         {
-            bool key = impact.kind == DuelImpactKind.Parry || impact.kind == DuelImpactKind.GuardBreak ||
-                impact.heavy && impact.kind == DuelImpactKind.Hit;
-            if (!key) return;
+            bool broken = impact.kind == DuelImpactKind.GuardBreak;
+            if ((!broken && !impact.HeavyHit) || !feedback.shakeEnabled || feedback.intensity <= 0) return;
             impactAge = 0;
-            impactFov = impact.kind == DuelImpactKind.GuardBreak ? -3.2f : impact.kind == DuelImpactKind.Parry ? -2.4f : 2.1f;
-            if (impact.heavy && impact.kind == DuelImpactKind.Hit) recoil = Mathf.Max(recoil, .18f);
+            impactFov = (broken ? -2.9f : -1.95f) * Mathf.Clamp01(feedback.intensity);
         }
 
         void OnCleared()
         {
             impactAge = ImpactSeconds;
-            recoil = 0;
             ResetKnockout();
         }
 
@@ -184,6 +226,7 @@ namespace DollFight
             position = basePosition;
             focus = baseFocus;
             fov = baseFov;
+            airborne = 0;
         }
 
         public void RestoreBaseline()

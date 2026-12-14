@@ -34,8 +34,10 @@ namespace DollFight
     /// The vertex shader expands one shared record per particle on supported devices.
     /// It never touches physics, gameplay state or the shared fighter skeleton.
     /// </summary>
-    public sealed class AnimeParticleLayer : IDisposable
+    public sealed partial class AnimeParticleLayer : IDisposable
     {
+        static readonly Unity.Profiling.ProfilerMarker SimulateMarker = new Unity.Profiling.ProfilerMarker("DollFight.Particles.Simulate");
+        static readonly Unity.Profiling.ProfilerMarker UploadMarker = new Unity.Profiling.ProfilerMarker("DollFight.Particles.Upload");
         static readonly Vector2[] Corners = { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(1, 1), new Vector2(-1, 1) };
         readonly int capacity;
         readonly AnimeParticle[] items;
@@ -46,6 +48,7 @@ namespace DollFight
         readonly int[] indices;
         readonly GraphicsBuffer particleBuffer;
         readonly DrawParticle[] drawParticles;
+        readonly GpuSimulation simulation;
         static readonly Bounds DrawBounds = new Bounds(Vector3.zero, Vector3.one * 400);
         int drawnCount = -1;
         readonly Mesh mesh;
@@ -63,16 +66,15 @@ namespace DollFight
 
         public int Count => count;
         public int Capacity => capacity;
+        public bool UsesGpuSimulation => simulation != null;
         public bool Visible { get => host != null && host.activeSelf; set { if (host != null) host.SetActive(value); } }
         public float Boost { set { if (material != null) material.SetFloat("_Boost", value); } }
 
-        public AnimeParticleLayer(string name, Transform parent, Shader shader, int capacity, int layer, bool overlay, int queueOffset = 0)
+        public AnimeParticleLayer(string name, Transform parent, Shader shader, int capacity, int layer, bool overlay,
+            int queueOffset = 0, bool gpuSimulation = true)
         {
             if (shader == null) throw new ArgumentNullException(nameof(shader));
             this.capacity = Mathf.Max(16, capacity);
-            items = new AnimeParticle[this.capacity];
-            ages = new float[this.capacity];
-            seeds = new float[this.capacity];
             indices = new int[this.capacity * 6];
             for (int i = 0; i < this.capacity; i++)
             {
@@ -86,8 +88,10 @@ namespace DollFight
             if (vertexCount > ushort.MaxValue) mesh.indexFormat = IndexFormat.UInt32;
             if (SystemInfo.graphicsShaderLevel >= 45 && SystemInfo.supportsComputeShaders && SystemInfo.maxComputeBufferInputsVertex > 0)
             {
-                drawParticles = new DrawParticle[this.capacity];
                 particleBuffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, this.capacity, Marshal.SizeOf<DrawParticle>());
+                if (gpuSimulation && Array.IndexOf(Environment.GetCommandLineArgs(), "-dollfightCpuParticles") < 0)
+                    simulation = GpuSimulation.TryCreate(this.capacity, particleBuffer);
+                if (simulation == null) drawParticles = new DrawParticle[this.capacity];
                 material.EnableKeyword("DOLLFIGHT_PARTICLE_BUFFER");
                 material.SetBuffer("_DrawParticles", particleBuffer);
                 // Only SV_VertexID is used. Keep the quad topology resident when particles expire.
@@ -104,6 +108,12 @@ namespace DollFight
                 colors = new Color[vertexCount];
                 uv0 = new Vector4[vertexCount];
                 uv1 = new Vector4[vertexCount];
+            }
+            if (simulation == null)
+            {
+                items = new AnimeParticle[this.capacity];
+                ages = new float[this.capacity];
+                seeds = new float[this.capacity];
             }
             material.SetFloat("_ZTest", (float)(overlay ? CompareFunction.Always : CompareFunction.LessEqual));
             material.renderQueue = (int)RenderQueue.Transparent + (overlay ? 80 : 40) + queueOffset;
@@ -150,10 +160,17 @@ namespace DollFight
         {
             if (count >= capacity || particle.life <= 0 || !float.IsFinite(particle.position.x) ||
                 !float.IsFinite(particle.position.y) || !float.IsFinite(particle.position.z)) return false;
-            items[count] = particle;
-            if (items[count].endSize < 0) items[count].endSize = particle.size;
-            ages[count] = Mathf.Clamp(particle.age, 0, particle.life * .95f);
-            seeds[count] = Random01();
+            float age = Mathf.Clamp(particle.age, 0, particle.life * .95f);
+            float seed = Random01();
+            if (simulation != null)
+                simulation.Spawn(count, in particle, age, seed);
+            else
+            {
+                items[count] = particle;
+                if (items[count].endSize < 0) items[count].endSize = particle.size;
+                ages[count] = age;
+                seeds[count] = seed;
+            }
             count++;
             return true;
         }
@@ -161,6 +178,7 @@ namespace DollFight
         public void Clear()
         {
             count = 0;
+            simulation?.Clear();
             if (particleBuffer != null) SetDrawCount(0);
             else mesh.Clear(true);
         }
@@ -168,8 +186,21 @@ namespace DollFight
         /// <summary>Advance with real time; hitstop and pause never freeze presentation particles.</summary>
         public void Simulate(float dt, Vector3 wind)
         {
+            using var marker = SimulateMarker.Auto();
             dt = Mathf.Clamp(dt, 0, 1f / 20);
             float time = Time.realtimeSinceStartup;
+            Advance(dt, wind, time);
+        }
+
+        void Advance(float dt, Vector3 wind, float time)
+        {
+            // Keep lifetime and swap-back order identical for translucent particles and Emit's
+            // capacity check. Integrate motion on the GPU once per layer, independent of cameras.
+            if (simulation != null)
+            {
+                count = simulation.Schedule(count, dt, wind, time);
+                return;
+            }
             for (int i = 0; i < count; i++)
             {
                 ages[i] += dt;
@@ -202,24 +233,30 @@ namespace DollFight
             }
         }
 
+        static DrawParticle Pack(in AnimeParticle p, float age, float seed)
+        {
+            var direction = p.shape == AnimeParticleShape.Ribbon ? p.ribbonStartTangent : p.velocity;
+            return new DrawParticle {
+                positionAge = new Vector4(p.position.x, p.position.y, p.position.z, age),
+                directionRotation = new Vector4(direction.x, direction.y, direction.z, p.rotation),
+                color = p.color,
+                ribbonStartSize = new Vector4(p.ribbonStart.x, p.ribbonStart.y, p.ribbonStart.z, p.size),
+                lifeStyle = new Vector4(p.life, p.endSize < 0 ? p.size : p.endSize, p.stretch, (float)p.shape),
+                timing = new Vector4(p.fadeIn, p.ribbonSampleTime, seed, 0)
+            };
+        }
+
         public void Upload()
         {
+            using var marker = UploadMarker.Auto();
             if (particleBuffer != null)
             {
-                for (int i = 0; i < count; i++)
+                if (simulation != null) simulation.Flush(count);
+                else if (count > 0)
                 {
-                    ref var p = ref items[i];
-                    var direction = p.shape == AnimeParticleShape.Ribbon ? p.ribbonStartTangent : p.velocity;
-                    drawParticles[i] = new DrawParticle {
-                        positionAge = new Vector4(p.position.x, p.position.y, p.position.z, ages[i]),
-                        directionRotation = new Vector4(direction.x, direction.y, direction.z, p.rotation),
-                        color = p.color,
-                        ribbonStartSize = new Vector4(p.ribbonStart.x, p.ribbonStart.y, p.ribbonStart.z, p.size),
-                        lifeStyle = new Vector4(p.life, p.endSize, p.stretch, (float)p.shape),
-                        timing = new Vector4(p.fadeIn, p.ribbonSampleTime, seeds[i], 0)
-                    };
+                    for (int i = 0; i < count; i++) drawParticles[i] = Pack(in items[i], ages[i], seeds[i]);
+                    particleBuffer.SetData(drawParticles, 0, 0, count);
                 }
-                if (count > 0) particleBuffer.SetData(drawParticles, 0, 0, count);
                 SetDrawCount(count);
                 return;
             }
@@ -283,6 +320,7 @@ namespace DollFight
 
         public void Dispose()
         {
+            simulation?.Dispose();
             particleBuffer?.Dispose();
             if (host != null) { if (Application.isPlaying) UnityEngine.Object.Destroy(host); else UnityEngine.Object.DestroyImmediate(host); }
             if (mesh != null) { if (Application.isPlaying) UnityEngine.Object.Destroy(mesh); else UnityEngine.Object.DestroyImmediate(mesh); }

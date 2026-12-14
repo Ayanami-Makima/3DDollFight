@@ -1,0 +1,62 @@
+{
+  "clips": {
+    "train": [
+      "cmu_boxing",
+      "cmu_empi",
+      "cmu_front_kick",
+      "cmu_knife_guard",
+      "cmu_low_block",
+      "cmu_lunge_punch",
+      "cmu_roundhouse",
+      "cmu_side_kick",
+      "cmu_strafe",
+      "cmu_walk"
+    ],
+    "validation": [
+      "cmu_backwalk",
+      "cmu_guard",
+      "cmu_retreat_punch",
+      "cmu_spin_kick"
+    ]
+  },
+  "windows": {
+    "train": 8415,
+    "validation": 718
+  },
+  "seed": 2026,
+  "torch": "2.5.1+cu121",
+  "numpy": "1.26.4",
+  "steps": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "validation": "MPJPE in mm, root excluded, masked joints x2, mean over four steps",
+  "p1": {
+    "epochs": 50,
+    "selected_epoch": 49,
+    "sha256": "2859ec4a9a283970ed7cbb58e1bf118da2a8cb6bb33c9862846acb26d80d0350",
+    "parameters": 1440,
+    "validation_mm": 34.3298,
+    "per_step_mm": [
+      27.224,
+      31.2974,
+      36.5355,
+      42.2625
+    ]
+  },
+  "v2": {
+    "epochs": 60,
+    "selected_epoch": 57,
+    "sha256": "970246fd45f558e9d9b77f118be872fe4c7cde97de41e1a9c0cbc327555862f0",
+    "parameters": 3360,
+    "validation_mm": 33.3669,
+    "per_step_mm": [
+      26.4187,
+      30.4372,
+      35.4976,
+      41.114
+    ]
+  }
+}

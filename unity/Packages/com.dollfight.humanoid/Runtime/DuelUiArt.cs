@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace DollFight
@@ -110,45 +111,66 @@ namespace DollFight
             return Mathf.Clamp01(radius - d + .5f);
         }, TextureWrapMode.Repeat);
 
-        /// <summary>Manga focus lines around a clear centre.</summary>
-        public static Texture2D SpeedLines
+        // Generate pure pixel arrays while the scene and fighters load. Creating and
+        // uploading Unity textures stays on the main thread, with the original pixel math.
+        static Task<Color32[]> pendingSpeed, pendingBurst;
+        static Task<Color[]> pendingWings, pendingFlame;
+
+        internal static void PrepareCombatArt()
         {
-            get
+            if (speedLines == null) pendingSpeed ??= Task.Run(SpeedPixels);
+            if (burst == null) pendingBurst ??= Task.Run(BurstPixels);
+            if (roundCrestWings == null) pendingWings ??= Task.Run(WingPixels);
+            if (flamePlume == null) pendingFlame ??= Task.Run(FlamePixels);
+        }
+
+        static T[] Take<T>(ref Task<T[]> pending, Func<T[]> generate)
+        {
+            var job = pending;
+            pending = null;
+            return job == null ? generate() : job.GetAwaiter().GetResult();
+        }
+
+        /// <summary>Manga focus lines around a clear centre.</summary>
+        public static Texture2D SpeedLines => speedLines != null ? speedLines : speedLines =
+            Make("Anime UI speed lines", 512, 512, Take(ref pendingSpeed, SpeedPixels));
+
+        static Color32[] SpeedPixels()
+        {
+            const int size = 512, bins = 4096;
+            var random = new System.Random(6151);
+            var strength = new float[bins];
+            var start = new float[bins];
+            for (int i = 0; i < bins; i++) start[i] = 9;
+            for (int line = 0; line < 190; line++)
             {
-                if (speedLines != null) return speedLines;
-                const int size = 512, bins = 4096;
-                var random = new System.Random(6151);
-                var strength = new float[bins];
-                var start = new float[bins];
-                for (int i = 0; i < bins; i++) start[i] = 9;
-                for (int line = 0; line < 190; line++)
+                float centre = (float)random.NextDouble() * bins;
+                float half = 2 + (float)random.NextDouble() * 9;
+                float begin = .38f + (float)random.NextDouble() * .34f;
+                for (int b = Mathf.FloorToInt(centre - half); b <= Mathf.CeilToInt(centre + half); b++)
                 {
-                    float centre = (float)random.NextDouble() * bins;
-                    float half = 2 + (float)random.NextDouble() * 9;
-                    float begin = .38f + (float)random.NextDouble() * .34f;
-                    for (int b = Mathf.FloorToInt(centre - half); b <= Mathf.CeilToInt(centre + half); b++)
-                    {
-                        int index = ((b % bins) + bins) % bins;
-                        float value = Mathf.Clamp01(1 - Mathf.Abs(b - centre) / half);
-                        if (value > strength[index]) { strength[index] = value; start[index] = begin; }
-                    }
+                    int index = ((b % bins) + bins) % bins;
+                    float value = Mathf.Clamp01(1 - Mathf.Abs(b - centre) / half);
+                    if (value > strength[index]) { strength[index] = value; start[index] = begin; }
                 }
-                speedLines = Make("Anime UI speed lines", size, size, (x, y) =>
-                {
-                    float px = (x + .5f) / (size * .5f) - 1, py = (y + .5f) / (size * .5f) - 1;
-                    float r = Mathf.Sqrt(px * px + py * py);
-                    if (r < .36f) return 0;
-                    float a = (Mathf.Atan2(py, px) / (Mathf.PI * 2) + 1) % 1;
-                    int bin = Mathf.Clamp((int)(a * bins), 0, bins - 1);
-                    float v = strength[bin] * Mathf.Clamp01((r - start[bin]) / .22f);
-                    return v * Mathf.Clamp01((1.42f - r) * 3);
-                });
-                return speedLines;
             }
+            return AlphaPixels(size, size, (x, y) =>
+            {
+                float px = (x + .5f) / (size * .5f) - 1, py = (y + .5f) / (size * .5f) - 1;
+                float r = Mathf.Sqrt(px * px + py * py);
+                if (r < .36f) return 0;
+                float a = (Mathf.Atan2(py, px) / (Mathf.PI * 2) + 1) % 1;
+                int bin = Mathf.Clamp((int)(a * bins), 0, bins - 1);
+                float v = strength[bin] * Mathf.Clamp01((r - start[bin]) / .22f);
+                return v * Mathf.Clamp01((1.42f - r) * 3);
+            });
         }
 
         /// <summary>Spiky comic impact silhouette for KO and VS emblems.</summary>
-        public static Texture2D Burst => burst != null ? burst : burst = Make("Anime UI burst", 256, 256, (x, y) =>
+        public static Texture2D Burst => burst != null ? burst : burst =
+            Make("Anime UI burst", 256, 256, Take(ref pendingBurst, BurstPixels));
+
+        static Color32[] BurstPixels() => AlphaPixels(256, 256, (x, y) =>
         {
             float px = (x + .5f) / 128 - 1, py = (y + .5f) / 128 - 1;
             float r = Mathf.Sqrt(px * px + py * py), a = Mathf.Atan2(py, px);
@@ -380,7 +402,10 @@ namespace DollFight
         });
 
         /// <summary>Symmetrical golden metallic feathered wings flanking the top-center ROUND crest.</summary>
-        public static Texture2D RoundCrestWings => roundCrestWings != null ? roundCrestWings : roundCrestWings = MakeColor("HUD golden round wings", 512, 128, (x, y) =>
+        public static Texture2D RoundCrestWings => roundCrestWings != null ? roundCrestWings : roundCrestWings =
+            MakeColor("HUD golden round wings", 512, 128, Take(ref pendingWings, WingPixels));
+
+        static Color[] WingPixels() => ColorPixels(512, 128, (x, y) =>
         {
             float u = (x + .5f) / 256f - 1f;
             float v = (y + .5f) / 64f - 1f;
@@ -420,7 +445,10 @@ namespace DollFight
         });
 
         /// <summary>Rising stylized golden flame tongues for the full-power ultimate gauge aura.</summary>
-        public static Texture2D FlamePlume => flamePlume != null ? flamePlume : flamePlume = MakeColor("HUD golden flame plume", 256, 96, (x, y) =>
+        public static Texture2D FlamePlume => flamePlume != null ? flamePlume : flamePlume =
+            MakeColor("HUD golden flame plume", 256, 96, Take(ref pendingFlame, FlamePixels));
+
+        static Color[] FlamePixels() => ColorPixels(256, 96, (x, y) =>
         {
             float u = (x + .5f) / 256f;
             float v = (y + .5f) / 96f; // 0 = bottom bar edge, 1 = top flame tips
@@ -444,26 +472,42 @@ namespace DollFight
         });
 
         static Texture2D MakeColor(string name, int width, int height, Func<int, int, Color> pixel, TextureWrapMode wrap = TextureWrapMode.Clamp)
+            => MakeColor(name, width, height, ColorPixels(width, height, pixel), wrap);
+
+        static Color[] ColorPixels(int width, int height, Func<int, int, Color> pixel)
         {
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
-            { name = name, hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = wrap };
             var pixels = new Color[width * height];
             for (int y = 0; y < height; y++)
                 for (int x = 0; x < width; x++)
                     pixels[y * width + x] = pixel(x, y);
+            return pixels;
+        }
+
+        static Texture2D MakeColor(string name, int width, int height, Color[] pixels, TextureWrapMode wrap = TextureWrapMode.Clamp)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            { name = name, hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = wrap };
             texture.SetPixels(pixels);
             texture.Apply(false, true);
             return texture;
         }
 
         static Texture2D Make(string name, int width, int height, Func<int, int, float> alpha, TextureWrapMode wrap = TextureWrapMode.Clamp)
+            => Make(name, width, height, AlphaPixels(width, height, alpha), wrap);
+
+        static Color32[] AlphaPixels(int width, int height, Func<int, int, float> alpha)
         {
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
-            { name = name, hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = wrap };
             var pixels = new Color32[width * height];
             for (int y = 0; y < height; y++)
                 for (int x = 0; x < width; x++)
                     pixels[y * width + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha(x, y)) * 255));
+            return pixels;
+        }
+
+        static Texture2D Make(string name, int width, int height, Color32[] pixels, TextureWrapMode wrap = TextureWrapMode.Clamp)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            { name = name, hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = wrap };
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
             return texture;
@@ -935,12 +979,12 @@ namespace DollFight
             GUI.EndGroup();
         }
 
-        static readonly Vector2[] Ring4 =
+        internal static readonly Vector2[] Ring4 =
         {
             new Vector2(.7071f, .7071f), new Vector2(-.7071f, .7071f),
             new Vector2(-.7071f, -.7071f), new Vector2(.7071f, -.7071f)
         };
-        static readonly Vector2[] Ring8 =
+        internal static readonly Vector2[] Ring8 =
         {
             new Vector2(1, 0), new Vector2(.7071f, .7071f), new Vector2(0, 1), new Vector2(-.7071f, .7071f),
             new Vector2(-1, 0), new Vector2(-.7071f, -.7071f), new Vector2(0, -1), new Vector2(.7071f, -.7071f)

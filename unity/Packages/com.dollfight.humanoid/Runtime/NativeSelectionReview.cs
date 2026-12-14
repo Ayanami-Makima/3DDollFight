@@ -47,9 +47,17 @@ namespace DollFight
 
         IEnumerator Capture(string name)
         {
+            // Page wipes and camera easing are time-based even on high-refresh displays.
+            if (demo != null && demo.SelectionOpen) yield return new WaitForSecondsRealtime(.48f);
             yield return Settle();
             ScreenCapture.CaptureScreenshot(Path.Combine(folder, name + ".png"));
             yield return null;
+        }
+
+        IEnumerator WaitForPage(DuelSelectionScreen screen, bool characters)
+        {
+            float until = Time.realtimeSinceStartup + 4;
+            while (screen.CharactersPage != characters && Time.realtimeSinceStartup < until) yield return null;
         }
 
         IEnumerator Review()
@@ -61,15 +69,24 @@ namespace DollFight
             yield return Settle();
             Screen.SetResolution(1440, 900, false);
             yield return Settle();
-            demo.OpenCharacterSelection();
+            var screen = demo.SelectionScreen;
+            screen.ShowTitle();
             float deadline = Time.realtimeSinceStartup + 120;
-            while (!demo.SelectionScreen.PortraitsReady && Time.realtimeSinceStartup < deadline) yield return null;
-            if (!demo.SelectionScreen.PortraitsReady)
+            while (!screen.StartReady && Time.realtimeSinceStartup < deadline) yield return null;
+            if (!screen.StartReady)
             {
-                report.AppendLine("ERROR: selection portraits did not finish within 120 seconds");
+                report.AppendLine("ERROR: title and portraits did not finish within 120 seconds");
                 Finish(false); yield break;
             }
-            var screen = demo.SelectionScreen;
+            yield return Capture("cover");
+            screen.ConfirmSelection();
+            deadline = Time.realtimeSinceStartup + 4;
+            while (screen.TitlePage && Time.realtimeSinceStartup < deadline) yield return null;
+            bool coverPassed = !screen.TitlePage && !screen.CharactersPage;
+            report.AppendLine("coverToStages=" + coverPassed);
+            screen.ConfirmSelection();
+            yield return WaitForPage(screen, true);
+            coverPassed &= screen.CharactersPage;
             yield return Capture("characters-default");
             screen.FocusPlayer(0); screen.SelectCharacter(0, "mizore");
             screen.FocusPlayer(1); screen.SelectCharacter(1, "nozomi");
@@ -84,13 +101,23 @@ namespace DollFight
             }
             Screen.SetResolution(960, 640, false);
             yield return Capture("stages-compact");
+            screen.ConfirmSelection();
+            yield return WaitForPage(screen, true);
             screen.Back();
-            bool backPassed = screen.CharactersPage;
-            report.AppendLine("stageBackToCharacters=" + screen.CharactersPage);
+            yield return WaitForPage(screen, false);
+            bool backPassed = !screen.TitlePage && !screen.CharactersPage;
+            report.AppendLine("charactersBackToStages=" + backPassed);
+            screen.ConfirmSelection();
+            yield return WaitForPage(screen, true);
             yield return Capture("characters-compact");
             Screen.SetResolution(1440, 900, false);
             screen.ShowStages(); screen.SelectStage("cloud");
             int previous = demo.GetInstanceID();
+            screen.ConfirmSelection();
+            yield return WaitForPage(screen, true);
+            screen.ConfirmSelection();
+            screen.ConfirmSelection();
+            backPassed &= screen.PlayerConfirmed(0) && screen.PlayerConfirmed(1);
             screen.ConfirmSelection();
             yield return WaitReady(previous);
             if (demo == null) yield break;
@@ -108,9 +135,13 @@ namespace DollFight
             demo.playing = false;
             yield return Capture("cloud-final-hit");
             report.AppendLine($"finish replay={demo.time:F6} matchFinished={demo.MatchFinished} state={demo.CurrentFrame?.matchState} winner={demo.CurrentFrame?.matchWinner} health={string.Join(",", demo.CurrentFrame?.health ?? Array.Empty<float>())} finalContact={demo.Feedback.LastContact?.id}");
-            yield return new WaitForSecondsRealtime(1.4f);
+            yield return new WaitForSecondsRealtime(DuelHud.ResultCaptureDelay);
             yield return Capture("cloud-result"); RecordGrounding("finish");
-            Finish(backPassed && demo.MatchFinished && SceneManager.GetActiveScene().name == "CloudDuel" && !demo.SelectionOpen);
+            var art = demo.GetComponent<DuelArtDirection>();
+            bool portraitsReady = art != null && art.Podium(0) != null && art.Podium(1) != null;
+            report.AppendLine("podiumPortraits=" + portraitsReady);
+            Finish(coverPassed && backPassed && portraitsReady && demo.MatchFinished &&
+                SceneManager.GetActiveScene().name == "CloudDuel" && !demo.SelectionOpen);
         }
 
         void RecordGrounding(string sample)

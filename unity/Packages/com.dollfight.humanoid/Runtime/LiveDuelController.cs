@@ -2,6 +2,11 @@ using UnityEngine;
 
 namespace DollFight
 {
+    public interface ICalibrationGuide
+    {
+        bool ArmsExtended { get; }
+    }
+
     public interface ILiveDuelInput
     {
         bool Tracked { get; }
@@ -208,6 +213,22 @@ namespace DollFight
                 else if (skillAnimation.Attacker >= 0)
                     skillAnimation.PoseLunge(demo.Actors[1 - skillAnimation.Attacker], Rounds.Elapsed);
                 Suspend();
+                if (!Paused && !Rounds.Finished)
+                {
+                    bool anyTracked = false;
+                    for (int i = 0; i < 2; i++)
+                    {
+                        var input = inputs[i];
+                        if (input == null || !input.Tracked) continue;
+                        arena.SetStep(i, input.StationStep, demo.SelectedCharacter(i).combatProfile.stepMultiplier, false, dt);
+                        anyTracked = true;
+                    }
+                    if (anyTracked)
+                    {
+                        arena.Place(dt, false);
+                        for (int i = 0; i < 2; i++) SetHorizontal(i);
+                    }
+                }
                 frame.intent = Paused ? "对战暂停" : WaitingHint();
             }
             else if (!Rounds.Finished)
@@ -230,6 +251,16 @@ namespace DollFight
                     {
                         for (int i = 0; i < 2; i++) inputs[i]?.RecenterStation();
                         arena.Reset(RoundOpeningGap);
+                    }
+                    else
+                    {
+                        for (int i = 0; i < 2; i++)
+                        {
+                            var input = inputs[i];
+                            if (input != null && IsTracked(i))
+                                arena.SetStep(i, input.StationStep, demo.SelectedCharacter(i).combatProfile.stepMultiplier, false, dt);
+                        }
+                        arena.Place(dt, false);
                     }
                     for (int i = 0; i < 2; i++) { SetHorizontal(i); Capture(i, now); }
                     if (Rounds.Fighting) combat.Step(Rounds.Elapsed, poses[0], poses[1], !frame.upperBody, frame.round);
@@ -258,6 +289,10 @@ namespace DollFight
         }
 
         bool IsTracked(int i) => (SingleCamera && i == 1) || inputs[i]?.Tracked == true;
+        internal int BindingVersion(int player) => inputs[player]?.BindingVersion ?? 0;
+        public bool ArmsExtended(int player) => IsPlayerTracked(player) &&
+            inputs[player] is ICalibrationGuide guide && guide.ArmsExtended;
+
         public bool IsPlayerTracked(int player) => player >= 0 && player < 2 && IsTracked(player);
 
         string WaitingHint()
@@ -535,7 +570,7 @@ namespace DollFight
             int victim = c.outcome == "parry" ? c.attacker : c.defender;
             Vector3 direction = poses[victim].bones[0] - poses[1 - victim].bones[0];
             int side = c.outcome == "parry" ? result.attackSide : result.zone == "leg" ? result.legSide : result.guardSide;
-            reactions[victim].Impact(c.outcome, result.zone, side, direction.normalized, result.move == LiveMove.Heavy, result.knockout);
+            reactions[victim].Impact(c.outcome, result.zone, side, direction.normalized, c.HeavyHit, result.knockout);
         }
     }
 }

@@ -7,6 +7,39 @@ namespace DollFight.Tests
     public sealed class DuelCameraDirectorTests
     {
         [Test]
+        public void CombatLensClosesTenPercentAndOpensForAirOrSpacing()
+        {
+            var lens = typeof(DuelCameraDirector).GetMethod("CombatLens", BindingFlags.NonPublic | BindingFlags.Static);
+            float Fov(float stage, float distance, float air) =>
+                (float)lens.Invoke(null, new object[] { stage, distance, air });
+            Assert.That(Fov(46, 1.25f, 0), Is.EqualTo(41.4f).Within(.001f));
+            Assert.That(Fov(50, 1.25f, 0), Is.EqualTo(45).Within(.001f));
+            Assert.That(Fov(46, 1.25f, 1), Is.GreaterThan(46f));
+            Assert.That(Fov(46, 2.6f, 0), Is.InRange(42f, 45f));
+            Assert.That(Fov(46, 4f, 0), Is.GreaterThan(46f));
+        }
+
+        [Test]
+        public void UltimateMotionSlowsAfterTheCueThenRejoinsTheClockWithoutReversing()
+        {
+            var warp = typeof(LiveDuelController).GetMethod("ImpactSample", BindingFlags.NonPublic | BindingFlags.Static);
+            const float cue = 8.8f;
+            float Age(float time) => (float)warp.Invoke(null, new object[] { time, cue });
+            Assert.That(Age(cue - .05f), Is.EqualTo(cue - .05f));
+            Assert.That(Age(cue), Is.EqualTo(cue));
+            Assert.That(Age(cue + .05f) - cue, Is.InRange(.015f, .022f));
+            float last = cue;
+            for (int i = 1; i <= 60; i++)
+            {
+                float t = cue + i * .01f;
+                float age = Age(t);
+                Assert.That(age, Is.GreaterThan(last).And.LessThanOrEqualTo(t));
+                last = age;
+            }
+            Assert.That(last, Is.EqualTo(cue + .60f).Within(.0001f));
+        }
+
+        [Test]
         public void KnockoutsSlowOncePerRoundAndRetainTheLongerFinalHold()
         {
             var root = new GameObject("round camera test");

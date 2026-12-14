@@ -18,8 +18,6 @@ namespace DollFight
         readonly bool quake, stone, church, summit;
         readonly int layer;
         readonly Shader shader;
-        readonly Vector4 key, sky;
-        readonly Vector3 lightDirection;
         readonly Dictionary<string,Transform> seats = new Dictionary<string,Transform>();
         HarbourWater water;
         Material floor;
@@ -49,10 +47,6 @@ namespace DollFight
             root.transform.SetParent(parent,false);
             shader=Resources.Load<Shader>("DollFight/Shaders/StageCraft");
             bool dock=id=="QuayMachinery";church=id=="BelfryVault";summit=id=="SummitSanctum";
-            var sun = RenderSettings.sun;
-            key = sun != null ? (Vector4)(sun.color.linear * sun.intensity) : new Vector4(1.2f,.8f,.55f,1);
-            sky = RenderSettings.ambientSkyColor;
-            lightDirection = sun != null ? -sun.transform.forward : Vector3.up;
             var structure=Resources.Load<GameObject>(Path+"Sets/"+id);
             if(structure==null || shader==null) { Debug.LogError("Missing authored stage "+id); return; }
             var model=Object.Instantiate(structure,root.transform,false);
@@ -131,6 +125,11 @@ namespace DollFight
                 var m=r.sharedMaterials;
                 for(int i=0;i<m.Length;i++) if(m[i]!=null)m[i]=Finish(m[i].name);
                 r.sharedMaterials=m;
+                if(quake || stone)
+                {
+                    r.probeAnchor=root.transform;
+                    r.reflectionProbeUsage=ReflectionProbeUsage.Simple;
+                }
                 if(r.name=="WaterSurface"){r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;}
             }
             return n;
@@ -152,7 +151,6 @@ namespace DollFight
                 material=new Material(Resources.Load<Shader>("DollFight/Shaders/SummitBedrock")){name="Summit weathered granite"};
                 material.SetTexture("_Rock",Resources.Load<Texture2D>(stone+"color"));
                 material.SetTexture("_Normal",Resources.Load<Texture2D>(stone+"normal"));
-                material.SetVector("_KeyDir",lightDirection);
                 finishes.Add(name,material);
                 return material;
             }
@@ -185,8 +183,7 @@ namespace DollFight
             material.SetTexture("_Relief",Resources.Load<Texture2D>(path+"normal"));
             material.SetTexture("_Packed",Resources.Load<Texture2D>(path+"orm"));
             material.SetVector("_Finish",new Vector4(relief,rough,metal,glow));
-            material.SetFloat("_Tile",scale);material.SetVector("_KeyDir",lightDirection);
-            material.SetVector("_KeyTint",key);material.SetVector("_SkyTint",sky);
+            material.SetFloat("_Tile",scale);
             material.SetFloat("_Room",stone?1:0);
             material.SetFloat("_Nave",church?1:0);
             material.SetFloat("_Summit",summit?1:0);

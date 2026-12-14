@@ -61,6 +61,7 @@ namespace DollFight.Tests
         public void PauseClearsHitstopAndDoesNotQueueContactsForResume()
         {
             var contacts = new[] { Contact("first", 0.2f), Contact("paused", 0.24f), Contact("resumed", 0.4f) };
+            contacts[0].action = "heavy";
             feedback.Advance(0, 0.21f, contacts, true);
             Assert.AreEqual(0, feedback.PlaybackDelta(0.01f));
             feedback.Advance(0.21f, 0.3f, contacts, false);
@@ -119,15 +120,73 @@ namespace DollFight.Tests
         public void HitstopUsesRealTimeAndPreservesTheUnfrozenPartOfALongFrame()
         {
             float originalTimeScale = Time.timeScale;
-            var contacts = new[] { Contact("light", 0.2f) };
-            feedback.Advance(0, 0.21f, contacts, true); // light impact freezes 45 ms
+            var contacts = new[] { Contact("heavy", 0.2f) };
+            contacts[0].action = "heavy";
+            feedback.Advance(0, 0.21f, contacts, true);
             Assert.AreEqual(0, feedback.PlaybackDelta(0.1f));
             now += 0.1;
-            Assert.AreEqual(0.11f, feedback.PlaybackDelta(0.2f), 1e-5f,
-                "A 100 ms real frame with 45 ms of hitstop retains 55% of its playback step.");
+            Assert.AreEqual(0.07f, feedback.PlaybackDelta(0.2f), 1e-5f,
+                "A 100 ms real frame with 65 ms of hitstop retains 35% of its playback step.");
             now += 0.1;
             Assert.AreEqual(0.2f, feedback.PlaybackDelta(0.2f), 1e-6f);
             Assert.AreEqual(originalTimeScale, Time.timeScale);
+        }
+
+        [Test]
+        public void OrdinaryHitsKeepTheCameraSteadyAndDoNotStopPlayback()
+        {
+            var camera = root.AddComponent<Camera>();
+            feedback.Advance(0, .21f, new[] { Contact("jab", .2f) }, true);
+            Assert.That(feedback.PlaybackDelta(.1f), Is.EqualTo(.1f));
+            feedback.ApplyCamera(camera);
+            Assert.That(camera.transform.position, Is.EqualTo(Vector3.zero));
+            Assert.That(camera.transform.rotation, Is.EqualTo(Quaternion.identity));
+            feedback.ResetAt(0, null);
+            feedback.Advance(0, .21f, new[] { Contact("break", .2f, outcome:"guard_break") }, true);
+            feedback.ApplyCamera(camera);
+            Assert.That(camera.transform.position.magnitude, Is.GreaterThan(.001f));
+            feedback.ResetAt(0, null);
+            Assert.That(camera.transform.position.magnitude, Is.LessThan(.0001f));
+        }
+
+        [TestCase("jab", "hit", false, false, false)]
+        [TestCase("heavy", "hit", true, false, false)]
+        [TestCase("right_side_kick", "hit", true, false, false)]
+        [TestCase("kick", "block", false, false, false)]
+        [TestCase("punch", "parry", false, false, false)]
+        [TestCase("clash", "clash", false, false, false)]
+        [TestCase("combo_punch", "guard_break", true, true, false)]
+        [TestCase("ultimate", "block", false, false, false)]
+        [TestCase("ultimate", "hit", true, false, true)]
+        public void OnlyConfirmedUltimatesRequestALiveComicCut(string action, string outcome,
+            bool wave, bool localTint, bool comic)
+        {
+            bool previous = DuelScreenEffects.Enabled;
+            var effects = root.AddComponent<DuelScreenEffects>();
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            float State(string field) => (float)typeof(DuelScreenEffects).GetField(field, flags).GetValue(effects);
+            try
+            {
+                DuelScreenEffects.Enabled = true;
+                typeof(DuelScreenEffects).GetField("arenaCamera", flags).SetValue(effects, root.GetComponent<Camera>());
+                effects.BindFeedback(feedback);
+                var hit = Contact("test", .2f, outcome: outcome);
+                hit.action = action;
+                feedback.TickLive(true);
+                feedback.EmitLive(hit);
+                Assert.That(State("shockAge") >= 0, Is.EqualTo(wave));
+                Assert.That(float.IsFinite(State("breakStart")), Is.EqualTo(localTint));
+                Assert.That(State("cutSeconds") > 0, Is.EqualTo(comic));
+                feedback.ResetAt(0, null);
+                Assert.That(State("shockAge"), Is.LessThan(0));
+                Assert.That(State("cutSeconds"), Is.Zero);
+                Assert.That(State("breakStart"), Is.EqualTo(float.NegativeInfinity));
+            }
+            finally
+            {
+                effects.BindFeedback(null);
+                DuelScreenEffects.Enabled = previous;
+            }
         }
 
         [Test]
@@ -172,7 +231,7 @@ namespace DollFight.Tests
                 Vector3 origin = new Vector3(3, 2, 5);
                 Quaternion rotation = Quaternion.Euler(12, 145, 0);
                 camera.transform.SetPositionAndRotation(origin, rotation);
-                feedback.Advance(0, 0.21f, new[] { Contact("shake", 0.2f) }, true);
+                feedback.Advance(0, 0.21f, new[] { Contact("shake", 0.2f, outcome: "guard_break") }, true);
                 feedback.ApplyCamera(camera);
                 Vector3 externalMove = new Vector3(0.5f, 0.2f, -0.3f);
                 Quaternion externalTurn = Quaternion.Euler(3, 8, -2);

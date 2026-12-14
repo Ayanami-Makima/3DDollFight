@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 
 namespace AstraUnity
 {
-    public sealed partial class AstraLivePlayer : ILiveDuelInput
+    public sealed partial class AstraLivePlayer : ILiveDuelInput, ICalibrationGuide
     {
         // In the body protocol "Foot" is the measured ankle. Toes exist on the rig only.
         static readonly int[] sensorBone = { 9, 8, 1, 18, 0, 2, 3, 16, 5, 6, 17, 10, 11, 12, -1, 13, 14, 15, -1 };
@@ -15,6 +15,9 @@ namespace AstraUnity
         public int BindingVersion { get; private set; }
         public float SampleTime { get; private set; }
         public Vector2 StationStep { get; private set; }
+        // The entrance reads this player's existing binding without recalibrating it.
+        public bool ArmsExtended => Tracked && Time.unscaledTime - lastBodyAt <= .18f &&
+            IsCalibrationPose(lastBody);
         public bool Tracked => isActiveAndEnabled && Calibrated && lastBody != null &&
             lastBody.id == CalibratedBodyId && lastBody.Joint(JointType.BaseSpine)?.status > 0 &&
             Time.unscaledTime - lastBodyAt <= .45f;
@@ -87,7 +90,10 @@ namespace AstraUnity
             }
             pose.legLength = count > 0 ? Mathf.Clamp(legs / count, .35f, 1.4f) : pose.armLength * 1.45f;
             float floor = pose.visible[13] ? p[13].y : pose.visible[17] ? p[17].y : -pose.legLength;
-            pose.height = Mathf.Clamp(p[4].y - floor + .18f, .85f, 2.45f);
+            // A fresh RGB face can supply pitch when the depth frame crops
+            // the head. Estimate height from the neck without inventing a hit point.
+            float headY = pose.visible[4] ? p[4].y : p[3].y + .11f;
+            pose.height = Mathf.Clamp(headY - floor + .18f, .85f, 2.45f);
             BindingVersion++;
         }
 
@@ -102,7 +108,61 @@ namespace AstraUnity
             sensorHip.z = world.z;
             lastSensorHipWorld = world;
             hasLastSensorHipWorld = true;
+            var oriented = PeekOrientedBody(source);
+            if (oriented != null)
+            {
+                for (int side = 0; side < 2; side++)
+                {
+                    var foot = oriented.Joint(side == 0 ? JointType.LeftFoot : JointType.RightFoot);
+                    if (foot == null || foot.status == 0) continue;
+                    Vector3 footSt = ToStation(receiver.ToWorldPosition(foot.position) - sensorHip);
+                    sensorFootHome[side].x = footSt.x;
+                    sensorFootHome[side].z = footSt.z;
+                    if (!hasSensorFootHome[side])
+                    {
+                        sensorFootHome[side].y = footSt.y;
+                        hasSensorFootHome[side] = true;
+                    }
+                }
+            }
             StationStep = Vector2.zero;
+        }
+
+        static float AxisStrideLead(float hip, float feetMid, bool footAirborne)
+        {
+            float lead = feetMid - hip;
+            if (!footAirborne && (Mathf.Abs(feetMid) <= Mathf.Abs(hip) || feetMid * lead <= 0f)) return 0f;
+            return Mathf.Clamp(.70f * lead, -.14f, .14f);
+        }
+
+        Vector3 UpdateStationStep(SkeletonBody body)
+        {
+            if (body == null || receiver == null) return Vector3.zero;
+            var hip = body.Joint(JointType.BaseSpine);
+            if (hip == null || hip.status == 0) return Vector3.zero;
+            Vector3 origin = receiver.ToWorldPosition(hip.position);
+            Vector3 hipStep = ToStation(origin - sensorHip);
+            Vector2 targetStep = new Vector2(hipStep.x, hipStep.z);
+            var lf = body.Joint(JointType.LeftFoot);
+            var rf = body.Joint(JointType.RightFoot);
+            if (hasSensorFootHome[0] && hasSensorFootHome[1] &&
+                lf != null && rf != null && lf.status == 2 && rf.status == 2)
+            {
+                Vector3 dL = ToStation(receiver.ToWorldPosition(lf.position) - sensorHip) - sensorFootHome[0];
+                Vector3 dR = ToStation(receiver.ToWorldPosition(rf.position) - sensorHip) - sensorFootHome[1];
+                Vector2 feetMid = new Vector2(.5f * (dL.x + dR.x), .5f * (dL.z + dR.z));
+                float maxFootRel = Mathf.Max(
+                    new Vector2(dL.x - hipStep.x, dL.z - hipStep.z).magnitude,
+                    new Vector2(dR.x - hipStep.x, dR.z - hipStep.z).magnitude);
+                if (maxFootRel > .025f)
+                {
+                    bool footAirborne = soleAirLeft || soleAirRight;
+                    targetStep.x += AxisStrideLead(hipStep.x, feetMid.x, footAirborne);
+                    targetStep.y += AxisStrideLead(hipStep.z, feetMid.y, footAirborne);
+                }
+            }
+            StationStep = targetStep;
+            return hipStep;
         }
 
         public void ResetSamples()
@@ -170,8 +230,7 @@ namespace AstraUnity
             var hip = body.Joint(JointType.BaseSpine);
             if (hip == null || hip.status == 0) return false;
             Vector3 origin = receiver.ToWorldPosition(hip.position);
-            Vector3 step = ToStation(origin - sensorHip);
-            StationStep = new Vector2(step.x, step.z);
+            Vector3 step = UpdateStationStep(body);
             SensorPose.hipDrop = -step.y;
             MapPose(body, origin, now);
             // Use packet arrival time, so two sensor samples separated by 33 ms
@@ -222,7 +281,8 @@ namespace AstraUnity
         static string ProjectRoot()
         {
             for (var dir = new DirectoryInfo(Application.dataPath); dir != null; dir = dir.Parent)
-                if (File.Exists(Path.Combine(dir.FullName, "tools", "hand_tracking", "run.py"))) return dir.FullName;
+                if (File.Exists(Path.Combine(dir.FullName, "Runtime", "Tracking", "run.py")) ||
+                    File.Exists(Path.Combine(dir.FullName, "tools", "hand_tracking", "run.py"))) return dir.FullName;
             return Path.GetFullPath(Path.Combine(Application.dataPath, "../.."));
         }
 

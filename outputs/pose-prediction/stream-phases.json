@@ -1,0 +1,2983 @@
+{
+  "mask_phase": "all",
+  "streams": 28,
+  "packets": 19960,
+  "sha256": {
+    "capture": "dc8b8d1b72d80e50b11ab60f44ae2361e9f8e46fa0184a214712dd19407389d7",
+    "baseline": "b8a955de64c1c3833abd640b327bf53fd2f22bdbc263106763e4ecf80fb45abb",
+    "raw_v2": "970246fd45f558e9d9b77f118be872fe4c7cde97de41e1a9c0cbc327555862f0",
+    "model": "970246fd45f558e9d9b77f118be872fe4c7cde97de41e1a9c0cbc327555862f0"
+  },
+  "all": {
+    "packet": {
+      "body": {
+        "eligible": 318288,
+        "scored": 318246,
+        "biomechanics": {
+          "available": 318246,
+          "mean_mm": 15.011,
+          "p95_mm": 43.479,
+          "p99_mm": 147.765,
+          "worst_5pct_mean_mm": 114.28
+        },
+        "baseline": {
+          "available": 318249,
+          "mean_mm": 14.766,
+          "p95_mm": 42.928,
+          "p99_mm": 153.449,
+          "worst_5pct_mean_mm": 113.702
+        },
+        "raw_v2": {
+          "available": 318249,
+          "mean_mm": 14.625,
+          "p95_mm": 41.565,
+          "p99_mm": 150.652,
+          "worst_5pct_mean_mm": 112.384
+        },
+        "model": {
+          "available": 318249,
+          "mean_mm": 14.106,
+          "p95_mm": 40.981,
+          "p99_mm": 124.836,
+          "worst_5pct_mean_mm": 102.605
+        }
+      },
+      "masked_limb": {
+        "eligible": 12817,
+        "scored": 12775,
+        "biomechanics": {
+          "available": 12775,
+          "mean_mm": 34.05,
+          "p95_mm": 105.697,
+          "p99_mm": 345.121,
+          "worst_5pct_mean_mm": 236.727
+        },
+        "baseline": {
+          "available": 12778,
+          "mean_mm": 25.425,
+          "p95_mm": 99.316,
+          "p99_mm": 296.762,
+          "worst_5pct_mean_mm": 212.933
+        },
+        "raw_v2": {
+          "available": 12778,
+          "mean_mm": 23.98,
+          "p95_mm": 87.484,
+          "p99_mm": 316.44,
+          "worst_5pct_mean_mm": 213.137
+        },
+        "model": {
+          "available": 12778,
+          "mean_mm": 23.075,
+          "p95_mm": 85.905,
+          "p99_mm": 271.833,
+          "worst_5pct_mean_mm": 196.535
+        }
+      },
+      "fast_masked_joint": {
+        "eligible": 1574,
+        "scored": 1574,
+        "biomechanics": {
+          "available": 1574,
+          "mean_mm": 92.638,
+          "p95_mm": 367.236,
+          "p99_mm": 581.827,
+          "worst_5pct_mean_mm": 499.711
+        },
+        "baseline": {
+          "available": 1574,
+          "mean_mm": 88.417,
+          "p95_mm": 302.487,
+          "p99_mm": 504.869,
+          "worst_5pct_mean_mm": 425.031
+        },
+        "raw_v2": {
+          "available": 1574,
+          "mean_mm": 79.004,
+          "p95_mm": 342.113,
+          "p99_mm": 519.044,
+          "worst_5pct_mean_mm": 448.258
+        },
+        "model": {
+          "available": 1574,
+          "mean_mm": 72.551,
+          "p95_mm": 260.572,
+          "p99_mm": 493.018,
+          "worst_5pct_mean_mm": 399.945
+        }
+      },
+      "reacquired": {
+        "eligible": 8496,
+        "scored": 8496,
+        "biomechanics": {
+          "available": 8496,
+          "mean_mm": 39.206,
+          "p95_mm": 131.58,
+          "p99_mm": 366.071,
+          "worst_5pct_mean_mm": 259.788
+        },
+        "baseline": {
+          "available": 8496,
+          "mean_mm": 42.189,
+          "p95_mm": 157.347,
+          "p99_mm": 341.317,
+          "worst_5pct_mean_mm": 272.147
+        },
+        "raw_v2": {
+          "available": 8496,
+          "mean_mm": 38.874,
+          "p95_mm": 142.333,
+          "p99_mm": 348.765,
+          "worst_5pct_mean_mm": 265.283
+        },
+        "model": {
+          "available": 8496,
+          "mean_mm": 38.75,
+          "p95_mm": 141.841,
+          "p99_mm": 350.624,
+          "worst_5pct_mean_mm": 264.816
+        }
+      }
+    },
+    "reacquisition_delta": {
+      "eligible": 8496,
+      "scored": 8468,
+      "biomechanics": {
+        "available": 8468,
+        "mean_mm": 21.78,
+        "p95_mm": 77.45,
+        "p99_mm": 214.493,
+        "worst_5pct_mean_mm": 159.993
+      },
+      "baseline": {
+        "available": 8470,
+        "mean_mm": 23.989,
+        "p95_mm": 82.303,
+        "p99_mm": 193.092,
+        "worst_5pct_mean_mm": 152.5
+      },
+      "raw_v2": {
+        "available": 8470,
+        "mean_mm": 22.556,
+        "p95_mm": 77.441,
+        "p99_mm": 202.623,
+        "worst_5pct_mean_mm": 153.483
+      },
+      "model": {
+        "available": 8470,
+        "mean_mm": 22.182,
+        "p95_mm": 74.859,
+        "p99_mm": 189.571,
+        "worst_5pct_mean_mm": 147.627
+      }
+    },
+    "display_16ms": {
+      "body": {
+        "eligible": 315888,
+        "scored": 315844,
+        "biomechanics": {
+          "available": 315844,
+          "mean_mm": 17.536,
+          "p95_mm": 53.693,
+          "p99_mm": 142.905,
+          "worst_5pct_mean_mm": 116.97
+        },
+        "baseline": {
+          "available": 315847,
+          "mean_mm": 18.386,
+          "p95_mm": 56.455,
+          "p99_mm": 140.959,
+          "worst_5pct_mean_mm": 115.863
+        },
+        "raw_v2": {
+          "available": 315847,
+          "mean_mm": 17.515,
+          "p95_mm": 54.087,
+          "p99_mm": 136.422,
+          "worst_5pct_mean_mm": 114.296
+        },
+        "model": {
+          "available": 315847,
+          "mean_mm": 16.958,
+          "p95_mm": 53.444,
+          "p99_mm": 118.918,
+          "worst_5pct_mean_mm": 103.851
+        }
+      },
+      "masked_limb": {
+        "eligible": 12698,
+        "scored": 12655,
+        "biomechanics": {
+          "available": 12655,
+          "mean_mm": 38.849,
+          "p95_mm": 125.264,
+          "p99_mm": 347.248,
+          "worst_5pct_mean_mm": 248.205
+        },
+        "baseline": {
+          "available": 12658,
+          "mean_mm": 30.154,
+          "p95_mm": 117.366,
+          "p99_mm": 298.419,
+          "worst_5pct_mean_mm": 228.574
+        },
+        "raw_v2": {
+          "available": 12658,
+          "mean_mm": 27.643,
+          "p95_mm": 103.809,
+          "p99_mm": 311.476,
+          "worst_5pct_mean_mm": 224.296
+        },
+        "model": {
+          "available": 12658,
+          "mean_mm": 27.071,
+          "p95_mm": 102.681,
+          "p99_mm": 292.176,
+          "worst_5pct_mean_mm": 214.007
+        }
+      },
+      "fast_masked_joint": {
+        "eligible": 1522,
+        "scored": 1522,
+        "biomechanics": {
+          "available": 1522,
+          "mean_mm": 106.786,
+          "p95_mm": 353.42,
+          "p99_mm": 606.836,
+          "worst_5pct_mean_mm": 497.035
+        },
+        "baseline": {
+          "available": 1522,
+          "mean_mm": 103.4,
+          "p95_mm": 295.437,
+          "p99_mm": 560.108,
+          "worst_5pct_mean_mm": 438.552
+        },
+        "raw_v2": {
+          "available": 1522,
+          "mean_mm": 89.245,
+          "p95_mm": 311.185,
+          "p99_mm": 564.096,
+          "worst_5pct_mean_mm": 453.291
+        },
+        "model": {
+          "available": 1522,
+          "mean_mm": 84.886,
+          "p95_mm": 275.487,
+          "p99_mm": 529.648,
+          "worst_5pct_mean_mm": 419.104
+        }
+      },
+      "reacquired": {
+        "eligible": 8427,
+        "scored": 8426,
+        "biomechanics": {
+          "available": 8426,
+          "mean_mm": 41.249,
+          "p95_mm": 141.277,
+          "p99_mm": 342.86,
+          "worst_5pct_mean_mm": 260.189
+        },
+        "baseline": {
+          "available": 8426,
+          "mean_mm": 44.881,
+          "p95_mm": 167.31,
+          "p99_mm": 363.155,
+          "worst_5pct_mean_mm": 282.906
+        },
+        "raw_v2": {
+          "available": 8426,
+          "mean_mm": 41.582,
+          "p95_mm": 148.132,
+          "p99_mm": 352.393,
+          "worst_5pct_mean_mm": 273.385
+        },
+        "model": {
+          "available": 8426,
+          "mean_mm": 38.861,
+          "p95_mm": 130.723,
+          "p99_mm": 270.477,
+          "worst_5pct_mean_mm": 228.352
+        }
+      }
+    },
+    "display_vs_48ms": {
+      "body": {
+        "eligible": 315208,
+        "scored": 314683,
+        "biomechanics": {
+          "available": 314685,
+          "mean_mm": 24.073,
+          "p95_mm": 79.168,
+          "p99_mm": 217.419,
+          "worst_5pct_mean_mm": 170.027
+        },
+        "baseline": {
+          "available": 314691,
+          "mean_mm": 26.765,
+          "p95_mm": 90.925,
+          "p99_mm": 220.641,
+          "worst_5pct_mean_mm": 175.985
+        },
+        "raw_v2": {
+          "available": 314690,
+          "mean_mm": 25.514,
+          "p95_mm": 85.289,
+          "p99_mm": 216.019,
+          "worst_5pct_mean_mm": 171.933
+        },
+        "model": {
+          "available": 314690,
+          "mean_mm": 25.071,
+          "p95_mm": 84.466,
+          "p99_mm": 201.089,
+          "worst_5pct_mean_mm": 163.758
+        }
+      },
+      "masked_limb": {
+        "eligible": 12594,
+        "scored": 12553,
+        "biomechanics": {
+          "available": 12553,
+          "mean_mm": 49.762,
+          "p95_mm": 169.516,
+          "p99_mm": 398.691,
+          "worst_5pct_mean_mm": 309.849
+        },
+        "baseline": {
+          "available": 12556,
+          "mean_mm": 43.419,
+          "p95_mm": 171.378,
+          "p99_mm": 372.197,
+          "worst_5pct_mean_mm": 299.856
+        },
+        "raw_v2": {
+          "available": 12556,
+          "mean_mm": 40.802,
+          "p95_mm": 153.59,
+          "p99_mm": 375.096,
+          "worst_5pct_mean_mm": 293.162
+        },
+        "model": {
+          "available": 12556,
+          "mean_mm": 40.369,
+          "p95_mm": 151.908,
+          "p99_mm": 365.822,
+          "worst_5pct_mean_mm": 285.649
+        }
+      },
+      "fast_masked_joint": {
+        "eligible": 1480,
+        "scored": 1480,
+        "biomechanics": {
+          "available": 1480,
+          "mean_mm": 147.12,
+          "p95_mm": 404.5,
+          "p99_mm": 726.333,
+          "worst_5pct_mean_mm": 579.894
+        },
+        "baseline": {
+          "available": 1480,
+          "mean_mm": 150.412,
+          "p95_mm": 371.393,
+          "p99_mm": 625.652,
+          "worst_5pct_mean_mm": 541.916
+        },
+        "raw_v2": {
+          "available": 1480,
+          "mean_mm": 134.908,
+          "p95_mm": 380.791,
+          "p99_mm": 635.273,
+          "worst_5pct_mean_mm": 552.262
+        },
+        "model": {
+          "available": 1480,
+          "mean_mm": 131.445,
+          "p95_mm": 360.793,
+          "p99_mm": 627.65,
+          "worst_5pct_mean_mm": 533.566
+        }
+      },
+      "reacquired": {
+        "eligible": 8365,
+        "scored": 8364,
+        "biomechanics": {
+          "available": 8364,
+          "mean_mm": 51.912,
+          "p95_mm": 187.202,
+          "p99_mm": 402.784,
+          "worst_5pct_mean_mm": 315.891
+        },
+        "baseline": {
+          "available": 8364,
+          "mean_mm": 56.938,
+          "p95_mm": 219.525,
+          "p99_mm": 426.824,
+          "worst_5pct_mean_mm": 344.627
+        },
+        "raw_v2": {
+          "available": 8364,
+          "mean_mm": 53.636,
+          "p95_mm": 198.435,
+          "p99_mm": 423.984,
+          "worst_5pct_mean_mm": 334.195
+        },
+        "model": {
+          "available": 8364,
+          "mean_mm": 51.157,
+          "p95_mm": 183.661,
+          "p99_mm": 350.803,
+          "worst_5pct_mean_mm": 297.003
+        }
+      }
+    }
+  },
+  "by_camera": {
+    "P1": {
+      "packet": {
+        "body": {
+          "eligible": 154784,
+          "scored": 154752,
+          "biomechanics": {
+            "available": 154752,
+            "mean_mm": 21.754,
+            "p95_mm": 61.29,
+            "p99_mm": 229.391,
+            "worst_5pct_mean_mm": 162.295
+          },
+          "baseline": {
+            "available": 154752,
+            "mean_mm": 21.487,
+            "p95_mm": 62.143,
+            "p99_mm": 234.689,
+            "worst_5pct_mean_mm": 161.596
+          },
+          "raw_v2": {
+            "available": 154752,
+            "mean_mm": 21.364,
+            "p95_mm": 59.687,
+            "p99_mm": 236.634,
+            "worst_5pct_mean_mm": 161.678
+          },
+          "model": {
+            "available": 154752,
+            "mean_mm": 20.437,
+            "p95_mm": 57.274,
+            "p99_mm": 199.66,
+            "worst_5pct_mean_mm": 144.892
+          }
+        },
+        "masked_limb": {
+          "eligible": 6100,
+          "scored": 6068,
+          "biomechanics": {
+            "available": 6068,
+            "mean_mm": 50.397,
+            "p95_mm": 173.201,
+            "p99_mm": 434.338,
+            "worst_5pct_mean_mm": 330.679
+          },
+          "baseline": {
+            "available": 6068,
+            "mean_mm": 40.165,
+            "p95_mm": 161.322,
+            "p99_mm": 389.101,
+            "worst_5pct_mean_mm": 296.669
+          },
+          "raw_v2": {
+            "available": 6068,
+            "mean_mm": 38.365,
+            "p95_mm": 159.279,
+            "p99_mm": 394.98,
+            "worst_5pct_mean_mm": 305.394
+          },
+          "model": {
+            "available": 6068,
+            "mean_mm": 36.479,
+            "p95_mm": 147.639,
+            "p99_mm": 357.675,
+            "worst_5pct_mean_mm": 275.649
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 1167,
+          "scored": 1167,
+          "biomechanics": {
+            "available": 1167,
+            "mean_mm": 107.639,
+            "p95_mm": 406.251,
+            "p99_mm": 615.108,
+            "worst_5pct_mean_mm": 532.515
+          },
+          "baseline": {
+            "available": 1167,
+            "mean_mm": 101.774,
+            "p95_mm": 342.865,
+            "p99_mm": 523.873,
+            "worst_5pct_mean_mm": 454.52
+          },
+          "raw_v2": {
+            "available": 1167,
+            "mean_mm": 93.702,
+            "p95_mm": 364.836,
+            "p99_mm": 552.837,
+            "worst_5pct_mean_mm": 477.319
+          },
+          "model": {
+            "available": 1167,
+            "mean_mm": 85.063,
+            "p95_mm": 301.244,
+            "p99_mm": 503.215,
+            "worst_5pct_mean_mm": 429.783
+          }
+        },
+        "reacquired": {
+          "eligible": 4023,
+          "scored": 4023,
+          "biomechanics": {
+            "available": 4023,
+            "mean_mm": 58.723,
+            "p95_mm": 201.229,
+            "p99_mm": 462.595,
+            "worst_5pct_mean_mm": 353.918
+          },
+          "baseline": {
+            "available": 4023,
+            "mean_mm": 62.641,
+            "p95_mm": 234.942,
+            "p99_mm": 442.917,
+            "worst_5pct_mean_mm": 349.901
+          },
+          "raw_v2": {
+            "available": 4023,
+            "mean_mm": 58.152,
+            "p95_mm": 217.486,
+            "p99_mm": 463.559,
+            "worst_5pct_mean_mm": 351.097
+          },
+          "model": {
+            "available": 4023,
+            "mean_mm": 57.957,
+            "p95_mm": 217.945,
+            "p99_mm": 459.226,
+            "worst_5pct_mean_mm": 351.796
+          }
+        }
+      },
+      "reacquisition_delta": {
+        "eligible": 4023,
+        "scored": 4001,
+        "biomechanics": {
+          "available": 4001,
+          "mean_mm": 33.734,
+          "p95_mm": 126.879,
+          "p99_mm": 263.193,
+          "worst_5pct_mean_mm": 216.772
+        },
+        "baseline": {
+          "available": 4001,
+          "mean_mm": 35.173,
+          "p95_mm": 126.974,
+          "p99_mm": 249.281,
+          "worst_5pct_mean_mm": 201.851
+        },
+        "raw_v2": {
+          "available": 4001,
+          "mean_mm": 33.2,
+          "p95_mm": 120.953,
+          "p99_mm": 258.338,
+          "worst_5pct_mean_mm": 207.539
+        },
+        "model": {
+          "available": 4001,
+          "mean_mm": 32.472,
+          "p95_mm": 118.024,
+          "p99_mm": 242.319,
+          "worst_5pct_mean_mm": 197.247
+        }
+      },
+      "display_16ms": {
+        "body": {
+          "eligible": 153280,
+          "scored": 153246,
+          "biomechanics": {
+            "available": 153246,
+            "mean_mm": 25.224,
+            "p95_mm": 71.395,
+            "p99_mm": 209.774,
+            "worst_5pct_mean_mm": 161.153
+          },
+          "baseline": {
+            "available": 153246,
+            "mean_mm": 26.336,
+            "p95_mm": 72.328,
+            "p99_mm": 211.502,
+            "worst_5pct_mean_mm": 157.686
+          },
+          "raw_v2": {
+            "available": 153246,
+            "mean_mm": 25.261,
+            "p95_mm": 69.911,
+            "p99_mm": 210.639,
+            "worst_5pct_mean_mm": 157.29
+          },
+          "model": {
+            "available": 153246,
+            "mean_mm": 24.277,
+            "p95_mm": 68.135,
+            "p99_mm": 174.867,
+            "worst_5pct_mean_mm": 139.378
+          }
+        },
+        "masked_limb": {
+          "eligible": 6018,
+          "scored": 5985,
+          "biomechanics": {
+            "available": 5985,
+            "mean_mm": 57.598,
+            "p95_mm": 192.715,
+            "p99_mm": 433.346,
+            "worst_5pct_mean_mm": 339.15
+          },
+          "baseline": {
+            "available": 5985,
+            "mean_mm": 46.99,
+            "p95_mm": 182.579,
+            "p99_mm": 397.554,
+            "worst_5pct_mean_mm": 310.511
+          },
+          "raw_v2": {
+            "available": 5985,
+            "mean_mm": 43.78,
+            "p95_mm": 176.848,
+            "p99_mm": 398.449,
+            "worst_5pct_mean_mm": 313.938
+          },
+          "model": {
+            "available": 5985,
+            "mean_mm": 42.604,
+            "p95_mm": 164.431,
+            "p99_mm": 381.073,
+            "worst_5pct_mean_mm": 296.494
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 1121,
+          "scored": 1121,
+          "biomechanics": {
+            "available": 1121,
+            "mean_mm": 123.754,
+            "p95_mm": 389.711,
+            "p99_mm": 657.463,
+            "worst_5pct_mean_mm": 537.495
+          },
+          "baseline": {
+            "available": 1121,
+            "mean_mm": 118.137,
+            "p95_mm": 334.005,
+            "p99_mm": 600.442,
+            "worst_5pct_mean_mm": 479.297
+          },
+          "raw_v2": {
+            "available": 1121,
+            "mean_mm": 105.631,
+            "p95_mm": 348.778,
+            "p99_mm": 602.173,
+            "worst_5pct_mean_mm": 493.654
+          },
+          "model": {
+            "available": 1121,
+            "mean_mm": 99.903,
+            "p95_mm": 306.731,
+            "p99_mm": 563.296,
+            "worst_5pct_mean_mm": 460.414
+          }
+        },
+        "reacquired": {
+          "eligible": 3983,
+          "scored": 3982,
+          "biomechanics": {
+            "available": 3982,
+            "mean_mm": 61.175,
+            "p95_mm": 201.007,
+            "p99_mm": 467.687,
+            "worst_5pct_mean_mm": 354.655
+          },
+          "baseline": {
+            "available": 3982,
+            "mean_mm": 66.353,
+            "p95_mm": 247.014,
+            "p99_mm": 439.249,
+            "worst_5pct_mean_mm": 367.728
+          },
+          "raw_v2": {
+            "available": 3982,
+            "mean_mm": 62.118,
+            "p95_mm": 235.413,
+            "p99_mm": 458.107,
+            "worst_5pct_mean_mm": 365.433
+          },
+          "model": {
+            "available": 3982,
+            "mean_mm": 57.015,
+            "p95_mm": 184.077,
+            "p99_mm": 388.911,
+            "worst_5pct_mean_mm": 305.805
+          }
+        }
+      },
+      "display_vs_48ms": {
+        "body": {
+          "eligible": 153020,
+          "scored": 152599,
+          "biomechanics": {
+            "available": 152601,
+            "mean_mm": 34.949,
+            "p95_mm": 110.955,
+            "p99_mm": 312.515,
+            "worst_5pct_mean_mm": 234.076
+          },
+          "baseline": {
+            "available": 152600,
+            "mean_mm": 38.947,
+            "p95_mm": 122.735,
+            "p99_mm": 312.804,
+            "worst_5pct_mean_mm": 235.11
+          },
+          "raw_v2": {
+            "available": 152599,
+            "mean_mm": 37.228,
+            "p95_mm": 116.949,
+            "p99_mm": 312.877,
+            "worst_5pct_mean_mm": 233.09
+          },
+          "model": {
+            "available": 152599,
+            "mean_mm": 36.439,
+            "p95_mm": 113.985,
+            "p99_mm": 284.669,
+            "worst_5pct_mean_mm": 219.398
+          }
+        },
+        "masked_limb": {
+          "eligible": 5950,
+          "scored": 5919,
+          "biomechanics": {
+            "available": 5919,
+            "mean_mm": 74.074,
+            "p95_mm": 254.36,
+            "p99_mm": 513.179,
+            "worst_5pct_mean_mm": 417.026
+          },
+          "baseline": {
+            "available": 5919,
+            "mean_mm": 66.862,
+            "p95_mm": 256.314,
+            "p99_mm": 493.806,
+            "worst_5pct_mean_mm": 395.541
+          },
+          "raw_v2": {
+            "available": 5919,
+            "mean_mm": 63.709,
+            "p95_mm": 245.091,
+            "p99_mm": 490.546,
+            "worst_5pct_mean_mm": 395.293
+          },
+          "model": {
+            "available": 5919,
+            "mean_mm": 62.791,
+            "p95_mm": 238.324,
+            "p99_mm": 483.651,
+            "worst_5pct_mean_mm": 384.509
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 1087,
+          "scored": 1087,
+          "biomechanics": {
+            "available": 1087,
+            "mean_mm": 167.219,
+            "p95_mm": 456.481,
+            "p99_mm": 738.738,
+            "worst_5pct_mean_mm": 633.882
+          },
+          "baseline": {
+            "available": 1087,
+            "mean_mm": 168.362,
+            "p95_mm": 429.75,
+            "p99_mm": 631.835,
+            "worst_5pct_mean_mm": 591.489
+          },
+          "raw_v2": {
+            "available": 1087,
+            "mean_mm": 155.762,
+            "p95_mm": 426.754,
+            "p99_mm": 654.991,
+            "worst_5pct_mean_mm": 604.01
+          },
+          "model": {
+            "available": 1087,
+            "mean_mm": 151.099,
+            "p95_mm": 394.717,
+            "p99_mm": 647.403,
+            "worst_5pct_mean_mm": 586.202
+          }
+        },
+        "reacquired": {
+          "eligible": 3950,
+          "scored": 3949,
+          "biomechanics": {
+            "available": 3949,
+            "mean_mm": 76.261,
+            "p95_mm": 265.079,
+            "p99_mm": 511.839,
+            "worst_5pct_mean_mm": 419.525
+          },
+          "baseline": {
+            "available": 3949,
+            "mean_mm": 83.784,
+            "p95_mm": 311.22,
+            "p99_mm": 523.737,
+            "worst_5pct_mean_mm": 439.747
+          },
+          "raw_v2": {
+            "available": 3949,
+            "mean_mm": 79.74,
+            "p95_mm": 292.607,
+            "p99_mm": 526.167,
+            "worst_5pct_mean_mm": 439.527
+          },
+          "model": {
+            "available": 3949,
+            "mean_mm": 75.051,
+            "p95_mm": 254.805,
+            "p99_mm": 495.8,
+            "worst_5pct_mean_mm": 390.11
+          }
+        }
+      }
+    },
+    "P2": {
+      "packet": {
+        "body": {
+          "eligible": 163504,
+          "scored": 163494,
+          "biomechanics": {
+            "available": 163494,
+            "mean_mm": 8.629,
+            "p95_mm": 26.671,
+            "p99_mm": 64.012,
+            "worst_5pct_mean_mm": 58.402
+          },
+          "baseline": {
+            "available": 163497,
+            "mean_mm": 8.404,
+            "p95_mm": 25.965,
+            "p99_mm": 66.877,
+            "worst_5pct_mean_mm": 57.689
+          },
+          "raw_v2": {
+            "available": 163497,
+            "mean_mm": 8.246,
+            "p95_mm": 25.441,
+            "p99_mm": 61.085,
+            "worst_5pct_mean_mm": 55.26
+          },
+          "model": {
+            "available": 163497,
+            "mean_mm": 8.113,
+            "p95_mm": 25.349,
+            "p99_mm": 58.559,
+            "worst_5pct_mean_mm": 52.665
+          }
+        },
+        "masked_limb": {
+          "eligible": 6717,
+          "scored": 6707,
+          "biomechanics": {
+            "available": 6707,
+            "mean_mm": 19.26,
+            "p95_mm": 57.063,
+            "p99_mm": 121.181,
+            "worst_5pct_mean_mm": 108.201
+          },
+          "baseline": {
+            "available": 6710,
+            "mean_mm": 12.089,
+            "p95_mm": 46.469,
+            "p99_mm": 99.839,
+            "worst_5pct_mean_mm": 88.962
+          },
+          "raw_v2": {
+            "available": 6710,
+            "mean_mm": 10.967,
+            "p95_mm": 38.333,
+            "p99_mm": 88.862,
+            "worst_5pct_mean_mm": 80.505
+          },
+          "model": {
+            "available": 6710,
+            "mean_mm": 10.948,
+            "p95_mm": 38.181,
+            "p99_mm": 90.497,
+            "worst_5pct_mean_mm": 80.335
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 407,
+          "scored": 407,
+          "biomechanics": {
+            "available": 407,
+            "mean_mm": 49.624,
+            "p95_mm": 116.557,
+            "p99_mm": 324.016,
+            "worst_5pct_mean_mm": 239.876
+          },
+          "baseline": {
+            "available": 407,
+            "mean_mm": 50.118,
+            "p95_mm": 112.338,
+            "p99_mm": 332.123,
+            "worst_5pct_mean_mm": 221.699
+          },
+          "raw_v2": {
+            "available": 407,
+            "mean_mm": 36.862,
+            "p95_mm": 91.57,
+            "p99_mm": 368.111,
+            "worst_5pct_mean_mm": 219.467
+          },
+          "model": {
+            "available": 407,
+            "mean_mm": 36.675,
+            "p95_mm": 91.265,
+            "p99_mm": 269.118,
+            "worst_5pct_mean_mm": 216.708
+          }
+        },
+        "reacquired": {
+          "eligible": 4473,
+          "scored": 4473,
+          "biomechanics": {
+            "available": 4473,
+            "mean_mm": 21.652,
+            "p95_mm": 72.773,
+            "p99_mm": 131.011,
+            "worst_5pct_mean_mm": 119.08
+          },
+          "baseline": {
+            "available": 4473,
+            "mean_mm": 23.795,
+            "p95_mm": 86.129,
+            "p99_mm": 154.355,
+            "worst_5pct_mean_mm": 135.327
+          },
+          "raw_v2": {
+            "available": 4473,
+            "mean_mm": 21.535,
+            "p95_mm": 70.241,
+            "p99_mm": 146.361,
+            "worst_5pct_mean_mm": 122.621
+          },
+          "model": {
+            "available": 4473,
+            "mean_mm": 21.475,
+            "p95_mm": 70.137,
+            "p99_mm": 146.359,
+            "worst_5pct_mean_mm": 121.999
+          }
+        }
+      },
+      "reacquisition_delta": {
+        "eligible": 4473,
+        "scored": 4467,
+        "biomechanics": {
+          "available": 4467,
+          "mean_mm": 11.073,
+          "p95_mm": 36.885,
+          "p99_mm": 79.523,
+          "worst_5pct_mean_mm": 71.981
+        },
+        "baseline": {
+          "available": 4469,
+          "mean_mm": 13.972,
+          "p95_mm": 49.633,
+          "p99_mm": 80.441,
+          "worst_5pct_mean_mm": 74.571
+        },
+        "raw_v2": {
+          "available": 4469,
+          "mean_mm": 13.023,
+          "p95_mm": 44.416,
+          "p99_mm": 80.672,
+          "worst_5pct_mean_mm": 72.824
+        },
+        "model": {
+          "available": 4469,
+          "mean_mm": 12.965,
+          "p95_mm": 44.031,
+          "p99_mm": 80.49,
+          "worst_5pct_mean_mm": 71.989
+        }
+      },
+      "display_16ms": {
+        "body": {
+          "eligible": 162608,
+          "scored": 162598,
+          "biomechanics": {
+            "available": 162598,
+            "mean_mm": 10.291,
+            "p95_mm": 35.193,
+            "p99_mm": 71.784,
+            "worst_5pct_mean_mm": 63.576
+          },
+          "baseline": {
+            "available": 162601,
+            "mean_mm": 10.893,
+            "p95_mm": 39.056,
+            "p99_mm": 72.668,
+            "worst_5pct_mean_mm": 65.676
+          },
+          "raw_v2": {
+            "available": 162601,
+            "mean_mm": 10.215,
+            "p95_mm": 35.916,
+            "p99_mm": 69.191,
+            "worst_5pct_mean_mm": 62.354
+          },
+          "model": {
+            "available": 162601,
+            "mean_mm": 10.06,
+            "p95_mm": 35.681,
+            "p99_mm": 67.471,
+            "worst_5pct_mean_mm": 59.438
+          }
+        },
+        "masked_limb": {
+          "eligible": 6680,
+          "scored": 6670,
+          "biomechanics": {
+            "available": 6670,
+            "mean_mm": 22.025,
+            "p95_mm": 66.858,
+            "p99_mm": 133.909,
+            "worst_5pct_mean_mm": 117.178
+          },
+          "baseline": {
+            "available": 6673,
+            "mean_mm": 15.047,
+            "p95_mm": 60.079,
+            "p99_mm": 116.798,
+            "worst_5pct_mean_mm": 102.264
+          },
+          "raw_v2": {
+            "available": 6673,
+            "mean_mm": 13.163,
+            "p95_mm": 49.198,
+            "p99_mm": 105.579,
+            "worst_5pct_mean_mm": 90.737
+          },
+          "model": {
+            "available": 6673,
+            "mean_mm": 13.134,
+            "p95_mm": 48.773,
+            "p99_mm": 106.656,
+            "worst_5pct_mean_mm": 90.288
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 401,
+          "scored": 401,
+          "biomechanics": {
+            "available": 401,
+            "mean_mm": 59.351,
+            "p95_mm": 132.69,
+            "p99_mm": 229.202,
+            "worst_5pct_mean_mm": 212.577
+          },
+          "baseline": {
+            "available": 401,
+            "mean_mm": 62.203,
+            "p95_mm": 129.137,
+            "p99_mm": 237.048,
+            "worst_5pct_mean_mm": 205.09
+          },
+          "raw_v2": {
+            "available": 401,
+            "mean_mm": 43.439,
+            "p95_mm": 106.72,
+            "p99_mm": 196.121,
+            "worst_5pct_mean_mm": 194.094
+          },
+          "model": {
+            "available": 401,
+            "mean_mm": 42.905,
+            "p95_mm": 106.72,
+            "p99_mm": 196.121,
+            "worst_5pct_mean_mm": 187.034
+          }
+        },
+        "reacquired": {
+          "eligible": 4444,
+          "scored": 4444,
+          "biomechanics": {
+            "available": 4444,
+            "mean_mm": 23.395,
+            "p95_mm": 80.224,
+            "p99_mm": 132.945,
+            "worst_5pct_mean_mm": 120.226
+          },
+          "baseline": {
+            "available": 4444,
+            "mean_mm": 25.641,
+            "p95_mm": 95.99,
+            "p99_mm": 165.973,
+            "worst_5pct_mean_mm": 141.402
+          },
+          "raw_v2": {
+            "available": 4444,
+            "mean_mm": 23.182,
+            "p95_mm": 79.503,
+            "p99_mm": 142.9,
+            "worst_5pct_mean_mm": 124.118
+          },
+          "model": {
+            "available": 4444,
+            "mean_mm": 22.594,
+            "p95_mm": 79.135,
+            "p99_mm": 129.205,
+            "worst_5pct_mean_mm": 113.293
+          }
+        }
+      },
+      "display_vs_48ms": {
+        "body": {
+          "eligible": 162188,
+          "scored": 162084,
+          "biomechanics": {
+            "available": 162084,
+            "mean_mm": 13.834,
+            "p95_mm": 47.486,
+            "p99_mm": 107.531,
+            "worst_5pct_mean_mm": 88.706
+          },
+          "baseline": {
+            "available": 162091,
+            "mean_mm": 15.296,
+            "p95_mm": 56.088,
+            "p99_mm": 118.684,
+            "worst_5pct_mean_mm": 97.799
+          },
+          "raw_v2": {
+            "available": 162091,
+            "mean_mm": 14.484,
+            "p95_mm": 52.604,
+            "p99_mm": 110.737,
+            "worst_5pct_mean_mm": 91.815
+          },
+          "model": {
+            "available": 162091,
+            "mean_mm": 14.368,
+            "p95_mm": 52.52,
+            "p99_mm": 107.469,
+            "worst_5pct_mean_mm": 89.638
+          }
+        },
+        "masked_limb": {
+          "eligible": 6644,
+          "scored": 6634,
+          "biomechanics": {
+            "available": 6634,
+            "mean_mm": 28.071,
+            "p95_mm": 96.024,
+            "p99_mm": 166.712,
+            "worst_5pct_mean_mm": 145.619
+          },
+          "baseline": {
+            "available": 6637,
+            "mean_mm": 22.502,
+            "p95_mm": 96.457,
+            "p99_mm": 162.917,
+            "worst_5pct_mean_mm": 143.614
+          },
+          "raw_v2": {
+            "available": 6637,
+            "mean_mm": 20.363,
+            "p95_mm": 82.451,
+            "p99_mm": 146.25,
+            "worst_5pct_mean_mm": 127.839
+          },
+          "model": {
+            "available": 6637,
+            "mean_mm": 20.364,
+            "p95_mm": 82.334,
+            "p99_mm": 146.135,
+            "worst_5pct_mean_mm": 127.801
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 393,
+          "scored": 393,
+          "biomechanics": {
+            "available": 393,
+            "mean_mm": 91.526,
+            "p95_mm": 177.984,
+            "p99_mm": 256.924,
+            "worst_5pct_mean_mm": 220.339
+          },
+          "baseline": {
+            "available": 393,
+            "mean_mm": 100.765,
+            "p95_mm": 188.773,
+            "p99_mm": 222.255,
+            "worst_5pct_mean_mm": 222.686
+          },
+          "raw_v2": {
+            "available": 393,
+            "mean_mm": 77.229,
+            "p95_mm": 153.573,
+            "p99_mm": 223.506,
+            "worst_5pct_mean_mm": 206.63
+          },
+          "model": {
+            "available": 393,
+            "mean_mm": 77.084,
+            "p95_mm": 153.199,
+            "p99_mm": 224.374,
+            "worst_5pct_mean_mm": 204.593
+          }
+        },
+        "reacquired": {
+          "eligible": 4415,
+          "scored": 4415,
+          "biomechanics": {
+            "available": 4415,
+            "mean_mm": 30.133,
+            "p95_mm": 111.24,
+            "p99_mm": 177.385,
+            "worst_5pct_mean_mm": 155.84
+          },
+          "baseline": {
+            "available": 4415,
+            "mean_mm": 32.925,
+            "p95_mm": 132.059,
+            "p99_mm": 218.9,
+            "worst_5pct_mean_mm": 184.055
+          },
+          "raw_v2": {
+            "available": 4415,
+            "mean_mm": 30.287,
+            "p95_mm": 115.77,
+            "p99_mm": 189.869,
+            "worst_5pct_mean_mm": 162.452
+          },
+          "model": {
+            "available": 4415,
+            "mean_mm": 29.786,
+            "p95_mm": 114.499,
+            "p99_mm": 183.081,
+            "worst_5pct_mean_mm": 153.976
+          }
+        }
+      }
+    }
+  },
+  "by_phase": {
+    "0": {
+      "packet": {
+        "body": {
+          "eligible": 79572,
+          "scored": 79560,
+          "biomechanics": {
+            "available": 79560,
+            "mean_mm": 15.02,
+            "p95_mm": 43.734,
+            "p99_mm": 149.791,
+            "worst_5pct_mean_mm": 114.577
+          },
+          "baseline": {
+            "available": 79560,
+            "mean_mm": 14.747,
+            "p95_mm": 43.324,
+            "p99_mm": 154.82,
+            "worst_5pct_mean_mm": 113.515
+          },
+          "raw_v2": {
+            "available": 79560,
+            "mean_mm": 14.576,
+            "p95_mm": 41.591,
+            "p99_mm": 151.058,
+            "worst_5pct_mean_mm": 111.802
+          },
+          "model": {
+            "available": 79560,
+            "mean_mm": 14.045,
+            "p95_mm": 40.987,
+            "p99_mm": 124.317,
+            "worst_5pct_mean_mm": 101.734
+          }
+        },
+        "masked_limb": {
+          "eligible": 3209,
+          "scored": 3197,
+          "biomechanics": {
+            "available": 3197,
+            "mean_mm": 34.342,
+            "p95_mm": 104.87,
+            "p99_mm": 329.397,
+            "worst_5pct_mean_mm": 236.064
+          },
+          "baseline": {
+            "available": 3197,
+            "mean_mm": 25.31,
+            "p95_mm": 96.612,
+            "p99_mm": 281.551,
+            "worst_5pct_mean_mm": 203.818
+          },
+          "raw_v2": {
+            "available": 3197,
+            "mean_mm": 23.688,
+            "p95_mm": 87.041,
+            "p99_mm": 300.229,
+            "worst_5pct_mean_mm": 208.111
+          },
+          "model": {
+            "available": 3197,
+            "mean_mm": 22.59,
+            "p95_mm": 86.292,
+            "p99_mm": 257.072,
+            "worst_5pct_mean_mm": 186.547
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 403,
+          "scored": 403,
+          "biomechanics": {
+            "available": 403,
+            "mean_mm": 95.098,
+            "p95_mm": 350.987,
+            "p99_mm": 640.023,
+            "worst_5pct_mean_mm": 508.504
+          },
+          "baseline": {
+            "available": 403,
+            "mean_mm": 84.987,
+            "p95_mm": 258.879,
+            "p99_mm": 447.738,
+            "worst_5pct_mean_mm": 376.726
+          },
+          "raw_v2": {
+            "available": 403,
+            "mean_mm": 75.663,
+            "p95_mm": 313.767,
+            "p99_mm": 493.526,
+            "worst_5pct_mean_mm": 422.604
+          },
+          "model": {
+            "available": 403,
+            "mean_mm": 68.251,
+            "p95_mm": 236.361,
+            "p99_mm": 366.5,
+            "worst_5pct_mean_mm": 333.029
+          }
+        },
+        "reacquired": {
+          "eligible": 2126,
+          "scored": 2126,
+          "biomechanics": {
+            "available": 2126,
+            "mean_mm": 39.72,
+            "p95_mm": 138.098,
+            "p99_mm": 334.693,
+            "worst_5pct_mean_mm": 255.517
+          },
+          "baseline": {
+            "available": 2126,
+            "mean_mm": 42.052,
+            "p95_mm": 166.175,
+            "p99_mm": 315.861,
+            "worst_5pct_mean_mm": 260.156
+          },
+          "raw_v2": {
+            "available": 2126,
+            "mean_mm": 38.644,
+            "p95_mm": 148.948,
+            "p99_mm": 319.078,
+            "worst_5pct_mean_mm": 256.105
+          },
+          "model": {
+            "available": 2126,
+            "mean_mm": 38.462,
+            "p95_mm": 145.493,
+            "p99_mm": 313.025,
+            "worst_5pct_mean_mm": 254.076
+          }
+        }
+      },
+      "reacquisition_delta": {
+        "eligible": 2126,
+        "scored": 2118,
+        "biomechanics": {
+          "available": 2118,
+          "mean_mm": 22.276,
+          "p95_mm": 76.862,
+          "p99_mm": 230.848,
+          "worst_5pct_mean_mm": 165.764
+        },
+        "baseline": {
+          "available": 2118,
+          "mean_mm": 25.069,
+          "p95_mm": 86.996,
+          "p99_mm": 212.417,
+          "worst_5pct_mean_mm": 169.865
+        },
+        "raw_v2": {
+          "available": 2118,
+          "mean_mm": 23.734,
+          "p95_mm": 86.207,
+          "p99_mm": 223.209,
+          "worst_5pct_mean_mm": 172.45
+        },
+        "model": {
+          "available": 2118,
+          "mean_mm": 23.028,
+          "p95_mm": 78.762,
+          "p99_mm": 207.298,
+          "worst_5pct_mean_mm": 160.343
+        }
+      },
+      "display_16ms": {
+        "body": {
+          "eligible": 78972,
+          "scored": 78960,
+          "biomechanics": {
+            "available": 78960,
+            "mean_mm": 17.532,
+            "p95_mm": 53.756,
+            "p99_mm": 143.258,
+            "worst_5pct_mean_mm": 116.943
+          },
+          "baseline": {
+            "available": 78960,
+            "mean_mm": 18.374,
+            "p95_mm": 56.548,
+            "p99_mm": 140.756,
+            "worst_5pct_mean_mm": 115.422
+          },
+          "raw_v2": {
+            "available": 78960,
+            "mean_mm": 17.484,
+            "p95_mm": 54.111,
+            "p99_mm": 135.967,
+            "worst_5pct_mean_mm": 113.473
+          },
+          "model": {
+            "available": 78960,
+            "mean_mm": 16.944,
+            "p95_mm": 53.572,
+            "p99_mm": 118.224,
+            "worst_5pct_mean_mm": 103.307
+          }
+        },
+        "masked_limb": {
+          "eligible": 3177,
+          "scored": 3166,
+          "biomechanics": {
+            "available": 3166,
+            "mean_mm": 39.503,
+            "p95_mm": 128.059,
+            "p99_mm": 349.094,
+            "worst_5pct_mean_mm": 250.004
+          },
+          "baseline": {
+            "available": 3166,
+            "mean_mm": 30.346,
+            "p95_mm": 120.279,
+            "p99_mm": 284.198,
+            "worst_5pct_mean_mm": 222.93
+          },
+          "raw_v2": {
+            "available": 3166,
+            "mean_mm": 27.851,
+            "p95_mm": 103.824,
+            "p99_mm": 313.141,
+            "worst_5pct_mean_mm": 224.934
+          },
+          "model": {
+            "available": 3166,
+            "mean_mm": 27.174,
+            "p95_mm": 102.926,
+            "p99_mm": 294.791,
+            "worst_5pct_mean_mm": 211.016
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 387,
+          "scored": 387,
+          "biomechanics": {
+            "available": 387,
+            "mean_mm": 109.646,
+            "p95_mm": 329.729,
+            "p99_mm": 695.653,
+            "worst_5pct_mean_mm": 496.27
+          },
+          "baseline": {
+            "available": 387,
+            "mean_mm": 100.567,
+            "p95_mm": 266.007,
+            "p99_mm": 466.288,
+            "worst_5pct_mean_mm": 367.904
+          },
+          "raw_v2": {
+            "available": 387,
+            "mean_mm": 86.968,
+            "p95_mm": 302.465,
+            "p99_mm": 513.421,
+            "worst_5pct_mean_mm": 407.883
+          },
+          "model": {
+            "available": 387,
+            "mean_mm": 82.079,
+            "p95_mm": 248.594,
+            "p99_mm": 393.599,
+            "worst_5pct_mean_mm": 357.038
+          }
+        },
+        "reacquired": {
+          "eligible": 2108,
+          "scored": 2107,
+          "biomechanics": {
+            "available": 2107,
+            "mean_mm": 41.931,
+            "p95_mm": 145.755,
+            "p99_mm": 325.673,
+            "worst_5pct_mean_mm": 257.996
+          },
+          "baseline": {
+            "available": 2107,
+            "mean_mm": 44.756,
+            "p95_mm": 171.501,
+            "p99_mm": 330.201,
+            "worst_5pct_mean_mm": 272.111
+          },
+          "raw_v2": {
+            "available": 2107,
+            "mean_mm": 41.305,
+            "p95_mm": 154.173,
+            "p99_mm": 336.389,
+            "worst_5pct_mean_mm": 264.488
+          },
+          "model": {
+            "available": 2107,
+            "mean_mm": 38.88,
+            "p95_mm": 135.666,
+            "p99_mm": 280.039,
+            "worst_5pct_mean_mm": 224.986
+          }
+        }
+      },
+      "display_vs_48ms": {
+        "body": {
+          "eligible": 78802,
+          "scored": 78670,
+          "biomechanics": {
+            "available": 78672,
+            "mean_mm": 24.066,
+            "p95_mm": 79.372,
+            "p99_mm": 216.138,
+            "worst_5pct_mean_mm": 169.918
+          },
+          "baseline": {
+            "available": 78672,
+            "mean_mm": 26.742,
+            "p95_mm": 91.087,
+            "p99_mm": 219.87,
+            "worst_5pct_mean_mm": 175.275
+          },
+          "raw_v2": {
+            "available": 78671,
+            "mean_mm": 25.468,
+            "p95_mm": 85.37,
+            "p99_mm": 215.207,
+            "worst_5pct_mean_mm": 170.859
+          },
+          "model": {
+            "available": 78671,
+            "mean_mm": 25.049,
+            "p95_mm": 84.54,
+            "p99_mm": 200.328,
+            "worst_5pct_mean_mm": 163.118
+          }
+        },
+        "masked_limb": {
+          "eligible": 3151,
+          "scored": 3142,
+          "biomechanics": {
+            "available": 3142,
+            "mean_mm": 51.007,
+            "p95_mm": 179.209,
+            "p99_mm": 411.263,
+            "worst_5pct_mean_mm": 319.614
+          },
+          "baseline": {
+            "available": 3142,
+            "mean_mm": 44.086,
+            "p95_mm": 181.63,
+            "p99_mm": 369.949,
+            "worst_5pct_mean_mm": 299.368
+          },
+          "raw_v2": {
+            "available": 3142,
+            "mean_mm": 41.44,
+            "p95_mm": 163.582,
+            "p99_mm": 387.6,
+            "worst_5pct_mean_mm": 296.849
+          },
+          "model": {
+            "available": 3142,
+            "mean_mm": 41.022,
+            "p95_mm": 160.299,
+            "p99_mm": 371.54,
+            "worst_5pct_mean_mm": 288.891
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 374,
+          "scored": 374,
+          "biomechanics": {
+            "available": 374,
+            "mean_mm": 149.7,
+            "p95_mm": 393.223,
+            "p99_mm": 732.024,
+            "worst_5pct_mean_mm": 583.218
+          },
+          "baseline": {
+            "available": 374,
+            "mean_mm": 147.419,
+            "p95_mm": 346.152,
+            "p99_mm": 621.452,
+            "worst_5pct_mean_mm": 481.137
+          },
+          "raw_v2": {
+            "available": 374,
+            "mean_mm": 131.758,
+            "p95_mm": 350.411,
+            "p99_mm": 614.04,
+            "worst_5pct_mean_mm": 497.14
+          },
+          "model": {
+            "available": 374,
+            "mean_mm": 128.706,
+            "p95_mm": 324.111,
+            "p99_mm": 608.89,
+            "worst_5pct_mean_mm": 470.684
+          }
+        },
+        "reacquired": {
+          "eligible": 2094,
+          "scored": 2093,
+          "biomechanics": {
+            "available": 2093,
+            "mean_mm": 52.609,
+            "p95_mm": 185.325,
+            "p99_mm": 396.237,
+            "worst_5pct_mean_mm": 311.671
+          },
+          "baseline": {
+            "available": 2093,
+            "mean_mm": 56.843,
+            "p95_mm": 221.576,
+            "p99_mm": 407.352,
+            "worst_5pct_mean_mm": 332.367
+          },
+          "raw_v2": {
+            "available": 2093,
+            "mean_mm": 53.394,
+            "p95_mm": 198.096,
+            "p99_mm": 401.714,
+            "worst_5pct_mean_mm": 323.909
+          },
+          "model": {
+            "available": 2093,
+            "mean_mm": 51.255,
+            "p95_mm": 182.492,
+            "p99_mm": 350.829,
+            "worst_5pct_mean_mm": 292.753
+          }
+        }
+      }
+    },
+    "1": {
+      "packet": {
+        "body": {
+          "eligible": 79572,
+          "scored": 79560,
+          "biomechanics": {
+            "available": 79560,
+            "mean_mm": 15.04,
+            "p95_mm": 43.707,
+            "p99_mm": 148.458,
+            "worst_5pct_mean_mm": 114.814
+          },
+          "baseline": {
+            "available": 79561,
+            "mean_mm": 14.785,
+            "p95_mm": 42.99,
+            "p99_mm": 152.84,
+            "worst_5pct_mean_mm": 114.022
+          },
+          "raw_v2": {
+            "available": 79561,
+            "mean_mm": 14.647,
+            "p95_mm": 41.702,
+            "p99_mm": 150.593,
+            "worst_5pct_mean_mm": 112.822
+          },
+          "model": {
+            "available": 79561,
+            "mean_mm": 14.135,
+            "p95_mm": 41.133,
+            "p99_mm": 125.444,
+            "worst_5pct_mean_mm": 103.155
+          }
+        },
+        "masked_limb": {
+          "eligible": 3205,
+          "scored": 3193,
+          "biomechanics": {
+            "available": 3193,
+            "mean_mm": 34.166,
+            "p95_mm": 107.059,
+            "p99_mm": 322.058,
+            "worst_5pct_mean_mm": 234.38
+          },
+          "baseline": {
+            "available": 3194,
+            "mean_mm": 25.477,
+            "p95_mm": 101.811,
+            "p99_mm": 286.328,
+            "worst_5pct_mean_mm": 208.774
+          },
+          "raw_v2": {
+            "available": 3194,
+            "mean_mm": 24.074,
+            "p95_mm": 88.521,
+            "p99_mm": 292.647,
+            "worst_5pct_mean_mm": 211.067
+          },
+          "model": {
+            "available": 3194,
+            "mean_mm": 23.055,
+            "p95_mm": 86.71,
+            "p99_mm": 256.055,
+            "worst_5pct_mean_mm": 193.324
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 387,
+          "scored": 387,
+          "biomechanics": {
+            "available": 387,
+            "mean_mm": 89.391,
+            "p95_mm": 321.596,
+            "p99_mm": 611.564,
+            "worst_5pct_mean_mm": 471.487
+          },
+          "baseline": {
+            "available": 387,
+            "mean_mm": 86.723,
+            "p95_mm": 295.828,
+            "p99_mm": 559.84,
+            "worst_5pct_mean_mm": 396.509
+          },
+          "raw_v2": {
+            "available": 387,
+            "mean_mm": 77.477,
+            "p95_mm": 299.804,
+            "p99_mm": 554.145,
+            "worst_5pct_mean_mm": 413.053
+          },
+          "model": {
+            "available": 387,
+            "mean_mm": 70.123,
+            "p95_mm": 242.829,
+            "p99_mm": 442.127,
+            "worst_5pct_mean_mm": 363.749
+          }
+        },
+        "reacquired": {
+          "eligible": 2131,
+          "scored": 2131,
+          "biomechanics": {
+            "available": 2131,
+            "mean_mm": 39.38,
+            "p95_mm": 128.338,
+            "p99_mm": 376.756,
+            "worst_5pct_mean_mm": 259.894
+          },
+          "baseline": {
+            "available": 2131,
+            "mean_mm": 42.189,
+            "p95_mm": 154.428,
+            "p99_mm": 336.348,
+            "worst_5pct_mean_mm": 271.08
+          },
+          "raw_v2": {
+            "available": 2131,
+            "mean_mm": 38.472,
+            "p95_mm": 134.408,
+            "p99_mm": 331.112,
+            "worst_5pct_mean_mm": 257.939
+          },
+          "model": {
+            "available": 2131,
+            "mean_mm": 38.395,
+            "p95_mm": 134.632,
+            "p99_mm": 325.176,
+            "worst_5pct_mean_mm": 257.757
+          }
+        }
+      },
+      "reacquisition_delta": {
+        "eligible": 2131,
+        "scored": 2120,
+        "biomechanics": {
+          "available": 2120,
+          "mean_mm": 22.273,
+          "p95_mm": 86.708,
+          "p99_mm": 209.792,
+          "worst_5pct_mean_mm": 163.135
+        },
+        "baseline": {
+          "available": 2121,
+          "mean_mm": 23.733,
+          "p95_mm": 82.603,
+          "p99_mm": 188.702,
+          "worst_5pct_mean_mm": 144.747
+        },
+        "raw_v2": {
+          "available": 2121,
+          "mean_mm": 22.364,
+          "p95_mm": 78.502,
+          "p99_mm": 190.569,
+          "worst_5pct_mean_mm": 148.647
+        },
+        "model": {
+          "available": 2121,
+          "mean_mm": 21.853,
+          "p95_mm": 76.258,
+          "p99_mm": 185.741,
+          "worst_5pct_mean_mm": 141.928
+        }
+      },
+      "display_16ms": {
+        "body": {
+          "eligible": 78972,
+          "scored": 78958,
+          "biomechanics": {
+            "available": 78958,
+            "mean_mm": 17.544,
+            "p95_mm": 53.792,
+            "p99_mm": 140.778,
+            "worst_5pct_mean_mm": 117.158
+          },
+          "baseline": {
+            "available": 78959,
+            "mean_mm": 18.399,
+            "p95_mm": 56.465,
+            "p99_mm": 140.956,
+            "worst_5pct_mean_mm": 115.879
+          },
+          "raw_v2": {
+            "available": 78959,
+            "mean_mm": 17.541,
+            "p95_mm": 54.288,
+            "p99_mm": 136.271,
+            "worst_5pct_mean_mm": 114.517
+          },
+          "model": {
+            "available": 78959,
+            "mean_mm": 16.984,
+            "p95_mm": 53.585,
+            "p99_mm": 119.318,
+            "worst_5pct_mean_mm": 104.103
+          }
+        },
+        "masked_limb": {
+          "eligible": 3177,
+          "scored": 3163,
+          "biomechanics": {
+            "available": 3163,
+            "mean_mm": 38.985,
+            "p95_mm": 121.958,
+            "p99_mm": 331.995,
+            "worst_5pct_mean_mm": 244.773
+          },
+          "baseline": {
+            "available": 3164,
+            "mean_mm": 30.083,
+            "p95_mm": 117.712,
+            "p99_mm": 293.719,
+            "worst_5pct_mean_mm": 222.217
+          },
+          "raw_v2": {
+            "available": 3164,
+            "mean_mm": 27.425,
+            "p95_mm": 101.796,
+            "p99_mm": 301.53,
+            "worst_5pct_mean_mm": 216.469
+          },
+          "model": {
+            "available": 3164,
+            "mean_mm": 26.896,
+            "p95_mm": 101.453,
+            "p99_mm": 283.176,
+            "worst_5pct_mean_mm": 207.358
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 376,
+          "scored": 376,
+          "biomechanics": {
+            "available": 376,
+            "mean_mm": 103.365,
+            "p95_mm": 354.127,
+            "p99_mm": 609.44,
+            "worst_5pct_mean_mm": 483.831
+          },
+          "baseline": {
+            "available": 376,
+            "mean_mm": 101.318,
+            "p95_mm": 280.974,
+            "p99_mm": 574.51,
+            "worst_5pct_mean_mm": 423.41
+          },
+          "raw_v2": {
+            "available": 376,
+            "mean_mm": 86.446,
+            "p95_mm": 301.283,
+            "p99_mm": 580.039,
+            "worst_5pct_mean_mm": 444.586
+          },
+          "model": {
+            "available": 376,
+            "mean_mm": 82.398,
+            "p95_mm": 257.755,
+            "p99_mm": 442.289,
+            "worst_5pct_mean_mm": 406.826
+          }
+        },
+        "reacquired": {
+          "eligible": 2115,
+          "scored": 2115,
+          "biomechanics": {
+            "available": 2115,
+            "mean_mm": 41.41,
+            "p95_mm": 137.542,
+            "p99_mm": 374.159,
+            "worst_5pct_mean_mm": 259.635
+          },
+          "baseline": {
+            "available": 2115,
+            "mean_mm": 45.13,
+            "p95_mm": 167.016,
+            "p99_mm": 363.64,
+            "worst_5pct_mean_mm": 281.739
+          },
+          "raw_v2": {
+            "available": 2115,
+            "mean_mm": 41.634,
+            "p95_mm": 146.06,
+            "p99_mm": 351.245,
+            "worst_5pct_mean_mm": 270.515
+          },
+          "model": {
+            "available": 2115,
+            "mean_mm": 39.39,
+            "p95_mm": 132.475,
+            "p99_mm": 305.484,
+            "worst_5pct_mean_mm": 233.756
+          }
+        }
+      },
+      "display_vs_48ms": {
+        "body": {
+          "eligible": 78802,
+          "scored": 78668,
+          "biomechanics": {
+            "available": 78668,
+            "mean_mm": 24.081,
+            "p95_mm": 79.247,
+            "p99_mm": 215.507,
+            "worst_5pct_mean_mm": 170.132
+          },
+          "baseline": {
+            "available": 78670,
+            "mean_mm": 26.774,
+            "p95_mm": 91.007,
+            "p99_mm": 219.493,
+            "worst_5pct_mean_mm": 175.965
+          },
+          "raw_v2": {
+            "available": 78670,
+            "mean_mm": 25.531,
+            "p95_mm": 85.15,
+            "p99_mm": 214.967,
+            "worst_5pct_mean_mm": 171.999
+          },
+          "model": {
+            "available": 78670,
+            "mean_mm": 25.083,
+            "p95_mm": 84.433,
+            "p99_mm": 200.785,
+            "worst_5pct_mean_mm": 163.74
+          }
+        },
+        "masked_limb": {
+          "eligible": 3153,
+          "scored": 3139,
+          "biomechanics": {
+            "available": 3139,
+            "mean_mm": 50.19,
+            "p95_mm": 165.221,
+            "p99_mm": 396.39,
+            "worst_5pct_mean_mm": 309.87
+          },
+          "baseline": {
+            "available": 3140,
+            "mean_mm": 43.293,
+            "p95_mm": 169.805,
+            "p99_mm": 367.147,
+            "worst_5pct_mean_mm": 293.467
+          },
+          "raw_v2": {
+            "available": 3140,
+            "mean_mm": 40.615,
+            "p95_mm": 152.252,
+            "p99_mm": 368.965,
+            "worst_5pct_mean_mm": 287.577
+          },
+          "model": {
+            "available": 3140,
+            "mean_mm": 40.209,
+            "p95_mm": 148.108,
+            "p99_mm": 368.965,
+            "worst_5pct_mean_mm": 280.436
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 368,
+          "scored": 368,
+          "biomechanics": {
+            "available": 368,
+            "mean_mm": 144.36,
+            "p95_mm": 384.958,
+            "p99_mm": 664.223,
+            "worst_5pct_mean_mm": 551.567
+          },
+          "baseline": {
+            "available": 368,
+            "mean_mm": 147.532,
+            "p95_mm": 347.78,
+            "p99_mm": 591.105,
+            "worst_5pct_mean_mm": 500.343
+          },
+          "raw_v2": {
+            "available": 368,
+            "mean_mm": 131.571,
+            "p95_mm": 355.554,
+            "p99_mm": 606.933,
+            "worst_5pct_mean_mm": 517.815
+          },
+          "model": {
+            "available": 368,
+            "mean_mm": 128.269,
+            "p95_mm": 355.554,
+            "p99_mm": 559.587,
+            "worst_5pct_mean_mm": 491.786
+          }
+        },
+        "reacquired": {
+          "eligible": 2093,
+          "scored": 2093,
+          "biomechanics": {
+            "available": 2093,
+            "mean_mm": 51.747,
+            "p95_mm": 180.381,
+            "p99_mm": 413.16,
+            "worst_5pct_mean_mm": 314.578
+          },
+          "baseline": {
+            "available": 2093,
+            "mean_mm": 57.072,
+            "p95_mm": 208.691,
+            "p99_mm": 436.291,
+            "worst_5pct_mean_mm": 345.135
+          },
+          "raw_v2": {
+            "available": 2093,
+            "mean_mm": 53.651,
+            "p95_mm": 199.917,
+            "p99_mm": 431.46,
+            "worst_5pct_mean_mm": 334.488
+          },
+          "model": {
+            "available": 2093,
+            "mean_mm": 51.734,
+            "p95_mm": 187.886,
+            "p99_mm": 387.05,
+            "worst_5pct_mean_mm": 306.438
+          }
+        }
+      }
+    },
+    "2": {
+      "packet": {
+        "body": {
+          "eligible": 79572,
+          "scored": 79558,
+          "biomechanics": {
+            "available": 79558,
+            "mean_mm": 15.006,
+            "p95_mm": 43.063,
+            "p99_mm": 146.802,
+            "worst_5pct_mean_mm": 114.06
+          },
+          "baseline": {
+            "available": 79560,
+            "mean_mm": 14.763,
+            "p95_mm": 42.807,
+            "p99_mm": 151.407,
+            "worst_5pct_mean_mm": 113.536
+          },
+          "raw_v2": {
+            "available": 79560,
+            "mean_mm": 14.625,
+            "p95_mm": 41.435,
+            "p99_mm": 150.044,
+            "worst_5pct_mean_mm": 112.219
+          },
+          "model": {
+            "available": 79560,
+            "mean_mm": 14.117,
+            "p95_mm": 40.846,
+            "p99_mm": 124.891,
+            "worst_5pct_mean_mm": 102.702
+          }
+        },
+        "masked_limb": {
+          "eligible": 3206,
+          "scored": 3192,
+          "biomechanics": {
+            "available": 3192,
+            "mean_mm": 33.834,
+            "p95_mm": 102.167,
+            "p99_mm": 345.58,
+            "worst_5pct_mean_mm": 234.888
+          },
+          "baseline": {
+            "available": 3194,
+            "mean_mm": 25.172,
+            "p95_mm": 95.398,
+            "p99_mm": 301.743,
+            "worst_5pct_mean_mm": 212.133
+          },
+          "raw_v2": {
+            "available": 3194,
+            "mean_mm": 23.761,
+            "p95_mm": 82.868,
+            "p99_mm": 333.343,
+            "worst_5pct_mean_mm": 210.283
+          },
+          "model": {
+            "available": 3194,
+            "mean_mm": 23.074,
+            "p95_mm": 81.968,
+            "p99_mm": 297.291,
+            "worst_5pct_mean_mm": 198.564
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 388,
+          "scored": 388,
+          "biomechanics": {
+            "available": 388,
+            "mean_mm": 89.522,
+            "p95_mm": 333.012,
+            "p99_mm": 478.281,
+            "worst_5pct_mean_mm": 448.353
+          },
+          "baseline": {
+            "available": 388,
+            "mean_mm": 86.488,
+            "p95_mm": 282.644,
+            "p99_mm": 497.897,
+            "worst_5pct_mean_mm": 421.441
+          },
+          "raw_v2": {
+            "available": 388,
+            "mean_mm": 76.806,
+            "p95_mm": 350.208,
+            "p99_mm": 496.928,
+            "worst_5pct_mean_mm": 446.208
+          },
+          "model": {
+            "available": 388,
+            "mean_mm": 71.613,
+            "p95_mm": 269.197,
+            "p99_mm": 448.554,
+            "worst_5pct_mean_mm": 400.623
+          }
+        },
+        "reacquired": {
+          "eligible": 2126,
+          "scored": 2126,
+          "biomechanics": {
+            "available": 2126,
+            "mean_mm": 39.359,
+            "p95_mm": 132.792,
+            "p99_mm": 404.21,
+            "worst_5pct_mean_mm": 266.579
+          },
+          "baseline": {
+            "available": 2126,
+            "mean_mm": 42.722,
+            "p95_mm": 153.1,
+            "p99_mm": 401.219,
+            "worst_5pct_mean_mm": 282.462
+          },
+          "raw_v2": {
+            "available": 2126,
+            "mean_mm": 39.716,
+            "p95_mm": 143.612,
+            "p99_mm": 409.553,
+            "worst_5pct_mean_mm": 281.855
+          },
+          "model": {
+            "available": 2126,
+            "mean_mm": 39.658,
+            "p95_mm": 146.043,
+            "p99_mm": 403.346,
+            "worst_5pct_mean_mm": 282.706
+          }
+        }
+      },
+      "reacquisition_delta": {
+        "eligible": 2126,
+        "scored": 2119,
+        "biomechanics": {
+          "available": 2119,
+          "mean_mm": 21.413,
+          "p95_mm": 72.9,
+          "p99_mm": 215.067,
+          "worst_5pct_mean_mm": 158.87
+        },
+        "baseline": {
+          "available": 2120,
+          "mean_mm": 23.724,
+          "p95_mm": 79.494,
+          "p99_mm": 186.354,
+          "worst_5pct_mean_mm": 151.57
+        },
+        "raw_v2": {
+          "available": 2120,
+          "mean_mm": 22.232,
+          "p95_mm": 74.103,
+          "p99_mm": 186.585,
+          "worst_5pct_mean_mm": 150.31
+        },
+        "model": {
+          "available": 2120,
+          "mean_mm": 22.104,
+          "p95_mm": 74.375,
+          "p99_mm": 176.951,
+          "worst_5pct_mean_mm": 148.565
+        }
+      },
+      "display_16ms": {
+        "body": {
+          "eligible": 78972,
+          "scored": 78959,
+          "biomechanics": {
+            "available": 78959,
+            "mean_mm": 17.533,
+            "p95_mm": 53.577,
+            "p99_mm": 143.547,
+            "worst_5pct_mean_mm": 116.752
+          },
+          "baseline": {
+            "available": 78961,
+            "mean_mm": 18.379,
+            "p95_mm": 56.371,
+            "p99_mm": 140.512,
+            "worst_5pct_mean_mm": 115.756
+          },
+          "raw_v2": {
+            "available": 78961,
+            "mean_mm": 17.514,
+            "p95_mm": 53.824,
+            "p99_mm": 135.993,
+            "worst_5pct_mean_mm": 114.358
+          },
+          "model": {
+            "available": 78961,
+            "mean_mm": 16.955,
+            "p95_mm": 53.186,
+            "p99_mm": 118.793,
+            "worst_5pct_mean_mm": 103.9
+          }
+        },
+        "masked_limb": {
+          "eligible": 3179,
+          "scored": 3166,
+          "biomechanics": {
+            "available": 3166,
+            "mean_mm": 38.744,
+            "p95_mm": 125.044,
+            "p99_mm": 335.06,
+            "worst_5pct_mean_mm": 249.776
+          },
+          "baseline": {
+            "available": 3168,
+            "mean_mm": 30.173,
+            "p95_mm": 114.332,
+            "p99_mm": 315.934,
+            "worst_5pct_mean_mm": 234.018
+          },
+          "raw_v2": {
+            "available": 3168,
+            "mean_mm": 27.787,
+            "p95_mm": 105.152,
+            "p99_mm": 323.953,
+            "worst_5pct_mean_mm": 229.575
+          },
+          "model": {
+            "available": 3168,
+            "mean_mm": 27.281,
+            "p95_mm": 104.7,
+            "p99_mm": 300.078,
+            "worst_5pct_mean_mm": 221.404
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 378,
+          "scored": 378,
+          "biomechanics": {
+            "available": 378,
+            "mean_mm": 105.123,
+            "p95_mm": 306.187,
+            "p99_mm": 479.581,
+            "worst_5pct_mean_mm": 443.194
+          },
+          "baseline": {
+            "available": 378,
+            "mean_mm": 103.165,
+            "p95_mm": 295.778,
+            "p99_mm": 512.174,
+            "worst_5pct_mean_mm": 430.531
+          },
+          "raw_v2": {
+            "available": 378,
+            "mean_mm": 89.947,
+            "p95_mm": 291.891,
+            "p99_mm": 506.273,
+            "worst_5pct_mean_mm": 441.54
+          },
+          "model": {
+            "available": 378,
+            "mean_mm": 85.897,
+            "p95_mm": 278.027,
+            "p99_mm": 475.186,
+            "worst_5pct_mean_mm": 406.541
+          }
+        },
+        "reacquired": {
+          "eligible": 2102,
+          "scored": 2102,
+          "biomechanics": {
+            "available": 2102,
+            "mean_mm": 40.781,
+            "p95_mm": 141.15,
+            "p99_mm": 354.599,
+            "worst_5pct_mean_mm": 260.399
+          },
+          "baseline": {
+            "available": 2102,
+            "mean_mm": 44.983,
+            "p95_mm": 166.846,
+            "p99_mm": 375.981,
+            "worst_5pct_mean_mm": 290.686
+          },
+          "raw_v2": {
+            "available": 2102,
+            "mean_mm": 41.961,
+            "p95_mm": 146.008,
+            "p99_mm": 364.057,
+            "worst_5pct_mean_mm": 282.921
+          },
+          "model": {
+            "available": 2102,
+            "mean_mm": 38.895,
+            "p95_mm": 129.229,
+            "p99_mm": 268.586,
+            "worst_5pct_mean_mm": 230.385
+          }
+        }
+      },
+      "display_vs_48ms": {
+        "body": {
+          "eligible": 78802,
+          "scored": 78669,
+          "biomechanics": {
+            "available": 78669,
+            "mean_mm": 24.083,
+            "p95_mm": 78.796,
+            "p99_mm": 218.64,
+            "worst_5pct_mean_mm": 170.155
+          },
+          "baseline": {
+            "available": 78672,
+            "mean_mm": 26.783,
+            "p95_mm": 90.718,
+            "p99_mm": 221.941,
+            "worst_5pct_mean_mm": 176.34
+          },
+          "raw_v2": {
+            "available": 78672,
+            "mean_mm": 25.536,
+            "p95_mm": 84.924,
+            "p99_mm": 217.751,
+            "worst_5pct_mean_mm": 172.47
+          },
+          "model": {
+            "available": 78672,
+            "mean_mm": 25.092,
+            "p95_mm": 84.021,
+            "p99_mm": 202.448,
+            "worst_5pct_mean_mm": 164.272
+          }
+        },
+        "masked_limb": {
+          "eligible": 3150,
+          "scored": 3137,
+          "biomechanics": {
+            "available": 3137,
+            "mean_mm": 49.364,
+            "p95_mm": 169.827,
+            "p99_mm": 393.919,
+            "worst_5pct_mean_mm": 309.909
+          },
+          "baseline": {
+            "available": 3139,
+            "mean_mm": 43.377,
+            "p95_mm": 169.409,
+            "p99_mm": 383.295,
+            "worst_5pct_mean_mm": 306.617
+          },
+          "raw_v2": {
+            "available": 3139,
+            "mean_mm": 40.879,
+            "p95_mm": 151.2,
+            "p99_mm": 384.994,
+            "worst_5pct_mean_mm": 298.882
+          },
+          "model": {
+            "available": 3139,
+            "mean_mm": 40.459,
+            "p95_mm": 151.387,
+            "p99_mm": 373.085,
+            "worst_5pct_mean_mm": 291.262
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 365,
+          "scored": 365,
+          "biomechanics": {
+            "available": 365,
+            "mean_mm": 147.744,
+            "p95_mm": 403.006,
+            "p99_mm": 606.539,
+            "worst_5pct_mean_mm": 537.845
+          },
+          "baseline": {
+            "available": 365,
+            "mean_mm": 152.969,
+            "p95_mm": 388.317,
+            "p99_mm": 620.545,
+            "worst_5pct_mean_mm": 553.934
+          },
+          "raw_v2": {
+            "available": 365,
+            "mean_mm": 138.41,
+            "p95_mm": 389.318,
+            "p99_mm": 640.253,
+            "worst_5pct_mean_mm": 563.606
+          },
+          "model": {
+            "available": 365,
+            "mean_mm": 134.934,
+            "p95_mm": 381.04,
+            "p99_mm": 640.253,
+            "worst_5pct_mean_mm": 546.859
+          }
+        },
+        "reacquired": {
+          "eligible": 2093,
+          "scored": 2093,
+          "biomechanics": {
+            "available": 2093,
+            "mean_mm": 52.451,
+            "p95_mm": 193.344,
+            "p99_mm": 444.912,
+            "worst_5pct_mean_mm": 329.837
+          },
+          "baseline": {
+            "available": 2093,
+            "mean_mm": 58.05,
+            "p95_mm": 224.134,
+            "p99_mm": 466.134,
+            "worst_5pct_mean_mm": 364.037
+          },
+          "raw_v2": {
+            "available": 2093,
+            "mean_mm": 54.922,
+            "p95_mm": 202.134,
+            "p99_mm": 455.695,
+            "worst_5pct_mean_mm": 353.411
+          },
+          "model": {
+            "available": 2093,
+            "mean_mm": 51.963,
+            "p95_mm": 190.979,
+            "p99_mm": 351.49,
+            "worst_5pct_mean_mm": 306.987
+          }
+        }
+      }
+    },
+    "3": {
+      "packet": {
+        "body": {
+          "eligible": 79572,
+          "scored": 79568,
+          "biomechanics": {
+            "available": 79568,
+            "mean_mm": 14.98,
+            "p95_mm": 43.358,
+            "p99_mm": 145.527,
+            "worst_5pct_mean_mm": 113.663
+          },
+          "baseline": {
+            "available": 79568,
+            "mean_mm": 14.769,
+            "p95_mm": 42.631,
+            "p99_mm": 153.678,
+            "worst_5pct_mean_mm": 113.733
+          },
+          "raw_v2": {
+            "available": 79568,
+            "mean_mm": 14.652,
+            "p95_mm": 41.555,
+            "p99_mm": 150.726,
+            "worst_5pct_mean_mm": 112.691
+          },
+          "model": {
+            "available": 79568,
+            "mean_mm": 14.127,
+            "p95_mm": 40.982,
+            "p99_mm": 123.999,
+            "worst_5pct_mean_mm": 102.828
+          }
+        },
+        "masked_limb": {
+          "eligible": 3197,
+          "scored": 3193,
+          "biomechanics": {
+            "available": 3193,
+            "mean_mm": 33.858,
+            "p95_mm": 108.648,
+            "p99_mm": 353.52,
+            "worst_5pct_mean_mm": 240.587
+          },
+          "baseline": {
+            "available": 3193,
+            "mean_mm": 25.739,
+            "p95_mm": 101.91,
+            "p99_mm": 344.659,
+            "worst_5pct_mean_mm": 226.05
+          },
+          "raw_v2": {
+            "available": 3193,
+            "mean_mm": 24.399,
+            "p95_mm": 89.345,
+            "p99_mm": 347.472,
+            "worst_5pct_mean_mm": 222.138
+          },
+          "model": {
+            "available": 3193,
+            "mean_mm": 23.582,
+            "p95_mm": 86.893,
+            "p99_mm": 276.294,
+            "worst_5pct_mean_mm": 206.922
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 396,
+          "scored": 396,
+          "biomechanics": {
+            "available": 396,
+            "mean_mm": 96.359,
+            "p95_mm": 430.153,
+            "p99_mm": 549.457,
+            "worst_5pct_mean_mm": 531.825
+          },
+          "baseline": {
+            "available": 396,
+            "mean_mm": 95.453,
+            "p95_mm": 387.747,
+            "p99_mm": 505.138,
+            "worst_5pct_mean_mm": 459.585
+          },
+          "raw_v2": {
+            "available": 396,
+            "mean_mm": 86.051,
+            "p95_mm": 375.558,
+            "p99_mm": 556.783,
+            "worst_5pct_mean_mm": 479.676
+          },
+          "model": {
+            "available": 396,
+            "mean_mm": 80.22,
+            "p95_mm": 334.528,
+            "p99_mm": 531.853,
+            "worst_5pct_mean_mm": 469.084
+          }
+        },
+        "reacquired": {
+          "eligible": 2113,
+          "scored": 2113,
+          "biomechanics": {
+            "available": 2113,
+            "mean_mm": 38.359,
+            "p95_mm": 125.932,
+            "p99_mm": 321.661,
+            "worst_5pct_mean_mm": 254.159
+          },
+          "baseline": {
+            "available": 2113,
+            "mean_mm": 41.792,
+            "p95_mm": 154.092,
+            "p99_mm": 339.997,
+            "worst_5pct_mean_mm": 272.276
+          },
+          "raw_v2": {
+            "available": 2113,
+            "mean_mm": 38.661,
+            "p95_mm": 146.221,
+            "p99_mm": 327.446,
+            "worst_5pct_mean_mm": 262.301
+          },
+          "model": {
+            "available": 2113,
+            "mean_mm": 38.485,
+            "p95_mm": 143.736,
+            "p99_mm": 329.893,
+            "worst_5pct_mean_mm": 261.986
+          }
+        }
+      },
+      "reacquisition_delta": {
+        "eligible": 2113,
+        "scored": 2111,
+        "biomechanics": {
+          "available": 2111,
+          "mean_mm": 21.157,
+          "p95_mm": 75.979,
+          "p99_mm": 210.292,
+          "worst_5pct_mean_mm": 151.3
+        },
+        "baseline": {
+          "available": 2111,
+          "mean_mm": 23.429,
+          "p95_mm": 79.916,
+          "p99_mm": 181.384,
+          "worst_5pct_mean_mm": 143.529
+        },
+        "raw_v2": {
+          "available": 2111,
+          "mean_mm": 21.894,
+          "p95_mm": 74.681,
+          "p99_mm": 201.699,
+          "worst_5pct_mean_mm": 142.002
+        },
+        "model": {
+          "available": 2111,
+          "mean_mm": 21.74,
+          "p95_mm": 74.681,
+          "p99_mm": 201.699,
+          "worst_5pct_mean_mm": 139.579
+        }
+      },
+      "display_16ms": {
+        "body": {
+          "eligible": 78972,
+          "scored": 78967,
+          "biomechanics": {
+            "available": 78967,
+            "mean_mm": 17.537,
+            "p95_mm": 53.671,
+            "p99_mm": 144.047,
+            "worst_5pct_mean_mm": 117.025
+          },
+          "baseline": {
+            "available": 78967,
+            "mean_mm": 18.391,
+            "p95_mm": 56.413,
+            "p99_mm": 141.522,
+            "worst_5pct_mean_mm": 116.397
+          },
+          "raw_v2": {
+            "available": 78967,
+            "mean_mm": 17.523,
+            "p95_mm": 54.06,
+            "p99_mm": 137.07,
+            "worst_5pct_mean_mm": 114.833
+          },
+          "model": {
+            "available": 78967,
+            "mean_mm": 16.949,
+            "p95_mm": 53.413,
+            "p99_mm": 119.538,
+            "worst_5pct_mean_mm": 104.092
+          }
+        },
+        "masked_limb": {
+          "eligible": 3165,
+          "scored": 3160,
+          "biomechanics": {
+            "available": 3160,
+            "mean_mm": 38.163,
+            "p95_mm": 125.158,
+            "p99_mm": 354.225,
+            "worst_5pct_mean_mm": 246.57
+          },
+          "baseline": {
+            "available": 3160,
+            "mean_mm": 30.012,
+            "p95_mm": 115.547,
+            "p99_mm": 315.852,
+            "worst_5pct_mean_mm": 233.652
+          },
+          "raw_v2": {
+            "available": 3160,
+            "mean_mm": 27.509,
+            "p95_mm": 107.71,
+            "p99_mm": 284.402,
+            "worst_5pct_mean_mm": 224.549
+          },
+          "model": {
+            "available": 3160,
+            "mean_mm": 26.935,
+            "p95_mm": 103.7,
+            "p99_mm": 275.839,
+            "worst_5pct_mean_mm": 214.757
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 381,
+          "scored": 381,
+          "biomechanics": {
+            "available": 381,
+            "mean_mm": 108.905,
+            "p95_mm": 404.386,
+            "p99_mm": 634.781,
+            "worst_5pct_mean_mm": 539.179
+          },
+          "baseline": {
+            "available": 381,
+            "mean_mm": 108.567,
+            "p95_mm": 374.589,
+            "p99_mm": 621.029,
+            "worst_5pct_mean_mm": 495.997
+          },
+          "raw_v2": {
+            "available": 381,
+            "mean_mm": 93.626,
+            "p95_mm": 366.977,
+            "p99_mm": 681.985,
+            "worst_5pct_mean_mm": 505.114
+          },
+          "model": {
+            "available": 381,
+            "mean_mm": 89.19,
+            "p95_mm": 309.633,
+            "p99_mm": 681.985,
+            "worst_5pct_mean_mm": 487.371
+          }
+        },
+        "reacquired": {
+          "eligible": 2102,
+          "scored": 2102,
+          "biomechanics": {
+            "available": 2102,
+            "mean_mm": 40.871,
+            "p95_mm": 139.153,
+            "p99_mm": 316.273,
+            "worst_5pct_mean_mm": 260.214
+          },
+          "baseline": {
+            "available": 2102,
+            "mean_mm": 44.654,
+            "p95_mm": 165.331,
+            "p99_mm": 391.61,
+            "worst_5pct_mean_mm": 284.743
+          },
+          "raw_v2": {
+            "available": 2102,
+            "mean_mm": 41.43,
+            "p95_mm": 147.201,
+            "p99_mm": 325.67,
+            "worst_5pct_mean_mm": 272.944
+          },
+          "model": {
+            "available": 2102,
+            "mean_mm": 38.275,
+            "p95_mm": 127.742,
+            "p99_mm": 246.523,
+            "worst_5pct_mean_mm": 222.236
+          }
+        }
+      },
+      "display_vs_48ms": {
+        "body": {
+          "eligible": 78802,
+          "scored": 78676,
+          "biomechanics": {
+            "available": 78676,
+            "mean_mm": 24.062,
+            "p95_mm": 79.274,
+            "p99_mm": 218.134,
+            "worst_5pct_mean_mm": 169.878
+          },
+          "baseline": {
+            "available": 78677,
+            "mean_mm": 26.761,
+            "p95_mm": 90.932,
+            "p99_mm": 221.051,
+            "worst_5pct_mean_mm": 176.338
+          },
+          "raw_v2": {
+            "available": 78677,
+            "mean_mm": 25.52,
+            "p95_mm": 85.6,
+            "p99_mm": 215.962,
+            "worst_5pct_mean_mm": 172.38
+          },
+          "model": {
+            "available": 78677,
+            "mean_mm": 25.06,
+            "p95_mm": 84.84,
+            "p99_mm": 201.151,
+            "worst_5pct_mean_mm": 163.878
+          }
+        },
+        "masked_limb": {
+          "eligible": 3140,
+          "scored": 3135,
+          "biomechanics": {
+            "available": 3135,
+            "mean_mm": 48.485,
+            "p95_mm": 163.876,
+            "p99_mm": 367.84,
+            "worst_5pct_mean_mm": 298.528
+          },
+          "baseline": {
+            "available": 3135,
+            "mean_mm": 42.918,
+            "p95_mm": 166.957,
+            "p99_mm": 353.071,
+            "worst_5pct_mean_mm": 298.689
+          },
+          "raw_v2": {
+            "available": 3135,
+            "mean_mm": 40.272,
+            "p95_mm": 152.895,
+            "p99_mm": 352.382,
+            "worst_5pct_mean_mm": 288.132
+          },
+          "model": {
+            "available": 3135,
+            "mean_mm": 39.785,
+            "p95_mm": 148.636,
+            "p99_mm": 331.795,
+            "worst_5pct_mean_mm": 280.853
+          }
+        },
+        "fast_masked_joint": {
+          "eligible": 373,
+          "scored": 373,
+          "biomechanics": {
+            "available": 373,
+            "mean_mm": 146.644,
+            "p95_mm": 407.329,
+            "p99_mm": 797.236,
+            "worst_5pct_mean_mm": 627.307
+          },
+          "baseline": {
+            "available": 373,
+            "mean_mm": 153.752,
+            "p95_mm": 420.612,
+            "p99_mm": 791.031,
+            "worst_5pct_mean_mm": 606.023
+          },
+          "raw_v2": {
+            "available": 373,
+            "mean_mm": 137.932,
+            "p95_mm": 384.912,
+            "p99_mm": 831.824,
+            "worst_5pct_mean_mm": 608.292
+          },
+          "model": {
+            "available": 373,
+            "mean_mm": 133.91,
+            "p95_mm": 373.068,
+            "p99_mm": 831.824,
+            "worst_5pct_mean_mm": 600.501
+          }
+        },
+        "reacquired": {
+          "eligible": 2085,
+          "scored": 2085,
+          "biomechanics": {
+            "available": 2085,
+            "mean_mm": 50.836,
+            "p95_mm": 181.277,
+            "p99_mm": 365.881,
+            "worst_5pct_mean_mm": 305.719
+          },
+          "baseline": {
+            "available": 2085,
+            "mean_mm": 55.78,
+            "p95_mm": 219.367,
+            "p99_mm": 403.656,
+            "worst_5pct_mean_mm": 335.359
+          },
+          "raw_v2": {
+            "available": 2085,
+            "mean_mm": 52.572,
+            "p95_mm": 189.19,
+            "p99_mm": 406.232,
+            "worst_5pct_mean_mm": 323.157
+          },
+          "model": {
+            "available": 2085,
+            "mean_mm": 49.672,
+            "p95_mm": 175.479,
+            "p99_mm": 289.4,
+            "worst_5pct_mean_mm": 279.343
+          }
+        }
+      }
+    }
+  }
+}

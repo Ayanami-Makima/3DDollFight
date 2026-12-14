@@ -1,0 +1,244 @@
+{
+  "protocol": {
+    "history_frames": {
+      "v1": 8,
+      "p1": 8,
+      "v2_8": 8,
+      "v2_16": 16,
+      "stable_8": 8,
+      "stable_16": 16
+    },
+    "stable": "V2 weights with causal stabilization on the paired masked observations",
+    "horizon_steps_30hz": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "fast_mps_min": 1.35,
+    "max_gap_ms": 105,
+    "reference": "Pelvis-relative SDK packet at 0 and interpolated SDK positions thereafter",
+    "scoring": "Same masks and targets, common finite predictions, prior in latest 8 frames",
+    "v1_short": "Missing-time compensated interpolation from anchor to 2/30 s forecast"
+  },
+  "weights_sha256": {
+    "v1": "b8a955de64c1c3833abd640b327bf53fd2f22bdbc263106763e4ecf80fb45abb",
+    "p1": "2859ec4a9a283970ed7cbb58e1bf118da2a8cb6bb33c9862846acb26d80d0350",
+    "v2": "970246fd45f558e9d9b77f118be872fe4c7cde97de41e1a9c0cbc327555862f0"
+  },
+  "test_sha256": {
+    "20261210-162426-双摄骨骼.zip": "dc8b8d1b72d80e50b11ab60f44ae2361e9f8e46fa0184a214712dd19407389d7"
+  },
+  "windows": {
+    "P1": 1952,
+    "P2": 2148
+  },
+  "results": {
+    "body": {
+      "2": {
+        "eligible": 71517,
+        "scored": 71517,
+        "mpjpe_mm": {
+          "v1": 25.39,
+          "p1": 21.29,
+          "v2_8": 21.18,
+          "v2_16": 21.1,
+          "stable_8": 21.15,
+          "stable_16": 21.07
+        },
+        "p95_mm": {
+          "v1": 95.41,
+          "p1": 83.76,
+          "v2_8": 82.42,
+          "v2_16": 81.67,
+          "stable_8": 82.23,
+          "stable_16": 81.59
+        }
+      },
+      "3": {
+        "eligible": 71232,
+        "scored": 71232,
+        "mpjpe_mm": {
+          "v1": 33.33,
+          "p1": 29.48,
+          "v2_8": 29.32,
+          "v2_16": 29.25,
+          "stable_8": 29.3,
+          "stable_16": 29.24
+        },
+        "p95_mm": {
+          "v1": 134.02,
+          "p1": 118.47,
+          "v2_8": 117.49,
+          "v2_16": 115.89,
+          "stable_8": 117.49,
+          "stable_16": 116.35
+        }
+      }
+    },
+    "masked_limb": {
+      "0": {
+        "eligible": 8200,
+        "scored": 8200,
+        "mpjpe_mm": {
+          "v1": 22.63,
+          "p1": 20.44,
+          "v2_8": 20.12,
+          "v2_16": 20.11,
+          "stable_8": 20.04,
+          "stable_16": 20.02
+        },
+        "p95_mm": {
+          "v1": 91.66,
+          "p1": 75.81,
+          "v2_8": 75.73,
+          "v2_16": 76.02,
+          "stable_8": 75.49,
+          "stable_16": 75.9
+        }
+      },
+      "1": {
+        "eligible": 8123,
+        "scored": 8123,
+        "mpjpe_mm": {
+          "v1": 35.9,
+          "p1": 31.86,
+          "v2_8": 31.49,
+          "v2_16": 31.41,
+          "stable_8": 31.48,
+          "stable_16": 31.4
+        },
+        "p95_mm": {
+          "v1": 134.55,
+          "p1": 116.48,
+          "v2_8": 115.38,
+          "v2_16": 114.77,
+          "stable_8": 114.83,
+          "stable_16": 113.63
+        }
+      },
+      "2": {
+        "eligible": 8068,
+        "scored": 8068,
+        "mpjpe_mm": {
+          "v1": 49.57,
+          "p1": 44.44,
+          "v2_8": 43.97,
+          "v2_16": 43.87,
+          "stable_8": 43.95,
+          "stable_16": 43.86
+        },
+        "p95_mm": {
+          "v1": 183.84,
+          "p1": 163.37,
+          "v2_8": 161.11,
+          "v2_16": 161.74,
+          "stable_8": 160.95,
+          "stable_16": 161.58
+        }
+      },
+      "3": {
+        "eligible": 8015,
+        "scored": 8015,
+        "mpjpe_mm": {
+          "v1": 61.72,
+          "p1": 56.69,
+          "v2_8": 56.13,
+          "v2_16": 56.03,
+          "stable_8": 56.12,
+          "stable_16": 56.03
+        },
+        "p95_mm": {
+          "v1": 235.32,
+          "p1": 214.02,
+          "v2_8": 212.06,
+          "v2_16": 211.8,
+          "stable_8": 212.02,
+          "stable_16": 211.96
+        }
+      }
+    },
+    "fast_masked_joint": {
+      "0": {
+        "eligible": 1026,
+        "scored": 1026,
+        "mpjpe_mm": {
+          "v1": 73.87,
+          "p1": 61.12,
+          "v2_8": 58.47,
+          "v2_16": 58.47,
+          "stable_8": 58.15,
+          "stable_16": 58.2
+        },
+        "p95_mm": {
+          "v1": 190.46,
+          "p1": 174.43,
+          "v2_8": 171.55,
+          "v2_16": 172.08,
+          "stable_8": 169.97,
+          "stable_16": 170.21
+        }
+      },
+      "1": {
+        "eligible": 993,
+        "scored": 993,
+        "mpjpe_mm": {
+          "v1": 114.04,
+          "p1": 92.41,
+          "v2_8": 90.34,
+          "v2_16": 90.08,
+          "stable_8": 90.36,
+          "stable_16": 90.19
+        },
+        "p95_mm": {
+          "v1": 276.46,
+          "p1": 253.92,
+          "v2_8": 253.08,
+          "v2_16": 250.31,
+          "stable_8": 253.08,
+          "stable_16": 253.84
+        }
+      },
+      "2": {
+        "eligible": 973,
+        "scored": 973,
+        "mpjpe_mm": {
+          "v1": 155.2,
+          "p1": 129.85,
+          "v2_8": 127.51,
+          "v2_16": 127.35,
+          "stable_8": 127.48,
+          "stable_16": 127.4
+        },
+        "p95_mm": {
+          "v1": 382.52,
+          "p1": 359.72,
+          "v2_8": 353.06,
+          "v2_16": 344.4,
+          "stable_8": 353.06,
+          "stable_16": 344.4
+        }
+      },
+      "3": {
+        "eligible": 942,
+        "scored": 942,
+        "mpjpe_mm": {
+          "v1": 191.68,
+          "p1": 164.57,
+          "v2_8": 161.9,
+          "v2_16": 162.04,
+          "stable_8": 161.86,
+          "stable_16": 162.09
+        },
+        "p95_mm": {
+          "v1": 483.81,
+          "p1": 433.65,
+          "v2_8": 445.08,
+          "v2_16": 423.79,
+          "stable_8": 445.08,
+          "stable_16": 423.79
+        }
+      }
+    }
+  }
+}

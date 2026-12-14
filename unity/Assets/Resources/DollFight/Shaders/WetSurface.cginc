@@ -22,6 +22,19 @@ float WetCoverage(float2 p)
     return smoothstep(.31, .63, field);
 }
 
+// The existing 128 px arena probe is captured once on entry. The reflection vector
+// must be in world space even in the harbour, whose scenery is rotated by 180°.
+half3 WetReflection(float3 worldRay, half roughness, half3 sky)
+{
+    half mip = 5.0h * roughness * (1.7h - .7h * roughness);
+    half4 texel = UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0, worldRay, mip);
+    half3 radiance = DecodeHDR(texel, unity_SpecCube0_HDR);
+    // Keep a little ambient light in unlit patches and before the probe finishes.
+    half3 ambient = sky * (.33h + .49h * saturate(worldRay.y));
+    half weight = smoothstep(0, .045h, max(max(radiance.r,radiance.g),radiance.b));
+    return lerp(ambient, min(radiance, 2.5h), .84h * weight);
+}
+
 // GGX distribution with correlated Smith visibility. Limit sub-pixel hot spots.
 float SurfaceGGX(float3 n, float3 v, float3 l, float rough)
 {

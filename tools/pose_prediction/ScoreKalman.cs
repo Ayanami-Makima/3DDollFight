@@ -5,48 +5,58 @@ using System.IO;
 using AstraUnity;
 using UnityEngine;
 
-// Replay consecutive eight-sample windows through the same class as the live receiver.
+// Replay eight- or sixteen-sample windows through the same class as the live receiver.
 // Input: window,t, then 19 (status,x,y,z) groups in SDK order, in millimetres.
 // Output: window,horizon, then 19 xyz groups in millimetres. No headers.
+// --stream instead treats a window id as one continuous subject, and emits
+// (zero-based input row, age in ms, xyz...) for combat at 0 and display at 16 ms.
 internal sealed class ScoreKalman
 {
     static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
     readonly AstraPoseEstimator filter;
     readonly PoseResidualMlp model;
-    readonly bool integrated;
-    readonly SkeletonBody[] history = new SkeletonBody[8];
-    readonly double[] times = new double[8];
-    readonly Vector3[] future = new Vector3[38];
+    readonly bool integrated, stream, allHorizons;
+    readonly SkeletonBody[] history = new SkeletonBody[PoseResidualMlp.LongFrames];
+    readonly double[] times = new double[PoseResidualMlp.LongFrames];
+    readonly SkeletonBody[] shortHistory = new SkeletonBody[PoseResidualMlp.Frames];
+    readonly double[] shortTimes = new double[PoseResidualMlp.Frames];
+    readonly Vector3[] future = new Vector3[PoseResidualMlp.Horizons * PoseResidualMlp.Joints];
     bool benchmark;
 
-    ScoreKalman(string modelPath, bool benchmark, bool integrated)
+    ScoreKalman(string modelPath, bool benchmark, bool integrated, bool stream, bool allHorizons, bool rawV2)
     {
-        this.integrated = integrated;
-        if (modelPath != null) model = new PoseResidualMlp(modelPath);
-        filter = new AstraPoseEstimator(integrated ? model : null);
+        this.integrated = integrated || stream;
+        this.stream = stream;
+        this.allHorizons = allHorizons;
+        if (modelPath != null) model = new PoseResidualMlp(modelPath) { Stabilize = !rawV2 };
+        filter = new AstraPoseEstimator(this.integrated ? model : null);
         this.benchmark = benchmark;
         for (int t = 0; t < history.Length; t++)
         {
             var body = new SkeletonBody { id = 1, status = 2, joints = new SkeletonJoint[19] };
             for (int j = 0; j < 19; j++) body.joints[j] = new SkeletonJoint { type = j };
             history[t] = body;
+            if (t < shortHistory.Length) shortHistory[t] = body;
         }
     }
 
     static int Main(string[] args)
     {
-        if (args.Length < 2 || args.Length > 5)
+        if (args.Length < 2 || args.Length > 8)
         {
-            Console.Error.WriteLine("Usage: ScoreKalman INPUT.csv OUTPUT.csv [MODEL.bin [--benchmark] [--integrated]]");
+            Console.Error.WriteLine("Usage: ScoreKalman INPUT.csv OUTPUT.csv [MODEL.bin] [--raw-v2] [--benchmark] [--integrated] [--all-horizons | --stream]");
             return 2;
         }
         string modelPath = null;
-        bool benchmark = false, integrated = false;
+        bool benchmark = false, integrated = false, stream = false, allHorizons = false, rawV2 = false;
         for (int i = 2; i < args.Length; i++)
         {
             if (args[i] == "--benchmark") benchmark = true;
             else if (args[i] == "--integrated") integrated = true;
-            else if (modelPath == null) modelPath = args[i];
+            else if (args[i] == "--stream") stream = true;
+            else if (args[i] == "--all-horizons") allHorizons = true;
+            else if (args[i] == "--raw-v2") rawV2 = true;
+            else if (modelPath == null && !args[i].StartsWith("--", StringComparison.Ordinal)) modelPath = args[i];
             else
             {
                 Console.Error.WriteLine("Unexpected argument: " + args[i]);
@@ -58,12 +68,17 @@ internal sealed class ScoreKalman
             Console.Error.WriteLine("--benchmark and --integrated require MODEL.bin.");
             return 2;
         }
+        if ((stream && allHorizons) || (benchmark && (stream || integrated)))
+        {
+            Console.Error.WriteLine("--stream cannot combine with --all-horizons; --benchmark requires standalone inference.");
+            return 2;
+        }
         string output = Path.GetFullPath(args[1]);
         Directory.CreateDirectory(Path.GetDirectoryName(output));
         string temporary = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            var scorer = new ScoreKalman(modelPath, benchmark, integrated);
+            var scorer = new ScoreKalman(modelPath, benchmark, integrated, stream, allHorizons, rawV2);
             using (var writer = new StreamWriter(temporary)) scorer.Score(File.ReadLines(args[0]), writer);
             File.Move(temporary, output, true);
             return 0;
@@ -83,7 +98,7 @@ internal sealed class ScoreKalman
             int next = int.Parse(values[0], Invariant);
             if (samples == 0 || next != window)
             {
-                if (samples != 0) WriteWindow(writer, window, samples);
+                if (!stream && samples != 0) WriteWindow(writer, window, samples);
                 filter.Reset();
                 window = next;
                 samples = 0;
@@ -93,9 +108,10 @@ internal sealed class ScoreKalman
             if (!double.IsFinite(time) || time <= previousTime)
                 throw new InvalidDataException($"Invalid sample time at line {line}.");
             previousTime = time;
-            if (samples >= history.Length) throw new InvalidDataException($"Window {window} exceeds 8 samples.");
-            var body = history[samples];
-            times[samples] = time;
+            if (!stream && samples >= history.Length) throw new InvalidDataException($"Window {window} exceeds {history.Length} samples.");
+            int slot = stream ? 0 : samples;
+            var body = history[slot];
+            times[slot] = time;
             for (int i = 0; i < body.joints.Length; i++)
             {
                 var joint = body.joints[i];
@@ -109,49 +125,66 @@ internal sealed class ScoreKalman
                     float.Parse(values[column + 2], Invariant), float.Parse(values[column + 3], Invariant));
             }
             if (model == null || integrated) filter.Observe(body, time);
+            if (stream)
+            {
+                WritePose(writer, line - 1, 0, filter.Sample(0, false));
+                WritePose(writer, line - 1, 16, filter.Sample(.016, true));
+            }
             samples++;
         }
-        if (samples != 0) WriteWindow(writer, window, samples);
+        if (!stream && samples != 0) WriteWindow(writer, window, samples);
     }
 
     void WriteWindow(StreamWriter writer, int window, int samples)
     {
-        if (samples != 8) throw new InvalidDataException($"Window {window} has {samples} samples; expected 8.");
+        if (samples != shortHistory.Length && samples != history.Length)
+            throw new InvalidDataException($"Window {window} has {samples} samples; expected {shortHistory.Length} or {history.Length}.");
         bool standaloneMlp = model != null && !integrated;
         if (standaloneMlp)
         {
+            bool useShort = samples == shortHistory.Length;
+            if (useShort) Array.Copy(times, shortTimes, samples);
+            var input = useShort ? shortHistory : history;
+            var stamps = useShort ? shortTimes : times;
             if (benchmark)
             {
                 const int repetitions = 4000;
-                for (int i = 0; i < 256; i++) model.Predict(history, times, future);
+                for (int i = 0; i < 256; i++) model.Predict(input, stamps, future);
                 var clock = Stopwatch.StartNew();
-                for (int i = 0; i < repetitions; i++) model.Predict(history, times, future);
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < repetitions; i++) model.Predict(input, stamps, future);
                 clock.Stop();
-                Console.Error.WriteLine($"C# features and MLP per warm 8-frame window ({repetitions} repetitions): " +
-                    (clock.Elapsed.TotalMilliseconds / repetitions).ToString("G5", Invariant) + " ms");
+                long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                Console.Error.WriteLine($"C# features and MLP per warm {samples}-frame window ({repetitions} repetitions): " +
+                    (clock.Elapsed.TotalMilliseconds / repetitions).ToString("G5", Invariant) + $" ms, {allocated} bytes allocated total");
                 benchmark = false;
             }
-            model.Predict(history, times, future);
+            model.Predict(input, stamps, future);
         }
-        for (int horizon = 2; horizon <= 3; horizon++)
+        for (int horizon = allHorizons ? 0 : 2; horizon <= 3; horizon++)
         {
             var prediction = !standaloneMlp ? filter.Sample(horizon / 30.0, false) : null;
-            writer.Write(window.ToString(Invariant));
-            writer.Write(',');
-            writer.Write(horizon.ToString(Invariant));
-            for (int i = 0; i < 19; i++)
-            {
-                var joint = prediction?.joints[i];
-                if (!standaloneMlp && (joint == null || joint.status == 0)) { writer.Write(",NaN,NaN,NaN"); continue; }
-                Vector3 point = !standaloneMlp ? joint.position : future[(horizon - 2) * 19 + i];
-                writer.Write(',');
-                writer.Write(point.x.ToString("R", Invariant));
-                writer.Write(',');
-                writer.Write(point.y.ToString("R", Invariant));
-                writer.Write(',');
-                writer.Write(point.z.ToString("R", Invariant));
-            }
-            writer.WriteLine();
+            WritePose(writer, window, horizon, prediction, standaloneMlp);
         }
+    }
+
+    void WritePose(StreamWriter writer, int index, int horizon, SkeletonBody prediction, bool standaloneMlp = false)
+    {
+        writer.Write(index.ToString(Invariant));
+        writer.Write(',');
+        writer.Write(horizon.ToString(Invariant));
+        for (int i = 0; i < PoseResidualMlp.Joints; i++)
+        {
+            var joint = prediction?.joints[i];
+            if (!standaloneMlp && (joint == null || joint.status == 0)) { writer.Write(",NaN,NaN,NaN"); continue; }
+            Vector3 point = !standaloneMlp ? joint.position : future[horizon * PoseResidualMlp.Joints + i];
+            writer.Write(',');
+            writer.Write(point.x.ToString("R", Invariant));
+            writer.Write(',');
+            writer.Write(point.y.ToString("R", Invariant));
+            writer.Write(',');
+            writer.Write(point.z.ToString("R", Invariant));
+        }
+        writer.WriteLine();
     }
 }

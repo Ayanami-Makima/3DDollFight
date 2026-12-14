@@ -187,6 +187,13 @@ namespace AstraUnity
         public float chestYaw;
         public float pelvisYaw;
         public float headYaw;
+        // Optional RGB ear-to-nose elevation in camera degrees, positive up.
+        // Zero confidence (including legacy packets) leaves yaw and hands usable.
+        public float headPitch;
+        public float headPitchConfidence;
+
+        public bool HasHeadPitch => hasBodyOrientation && !backFacing && Mathf.Abs(headYaw) < 55f &&
+            headPitchConfidence > 0f && headPitchConfidence <= 1f && Mathf.Abs(headPitch) <= 90f;
 
         public bool IsValid()
         {

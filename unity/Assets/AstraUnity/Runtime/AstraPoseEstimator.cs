@@ -29,13 +29,17 @@ namespace AstraUnity
         readonly Vector3[] directions = new Vector3[Count], bendNormals = new Vector3[4], upperAxes = new Vector3[4];
         readonly SkeletonBody combat = NewBody(), display = NewBody();
         PoseResidualMlp manifoldPredictor;
-        readonly SkeletonBody[] mlpRing = new SkeletonBody[PoseResidualMlp.Frames];
-        readonly double[] mlpRingTimes = new double[PoseResidualMlp.Frames];
+        readonly SkeletonBody[] mlpRing = new SkeletonBody[PoseResidualMlp.LongFrames];
+        readonly double[] mlpRingTimes = new double[PoseResidualMlp.LongFrames];
         readonly SkeletonBody[] mlpWindow = new SkeletonBody[PoseResidualMlp.Frames];
         readonly double[] mlpWindowTimes = new double[PoseResidualMlp.Frames];
+        readonly SkeletonBody[] mlpLongWindow = new SkeletonBody[PoseResidualMlp.LongFrames];
+        readonly double[] mlpLongWindowTimes = new double[PoseResidualMlp.LongFrames];
         readonly Vector3[] mlpFutureMm = new Vector3[PoseResidualMlp.Horizons * PoseResidualMlp.Joints];
         readonly Vector3[] mlpAnchorMm = new Vector3[PoseResidualMlp.Joints];
         readonly Vector3[] mlpAnchorRel = new Vector3[Count];
+        readonly Vector3[] mlpNowRel = new Vector3[Count];
+        readonly Vector3[] mlpStepRel = new Vector3[Count];
         readonly Vector3[] mlpHorizon1Rel = new Vector3[Count];
         readonly Vector3[] mlpHorizon2Rel = new Vector3[Count];
         readonly bool[] mlpJointAvailable = new bool[Count];
@@ -50,7 +54,11 @@ namespace AstraUnity
 
         public bool HasManifoldPredictor => manifoldPredictor != null;
         public bool HasManifoldForecast => mlpForecastValid;
-        public int ManifoldHistoryCount => mlpRingCount;
+        // Keep reporting the original eight-packet warm-up even with a long history.
+        public int ManifoldHistoryCount => Math.Min(mlpRingCount, PoseResidualMlp.Frames);
+        public int ManifoldForecastFrames => !mlpForecastValid ? 0 :
+            (UseLongWindow ? PoseResidualMlp.LongFrames : PoseResidualMlp.Frames);
+        bool UseLongWindow => manifoldPredictor != null && manifoldPredictor.IsV2 && mlpRingCount == mlpRing.Length;
 
         // Positions and velocities are stored in sensor metres inside the filter.
         sealed class Track
@@ -78,7 +86,7 @@ namespace AstraUnity
         {
             manifoldPredictor = predictor;
             if (predictor == null) mlpForecastValid = false;
-            else if (mlpRingCount == PoseResidualMlp.Frames && !IsWholeBodyExpired(packetTime))
+            else if (mlpRingCount >= PoseResidualMlp.Frames && !IsWholeBodyExpired(packetTime))
                 UpdateManifoldForecast(packetTime);
         }
 
@@ -492,10 +500,15 @@ namespace AstraUnity
             return pos + (parentPos - s.parentAtSeen);
         }
 
-        static Vector3 RecoveryOffset(Track s, double now)
+        Vector3 RecoveryOffset(Track s, double now)
         {
             float t = Mathf.Clamp01((float)(now - s.recovered) / Recovery);
-            return (1f - t * t * (3f - 2f * t)) * s.recoveryOffset;
+            float weight = 1f - t * t * (3f - 2f * t);
+            // Keep the original offset at reacquisition. Decay large discrepancies on
+            // a single timeline even when a tracked joint disappears a packet later.
+            if (t > 0f && t < 1f && manifoldPredictor != null && manifoldPredictor.UsesStabilization)
+                weight *= Mathf.Exp(-3f * t * Mathf.InverseLerp(.08f, .28f, s.recoveryOffset.magnitude));
+            return weight * s.recoveryOffset;
         }
 
         static bool IsFinite(Vector3 v) => float.IsFinite(v.x) && float.IsFinite(v.y) && float.IsFinite(v.z);
@@ -521,8 +534,8 @@ namespace AstraUnity
                 }
             }
             mlpRingTimes[mlpRingHead] = sampleSeconds;
-            mlpRingHead = (mlpRingHead + 1) % PoseResidualMlp.Frames;
-            if (mlpRingCount < PoseResidualMlp.Frames) mlpRingCount++;
+            mlpRingHead = (mlpRingHead + 1) % mlpRing.Length;
+            if (mlpRingCount < mlpRing.Length) mlpRingCount++;
             UpdateManifoldForecast(sampleSeconds);
         }
 
@@ -531,31 +544,38 @@ namespace AstraUnity
             mlpForecastValid = false;
             if (manifoldPredictor == null || mlpRingCount < PoseResidualMlp.Frames || IsWholeBodyExpired(sampleSeconds))
                 return;
-            int start = mlpRingHead;
+            var window = UseLongWindow ? mlpLongWindow : mlpWindow;
+            var times = UseLongWindow ? mlpLongWindowTimes : mlpWindowTimes;
+            int start = (mlpRingHead + mlpRing.Length - window.Length) % mlpRing.Length;
+            int recent = window.Length - PoseResidualMlp.Frames;
             bool anyRoot = false;
-            for (int t = 0; t < PoseResidualMlp.Frames; t++)
+            for (int t = 0; t < window.Length; t++)
             {
-                int idx = (start + t) % PoseResidualMlp.Frames;
-                mlpWindow[t] = mlpRing[idx];
-                mlpWindowTimes[t] = mlpRingTimes[idx];
-                if (mlpWindow[t].joints[RootJoint].status == 2) anyRoot = true;
+                int idx = (start + t) % mlpRing.Length;
+                window[t] = mlpRing[idx];
+                times[t] = mlpRingTimes[idx];
+                if (t >= recent && window[t].joints[RootJoint].status == 2) anyRoot = true;
             }
-            double span = mlpWindowTimes[PoseResidualMlp.Frames - 1] - mlpWindowTimes[0];
+            double span = times[times.Length - 1] - times[recent];
             if (!anyRoot || span <= 1e-4 || span > MaxManifoldWindowSpan) return;
 
-            manifoldPredictor.Predict(mlpWindow, mlpWindowTimes, mlpFutureMm);
+            manifoldPredictor.Predict(window, times, mlpFutureMm);
             manifoldPredictor.CopyAnchorCameraMm(mlpAnchorMm);
             for (int i = 0; i < Count; i++)
             {
                 Vector3 anchor = mlpAnchorMm[i] * .001f;
-                Vector3 h1 = mlpFutureMm[i] * .001f;
-                Vector3 h2 = mlpFutureMm[Count + i] * .001f;
-                if (!IsFinite(anchor) || !IsFinite(h1) || !IsFinite(h2))
+                Vector3 now = mlpFutureMm[i] * .001f;
+                Vector3 step = mlpFutureMm[Count + i] * .001f;
+                Vector3 h1 = mlpFutureMm[2 * Count + i] * .001f;
+                Vector3 h2 = mlpFutureMm[3 * Count + i] * .001f;
+                if (!IsFinite(anchor) || !IsFinite(now) || !IsFinite(step) || !IsFinite(h1) || !IsFinite(h2))
                 {
                     mlpForecastValid = false;
                     return;
                 }
                 mlpAnchorRel[i] = anchor;
+                mlpNowRel[i] = now;
+                mlpStepRel[i] = step;
                 mlpHorizon1Rel[i] = h1;
                 mlpHorizon2Rel[i] = h2;
                 mlpJointAvailable[i] = manifoldPredictor.WasJointObserved(i);
@@ -569,6 +589,16 @@ namespace AstraUnity
             Vector3 p0 = mlpAnchorRel[index];
             Vector3 p1 = mlpHorizon1Rel[index];
             Vector3 p2 = mlpHorizon2Rel[index];
+            if (manifoldPredictor.IsV2 && dtAfterAnchor <= MlpHorizon1)
+            {
+                // The zero-time head already compensates for the occlusion age. Never
+                // advance a measured anchor or add that age again to a learned head.
+                Vector3 start = miss > 0f ? mlpNowRel[index] : p0;
+                Vector3 step = mlpStepRel[index];
+                if (dtAfterAnchor <= MlpHorizonStep)
+                    return Vector3.Lerp(start, step, dtAfterAnchor / MlpHorizonStep);
+                return Vector3.Lerp(step, p1, (dtAfterAnchor - MlpHorizonStep) / MlpHorizonStep);
+            }
             float totalAge = Mathf.Max(0f, miss + dtAfterAnchor);
             float t1 = miss + MlpHorizon1;
             float t2 = miss + MlpHorizon2;
@@ -598,6 +628,46 @@ namespace AstraUnity
             return true;
         }
 
+        // A rejected sample never enters the motion window. After another packet we
+        // may have independent support from the elbow for a coherent wrist/hand pair.
+        // Use that evidence for a bounded display/combat hint, without treating it
+        // as a measurement or changing the gate for future reacquisition.
+        Vector3 SupportedArmHint(int index, Track s, double now, Vector3 position)
+        {
+            if (!s.hasCandidate || !manifoldPredictor.UsesStabilization) return position;
+            int wrist = index == (int)JointType.LeftHand || index == (int)JointType.LeftWrist
+                ? (int)JointType.LeftWrist
+                : index == (int)JointType.RightHand || index == (int)JointType.RightWrist
+                    ? (int)JointType.RightWrist : -1;
+            if (wrist < 0) return position;
+            int elbow = Parent[wrist];
+            Track w = tracks[wrist];
+            Track h = tracks[wrist == (int)JointType.LeftWrist ? (int)JointType.LeftHand : (int)JointType.RightHand];
+            float age = (float)(now - s.candidateTime);
+            if (!w.hasCandidate || !h.hasCandidate || w.candidateTime != h.candidateTime ||
+                packetTime <= s.candidateTime || age >= .12f || !Measured(elbow)) return position;
+            Vector3 dw = w.candidate - w.measurement, dh = h.candidate - h.measurement;
+            float palm = (w.candidate - h.candidate).magnitude;
+            if (palm < .015f || palm > .16f || dw.magnitude < .05f || dh.magnitude < .05f ||
+                Vector3.Dot(dw, dh) < .75f * dw.magnitude * dh.magnitude) return position;
+            for (int k = 2; k <= mlpRingCount; k++)
+            {
+                int i = (mlpRingHead + mlpRing.Length - k) % mlpRing.Length;
+                if (mlpRingTimes[i] != s.candidateTime) continue;
+                var previous = mlpRing[i].joints[elbow];
+                if (previous.status != 2) break;
+                Vector3 previousElbow = previous.position * .001f;
+                float forearm = (w.candidate - previousElbow).magnitude;
+                Vector3 carry = tracks[elbow].measurement - previousElbow;
+                if (forearm < .10f || forearm > .40f || carry.magnitude < .02f ||
+                    Vector3.Dot(dw, carry) < .20f * dw.magnitude * carry.magnitude) break;
+                Vector3 delta = s.candidate + carry - position;
+                float fade = Mathf.InverseLerp(.12f, .06f, age);
+                return position + fade * Vector3.ClampMagnitude(.6f * delta, .14f);
+            }
+            return position;
+        }
+
         int Estimate(int index, double now, bool displayLead, bool hasPelvis, Vector3 pelvisPos,
             Vector3 pelvisFreshPos, out Vector3 position, out bool manifoldUsed)
         {
@@ -616,6 +686,7 @@ namespace AstraUnity
                 {
                     float miss = Mathf.Max(0f, (float)(packetTime - s.seen));
                     position = pelvisPos + EvaluateManifoldRelative(index, miss, dtAfterPacket) + RecoveryOffset(s, now);
+                    position = SupportedArmHint(index, s, now, position);
                     manifoldUsed = true;
                     return 1;
                 }

@@ -17,7 +17,7 @@ Yaw convention (degrees in (-180, 180]):
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -49,6 +49,7 @@ LEFT_SHOULDER = 11
 RIGHT_SHOULDER = 12
 LEFT_WRIST = 15
 RIGHT_WRIST = 16
+RIGHT_THUMB = 22
 LEFT_HIP = 23
 RIGHT_HIP = 24
 LANDMARK_COUNT = 33
@@ -64,6 +65,10 @@ MAX_TURN_RATE_DEG = 720.0
 JUMP_DEG = 110.0
 JUMP_CONFIRM_S = 0.12
 HOLD_SECONDS = 1.20
+# Cover skipped colour frames at the default pose cadence. A missing face
+# must release pitch much sooner than a missing body releases yaw.
+PITCH_HOLD_SECONDS = 0.10
+PITCH_MAX_YAW_DEG = 55.0
 
 # Hysteresis around +/-90 degrees so standing side-on never chatters front/back.
 BACK_ENTER_DEG = 98.0
@@ -94,6 +99,36 @@ class BodyOrientation:
     # Unfiltered RGB landmarks in the caller's feed space for this exposure.
     # Held orientation frames keep their yaw but carry no joint observations.
     landmarks_uv: tuple[tuple[float, float] | None, ...] = ()
+    # Camera-relative degrees, positive chin up. Zero confidence means unavailable.
+    head_pitch: float = 0.0
+    head_pitch_confidence: float = 0.0
+
+
+def _face_pitch(aligned, landmarks_uv, vis, head_yaw: float) -> tuple[float, float]:
+    """Estimate nose elevation above the ears from the RGB pose's metric landmarks."""
+    face = (NOSE, LEFT_EAR, RIGHT_EAR)
+    if abs(head_yaw) >= PITCH_MAX_YAW_DEG or any(landmarks_uv[i] is None for i in face):
+        return 0.0, 0.0
+    if not np.isfinite(aligned[list(face)]).all():
+        return 0.0, 0.0
+
+    # Pose can infer a confident nose even behind a fist. Landmarks 15..22
+    # are the wrists, pinkies, index fingers and thumbs in this same exposure.
+    radius = 0.25 * math.dist(landmarks_uv[LEFT_EAR], landmarks_uv[RIGHT_EAR])
+    for hand in landmarks_uv[LEFT_WRIST : RIGHT_THUMB + 1]:
+        if hand is not None and any(math.dist(hand, landmarks_uv[i]) < radius for i in face):
+            return 0.0, 0.0
+
+    ears = aligned[LEFT_EAR] - aligned[RIGHT_EAR]
+    nose = aligned[NOSE] - 0.5 * (aligned[LEFT_EAR] + aligned[RIGHT_EAR])
+    if np.linalg.norm(ears) < 0.05 or nose[2] > -0.02:
+        return 0.0, 0.0
+    # image_frame uses y down. atan2 is equivalent to asin(-dy / |nose|)
+    # and keeps the same elevation as the head turns away from the camera.
+    pitch = math.degrees(math.atan2(-nose[1], math.hypot(nose[0], nose[2])))
+    frontal = min(1.0, (PITCH_MAX_YAW_DEG - abs(head_yaw)) / 15.0)
+    confidence = float(min(1.0, vis[NOSE], vis[LEFT_EAR], vis[RIGHT_EAR]))
+    return pitch, frontal * confidence
 
 
 def solve_pose_orientation(
@@ -103,7 +138,7 @@ def solve_pose_orientation(
     previous_back_facing: bool = False,
     mirrored_input: bool = False,
 ) -> BodyOrientation | None:
-    """Compute 360-degree chest, pelvis and head yaw from one unmirrored RGB pose.
+    """Compute 360-degree yaw and front-facing pitch from one unmirrored RGB pose.
 
     When ``mirrored_input`` is True, ``world_landmarks`` and ``screen_landmarks``
     came from an unmirrored copy of a selfie-mirrored feed, so returned wrist UV
@@ -231,6 +266,8 @@ def solve_pose_orientation(
             return None
         return (1.0 - u if mirrored_input else u, v)
 
+    landmarks_uv = tuple(_uv(idx, 0.7) for idx in range(LANDMARK_COUNT))
+    pitch, pitch_confidence = _face_pitch(aligned, landmarks_uv, vis, head_yaw)
     return BodyOrientation(
         chest_yaw=chest_yaw,
         pelvis_yaw=pelvis_yaw,
@@ -240,7 +277,9 @@ def solve_pose_orientation(
         left_wrist_uv=_uv(LEFT_WRIST),
         right_wrist_uv=_uv(RIGHT_WRIST),
         held=False,
-        landmarks_uv=tuple(_uv(idx, 0.7) for idx in range(LANDMARK_COUNT)),
+        landmarks_uv=landmarks_uv,
+        head_pitch=pitch,
+        head_pitch_confidence=0.0 if back_facing else pitch_confidence,
     )
 
 
@@ -427,16 +466,17 @@ class BodyOrientationTracker:
         else:
             self._back_facing = abs_yaw > BACK_ENTER_DEG
 
-        solved = BodyOrientation(
+        solved = replace(
+            raw,
             chest_yaw=chest,
             pelvis_yaw=pelvis,
             head_yaw=head,
             back_facing=self._back_facing,
-            confidence=raw.confidence,
-            left_wrist_uv=raw.left_wrist_uv,
-            right_wrist_uv=raw.right_wrist_uv,
-            held=False,
-            landmarks_uv=raw.landmarks_uv,
+            head_pitch_confidence=(
+                0.0
+                if self._back_facing or abs(head) >= PITCH_MAX_YAW_DEG
+                else raw.head_pitch_confidence
+            ),
         )
         self._last = solved
         self._last_at = now
@@ -446,15 +486,12 @@ class BodyOrientationTracker:
         if self._last is None:
             return None
         if now - self._last_at <= HOLD_SECONDS:
-            return BodyOrientation(
-                chest_yaw=self._last.chest_yaw,
-                pelvis_yaw=self._last.pelvis_yaw,
-                head_yaw=self._last.head_yaw,
-                back_facing=self._last.back_facing,
-                confidence=self._last.confidence,
-                left_wrist_uv=self._last.left_wrist_uv,
-                right_wrist_uv=self._last.right_wrist_uv,
+            keep_pitch = now - self._last_at <= PITCH_HOLD_SECONDS
+            return replace(
+                self._last,
                 held=True,
+                landmarks_uv=(),
+                head_pitch_confidence=self._last.head_pitch_confidence if keep_pitch else 0.0,
             )
         self.reset()
         return None

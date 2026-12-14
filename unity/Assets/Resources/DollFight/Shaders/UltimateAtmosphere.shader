@@ -18,14 +18,38 @@ Shader "DollFight/UltimateAtmosphere"
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_local __ DOLLFIGHT_ULTIMATE_FACES
+            #pragma target 4.5 DOLLFIGHT_ULTIMATE_FACES
             #include "UnityCG.cginc"
             float _Age;
             sampler2D _EmberMap;
             sampler2D _ImpactMap;
             struct Attributes { float4 pos : POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; };
             struct Varyings { float4 pos : SV_POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; float3 local : TEXCOORD1; };
+            #if defined(DOLLFIGHT_ULTIMATE_FACES)
+            #include "UltimateFaces.cginc"
+            Varyings vert(float3 rim : POSITION, uint id : SV_VertexID)
+            {
+                // Quad and fan faces share one draw in their original alpha order.
+                UltimateFace f = _UltimateFaces[_UltimateFaceStart + id / 10];
+                uint corner = id % 10;
+                Attributes v;
+                v.color = f.color;
+                if (f.a.w < 0)
+                {
+                    v.pos = float4(f.a.xyz + rim.x * f.b.xyz + rim.y * f.c.xyz, 1);
+                    v.uv = float2(16.5, .5) + .5 * rim.xy;
+                    if (corner != 0) v.color.a = 0;
+                }
+                else
+                {
+                    v.pos = float4(UltimateCorner(f, corner), 1);
+                    v.uv = float2(f.a.w + ((corner == 1 || corner == 2) ? 1 : 0), corner >= 2 ? 1 : 0);
+                }
+            #else
             Varyings vert(Attributes v)
             {
+            #endif
                 Varyings o;
                 o.pos = UnityObjectToClipPos(v.pos);
                 o.color = v.color;

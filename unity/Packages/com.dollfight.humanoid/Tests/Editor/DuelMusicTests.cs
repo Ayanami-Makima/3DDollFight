@@ -22,7 +22,8 @@ namespace DollFight.Tests
                 typeof(DollFightDemo).GetProperty(nameof(demo.SelectionScreen)).SetValue(demo, screen);
                 typeof(DollFightDemo).GetProperty(nameof(demo.EnvironmentReady)).SetValue(demo, true);
                 typeof(DuelSelectionScreen).GetProperty(nameof(screen.IsOpen)).SetValue(screen, selectionOpen);
-                typeof(DuelSelectionScreen).GetField("page", instance).SetValue(screen, page);
+                var field = typeof(DuelSelectionScreen).GetField("page", instance);
+                field.SetValue(screen, System.Enum.ToObject(field.FieldType, page));
                 var soundscape = root.AddComponent<DuelSoundscape>();
                 soundscape.Initialize(demo);
                 var frame = new DuelFrame { roundState = "fighting" };

@@ -80,6 +80,9 @@ namespace DollFight
         public Transform ModelRoot => modelRoot;
         public string LoadedModelFile { get; private set; }
         public Transform[] Bones => bones;
+        // FBX and VRM head bones use different local axes. Remove the measured
+        // bind basis so the portrait lighting follows the actual head turn.
+        internal Vector3 HeadFacing => bones[4].rotation * Quaternion.Inverse(bindWorld[4]) * Vector3.forward;
         public Transform UpperChest => extraBones[0];
         public Transform NeckTwist => extraBones[1];
         public Transform LeftClavicle => extraBones[2];

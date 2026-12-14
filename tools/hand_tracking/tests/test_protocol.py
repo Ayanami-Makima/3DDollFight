@@ -6,6 +6,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -67,6 +68,24 @@ class ProtocolTests(unittest.TestCase):
         self.assertAlmostEqual(message["chestYaw"], 178.4, places=2)
         self.assertAlmostEqual(message["pelvisYaw"], -172.6, places=2)
         self.assertAlmostEqual(message["headYaw"], 180.0, places=2)
+        self.assertNotIn("headPitch", message)
+        self.assertNotIn("headPitchConfidence", message)
+
+    def test_optional_v4_pitch_distinguishes_level_from_missing(self):
+        for pitch in (0.0, -16.24, 9.5):
+            pose = SimpleNamespace(head_pitch=pitch, head_pitch_confidence=0.89)
+            message = json.loads(protocol.encode("session", 8, 1260, [], orientation=pose))
+            self.assertEqual(message["version"], 4)
+            self.assertEqual(message["headPitch"], pitch)
+            self.assertEqual(message["headPitchConfidence"], 0.89)
+
+    def test_invalid_pitch_does_not_drop_yaw(self):
+        for pitch, conf in ((12, 0), (91, 1), (float("nan"), 1), (0, float("inf"))):
+            pose = SimpleNamespace(head_yaw=10, head_pitch=pitch, head_pitch_confidence=conf)
+            message = json.loads(protocol.encode("session", 8, 1260, [], orientation=pose))
+            self.assertNotIn("headPitch", message)
+            self.assertNotIn("headPitchConfidence", message)
+            self.assertEqual(message["headYaw"], 10)
 
     def test_wrist_is_sent_when_it_is_a_position_in_the_room(self):
         # The avatar has nothing else to aim the forearm at once the body

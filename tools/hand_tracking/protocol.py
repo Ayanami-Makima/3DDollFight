@@ -153,4 +153,13 @@ def encode(
             pelvisYaw=_clean_angle(getattr(orientation, "pelvis_yaw", 0.0)),
             headYaw=_clean_angle(getattr(orientation, "head_yaw", 0.0)),
         )
+        # Optional v4 extension. Zero degrees with positive confidence is a
+        # level face, whereas missing fields leave pitch to the depth tracker.
+        pitch = float(getattr(orientation, "head_pitch", 0.0))
+        pitch_confidence = float(getattr(orientation, "head_pitch_confidence", 0.0))
+        if abs(pitch) <= 90.0 and 0.0 < pitch_confidence <= 1.0:
+            message.update(
+                headPitch=round(pitch, 2),
+                headPitchConfidence=round(pitch_confidence, 3),
+            )
     return json.dumps(message, separators=(",", ":")).encode("utf-8")

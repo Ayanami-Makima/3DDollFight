@@ -81,23 +81,23 @@ namespace DollFight
 
         void DrawPunchSpark(int i,float age,Vector3 contact,DuelSkillAnimation.QuakeStrike beat)
         {
-            Vector3 point=Site(7+i,contact)-camera.transform.forward*.095f;
+            Vector3 point=Site(7+i,contact)-viewForward*.095f;
             float strength=beat.Strength;
             float flash=1-Ramp(.015f,.098f,age);
             if(flash>0)
             {
                 float size=(.83f+.54f*Ramp(0,.028f,age))*strength;
-                Vector3 bounce=point-camera.transform.forward*.82f+Vector3.up*.15f;
+                Vector3 bounce=point-viewForward*.82f+Vector3.up*.15f;
                 rim.transform.localPosition=Vector3.Lerp(rim.transform.localPosition,bounce,.36f);
                 rim.intensity+=.32f*flash*strength;
-                Quaternion turn=Quaternion.AngleAxis((i*47+13)%167-80,camera.transform.forward);
-                Vector3 x=turn*camera.transform.right*size*.85f;
-                Vector3 y=turn*camera.transform.up*size*.72f;
+                Quaternion turn=Quaternion.AngleAxis((i*47+13)%167-80,viewForward);
+                Vector3 x=turn*billboardRight*size*.85f;
+                Vector3 y=turn*billboardUp*size*.72f;
                 haze.Quad(point-x-y,point+x-y,point+x+y,point-x+y,Tint(Color.white,flash),10);
                 lightStreaks.Quad(point-x-y,point+x-y,point+x+y,point-x+y,Tint(Amber,flash*.40f),10);
                 Billboard(lightStreaks,point,size*.59f,size*.42f,Tint(Ivory,.92f*flash));
             }
-            Vector3 cameraRight=camera.transform.right, up=camera.transform.up;
+            Vector3 cameraRight=billboardRight, up=billboardUp;
             float sign=beat.Left ? 1 : -1;
             for(int k=0;k<15;k++)
             {
@@ -107,7 +107,7 @@ namespace DollFight
                 float u=age/duration;
                 float angle=(k*2.39996f+i*.73f);
                 Vector3 outwards=(cameraRight*Mathf.Cos(angle)+up*Mathf.Sin(angle)*.84f
-                    +facing*(.53f+seed*.43f)+up*(sign*.25f)+camera.transform.forward*(seed-.51f)*.52f).normalized;
+                    +facing*(.53f+seed*.43f)+up*(sign*.25f)+viewForward*(seed-.51f)*.52f).normalized;
                 float radius=(.075f+(1-(1-u)*(1-u))*(.51f+seed*.56f))*strength;
                 Vector3 end=point+outwards*radius-Vector3.up*(age*age*1.6f);
                 float tail=(.085f+.24f*seed)*(1-u)*strength;
@@ -157,7 +157,7 @@ namespace DollFight
                 float width=(.12f+.34f*u)*(.79f+n*.47f);
                 float alpha=(1-u)*(.63f+.31f*n);
                 Color dust=Color.Lerp(new Color(.32f,.28f,.23f),new Color(.77f,.72f,.65f),.20f+.58f*n);
-                haze.SoftPuff(puff,camera.transform.right*(width*(vertical?.34f:.60f)),camera.transform.up*(width*(vertical?.62f:.29f+.15f*n)),Tint(dust,alpha));
+                haze.SoftPuff(puff,billboardRight*(width*(vertical?.34f:.60f)),billboardUp*(width*(vertical?.62f:.29f+.15f*n)),Tint(dust,alpha));
                 if(i%2!=0 || age>.36f) continue;
                 float height=Mathf.Max(.004f,(1.1f+n*.84f)*age-5.9f*age*age);
                 Vector3 chip=center+dir*(.07f+age*(.40f+n*.84f))+Vector3.up*height;

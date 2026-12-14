@@ -59,7 +59,9 @@ float SoleShadow(float2 receiver, float4 sole, float2 travel, float gap)
 {
     float radius = sole.w + .18 * gap;
     float2 offset = receiver - (sole.xz + travel * gap);
-    return .52 * (1 - smoothstep(.02, .55, gap)) *
+    // Match the per-shoe contact fade in DuelArtDirection.UpdateContactShadows.
+    float strength = saturate(1 - gap / .18);
+    return .46 * strength * strength *
         (1 - smoothstep(0, radius * radius, dot(offset, offset)));
 }
 

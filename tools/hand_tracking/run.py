@@ -40,7 +40,9 @@ from preview import PreviewWindow
 from tracker import HandTracker
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BRIDGE_DIR = REPO_ROOT / "integrations" / "astra-unity-bridge" / "build/bin/Release"
+BRIDGE_DIR = Path(__file__).resolve().parent.parent / "Astra"
+if not BRIDGE_DIR.is_dir():
+    BRIDGE_DIR = REPO_ROOT / "integrations" / "astra-unity-bridge" / "build/bin/Release"
 DEFAULT_BRIDGE = BRIDGE_DIR / "AstraUnityBridge.exe"
 
 # How long a hand has to stay lost before its state is thrown away. The palm's
@@ -529,9 +531,7 @@ def palm_facing(hand: dict) -> str:
     return "palm" if sign * hand3d.PALM_SIDE[hand["side"]] < 0.0 else "back"
 
 
-def split_shared_sides(
-    detected: list[dict], mirrored_back_facing: bool | None = None
-) -> bool:
+def split_shared_sides(detected: list[dict], mirrored_back_facing: bool | None = None) -> bool:
     """Give two hands different sides when MediaPipe called both the same one.
 
     One person has one left hand, but on the 2026-11-11 recording the model
@@ -557,9 +557,7 @@ def split_shared_sides(
     return True
 
 
-def assign_sides(
-    detected: list[dict], body: BodyFeed | None, swapped: bool = False
-) -> bool:
+def assign_sides(detected: list[dict], body: BodyFeed | None, swapped: bool = False) -> bool:
     """Pair two detected hands with the body's two wrists, in place.
 
     Astra's +x is the camera's right and image x grows to the right, so the
@@ -1228,7 +1226,7 @@ def main() -> int:
             )
             print(f"手部坐标逐步写入 {args.trace_hands}")
 
-        if args.preview:
+        if args.preview and os.environ.get("DOLLFIGHT_HIDE_CAMERA_PREVIEW") != "1":
             import cv2
 
             # Two rigs run side by side, so the titles have to differ: OpenCV

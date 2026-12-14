@@ -11,7 +11,7 @@ LEGACY_DUP_CS = ROOT / "tools/pose_prediction/PoseResidualMlp.cs"
 RUNTIME_WEIGHTS = ROOT / "unity/Assets/Resources/DollFight/PosePrediction/pose-mlp.bytes"
 OUTPUT_WEIGHTS = ROOT / "outputs/pose-prediction/pose-mlp.bin"
 SCORE_CSPROJ = ROOT / "tools/pose_prediction/ScoreKalman.csproj"
-EXPECTED_PARAMS = 14 * 32 + 16 * 32 + 32 + 32 * 2
+EXPECTED_PARAMS = 64 * (22 + 24 + 1 + 4) + 24 * 4
 
 
 def test_runtime_manifold_weights_are_bundled_finite_and_in_sync():
@@ -26,6 +26,9 @@ def test_runtime_manifold_weights_are_bundled_finite_and_in_sync():
     weights = np.frombuffer(runtime_bytes, dtype="<f4")
     assert weights.shape == (EXPECTED_PARAMS,)
     assert np.isfinite(weights).all()
+    previous = OUTPUT_WEIGHTS.with_name("pose-mlp-v1.bin").read_bytes()
+    assert len(previous) == 1056 * 4
+    assert np.isfinite(np.frombuffer(previous, dtype="<f4")).all()
 
 
 def test_pose_residual_mlp_uses_single_unity_runtime_source():

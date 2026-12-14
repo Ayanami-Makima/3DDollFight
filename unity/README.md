@@ -1,12 +1,12 @@
 # DollFight Unity
 
-**首次克隆不含 Saint Maurice / Cloud 的扫描和场地预览图。** 场景文件、选角菜单和地下竞技场预览图已提交。先拉取 LFS 并生成动作，可使用地下竞技场；地图到手后按[地图恢复说明](../docs/map-assets.md)放回，目标目录内也有 README。完整教堂扫描只用于勘景，不是普通对战的必需文件。
+五座场地的预览和场景模型随工程提供。Saint Maurice 和 Cloud 可选扫描的恢复步骤见[地图恢复说明](../docs/map-assets.md)。
 
 当前画面加入工业擂台、角色照明与脚下接触阴影、角色头像、双色街机 HUD、分段防守槽、READY/FIGHT 与 KO 演出及重赛操作。普通版和教堂版共用界面；字体、材质、短音效随包离线加载，来源和复验方式见[对战画面说明](../docs/combat-presentation.md)。
 
-默认 P1 为用户提供的 Tripo B9E9 角色，P2 为紫色 CHALLENGER。启动先打开双人选角，确认角色后选择地下竞技场、Saint Maurice 或 Cloud 云台；四个角色通过同一[角色目录与双槽选择接口](../docs/character-roster.md)加载。模型、HUD 名字、头像及结算随选择同步；完整操作与云台准备见[街机选择说明](../docs/arcade-selection.md)。
+默认 P1 为用户提供的 Tripo B9E9 角色，P2 为紫色 CHALLENGER。从封面进入五座场地的选择页，再为双方选角。四个角色通过同一[角色目录与双槽选择接口](../docs/character-roster.md)加载。模型、HUD 名字、头像及结算随选择同步；完整操作与云台准备见[街机选择说明](../docs/arcade-selection.md)。
 
-战斗呈现已加入 [16:9 取景、双血条与命中反馈](../docs/combat-presentation.md)。离线 showcase 以 1.2 倍源速率播放，常规倒计时 55 秒，包含直拳、前踢、侧踹、回旋踢和腾空旋踢五类实际造成伤害的招式；当前导出在显示时间 45.58 秒真实 KO，教堂原生连播含稳定终局实测 **48.06 秒**。血量持续累计，时间到后未 KO 则加时。显示时限与默认速率读取导出的时间轴。V 开关玩家观察窗，Esc 打开设置，M / N 分别开关音效与震屏；设置内保留调试跳转。普通和教堂启动器使用 1440×900 窗口。
+战斗呈现已加入 [16:9 取景、双血条与命中反馈](../docs/combat-presentation.md)。离线 showcase 以 1.2 倍源速率播放，常规倒计时 55 秒，包含直拳、前踢、侧踹、回旋踢和腾空旋踢五类实际造成伤害的招式；当前导出在显示时间 45.58 秒真实 KO，教堂原生连播含稳定终局实测 **48.06 秒**。血量持续累计，时间到后未 KO 则加时。显示时限与默认速率读取导出的时间轴。V 开关玩家观察窗，Esc 打开设置，M / N 分别开关音效与震屏；设置内保留调试跳转。
 
 HUD 根据主镜头投影确定左右角色：普通场地 P1 在左，教堂反向取景时 P2 在左。名字、头像、生命、防守、胜场和接触提示整组对应，玩家观察窗及自身手脚窗口使用同一侧别映射；动作短暂交叉时保持布局稳定。P1 粉红、P2 冰蓝和真实赢家身份始终不变。
 
@@ -19,10 +19,10 @@ HUD 根据主镜头投影确定左右角色：普通场地 P1 在左，教堂反
 1. 安装 `ProjectSettings/ProjectVersion.txt` 指定的 Editor，在 Unity Hub 登录并激活免费 Personal 许可。
 2. 仓库根目录双击 `Start-Unity.cmd`。脚本拉取 LFS、同步 uv 依赖并生成两个人物与同一时钟的单局 KO 回放，然后打开工程。
 3. 首次打开等待 Package Manager 和 C# 编译完成。若没有自动生成场景，选择 **DollFight → Create Duel Demo Scene**，打开 `Assets/Scenes/DollFight.unity` 后按 Play。
-4. 先选双方角色，再确认场地。P1 用 WASD / F，P2 用方向键；Tab 切当前玩家，Enter 确认，也可用鼠标。Esc 返回上页或取消确认。对战中 Space 暂停，R 从头播放，V 开关玩家窗，H 开关自身手脚，**T 返回双方选角**，Esc 打开设置；设置中的排练工具支持慢放和跳转。
-5. 接两台 Astra 时打开 `Assets/AstraUnity/DualCameraGame.unity`。单摄练习用 `Assets/AstraUnity/SingleCameraGame.unity`，P2 作为受击训练靶。选角选场后相机自动启动。[操作与赛制](../使用说明.md)
+4. 先选场地，再分别确认双方角色并点「开始对战」。P1 用 WASD / F，P2 用方向键；Tab 切当前玩家，Enter 确认，也可用鼠标。Esc 返回上页或取消确认。对战中 Space 暂停，R 从头播放，V 开关玩家窗，H 开关自身手脚，**T 返回双方选角**，Esc 打开设置；设置中的排练工具支持慢放和跳转。
+5. 接两台 Astra 时打开 `Assets/AstraUnity/DualCameraGame.unity`。单摄练习用 `Assets/AstraUnity/SingleCameraGame.unity`，P2 作为受击训练靶。确认开始对战后相机自动启动，按画面提示依次完成双臂平举校准。[操作与赛制](../使用说明.md)
 
-拉取 Git LFS 后，双击 `Play-DollFight-Unity.cmd` 打开游戏标题页。更新代码或资产后，在编辑器菜单 **DollFight → Build Windows Demo** 重新构建。两种启动器共用 `outputs/arcade-select/DollFight.exe`，使用 Direct3D 12。教堂启动器会在选场时默认高亮余烬钟楼。五座场地和回放复验入口见[项目交接](../docs/handoff.md)。
+根目录启动器优先加载 `Game/`，找不到该目录中的游戏时使用 `outputs/arcade-select/`。本地融合版用 `Game/` 保存新构建，保留原有输出。从源码重建时，在根目录创建 `Game/`，用 Unity 的 **DollFight → Build Windows Demo** 构建，再执行 `./tools/launcher/Build-Launcher.ps1`。 默认使用 Direct3D 11 和无边框全屏。可选的高斯扫描需要 Direct3D 12，可用 `DollFight.exe -force-d3d12` 启动。 选场、绑定和换机验证见[操作指南](../docs/arcade-selection.md)。
 
 Saint Maurice 教堂使用独立的 `SaintMauriceDuel.unity` / `SaintMauricePreview.unity`。已有转换文件时直接按[地图恢复说明](../docs/map-assets.md)放回，再用 `Start-Unity.cmd` 打开工程并选择教堂，或打开现有场景；不需要重新 Create 场景。`Start-SaintMaurice.cmd` 会先运行准备脚本，需要原始 SOG；`Play-SaintMaurice.cmd` 需要另行构建的本机程序。[教堂场景说明](../docs/saint-maurice-scene.md) 记录开源插件、SOG 转换、Direct3D 12 要求和素材来源。
 

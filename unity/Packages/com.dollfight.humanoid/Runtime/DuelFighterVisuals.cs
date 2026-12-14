@@ -26,6 +26,9 @@ namespace DollFight
         static bool IsFace(string name) => name.IndexOf("face",StringComparison.OrdinalIgnoreCase)>=0 ||
             name.IndexOf("skin",StringComparison.OrdinalIgnoreCase)>=0 || name.IndexOf("head",StringComparison.OrdinalIgnoreCase)>=0;
         static bool IsHair(string name) => name.IndexOf("hair",StringComparison.OrdinalIgnoreCase)>=0;
+        static bool IsIris(string name) => name.IndexOf("iris", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            name.IndexOf("pupil", StringComparison.OrdinalIgnoreCase) >= 0 ||
+            name.IndexOf("eye_high", StringComparison.OrdinalIgnoreCase) >= 0;
 
         static void SetFaceDefaults(Material material)
         {
@@ -33,12 +36,7 @@ namespace DollFight
             material.SetFloat("_FaceNormalBlend",.38f);
         }
 
-        internal static Vector3 FaceDirection(HumanoidReplay actor)
-        {
-            var bones=actor.Bones;
-            Vector3 right=bones[8].position-bones[5].position;
-            return Vector3.Cross(right,Vector3.up).normalized;
-        }
+        internal static Vector3 FaceDirection(HumanoidReplay actor) => actor.HeadFacing;
 
         internal static void ApplyLitSurfaces(HumanoidReplay actor, List<Material> runtimeMaterials)
         {
@@ -94,16 +92,39 @@ namespace DollFight
                     if (material.HasProperty("_M_CullMode")) clone.SetFloat("_Cull",material.GetFloat("_M_CullMode"));
                     else if (material.HasProperty("_CullMode")) clone.SetFloat("_Cull",material.GetFloat("_CullMode"));
                     else if (material.HasProperty("_Cull")) clone.SetFloat("_Cull",material.GetFloat("_Cull"));
-                    if (IsFace(name))
+                    bool atlas = name == "TripoB9E9" || name == "TeamCharacter";
+                    var regions = atlas ? Resources.Load<Texture2D>("DollFight/Characters/" + name + "Regions") : null;
+                    if (regions != null)
+                    {
+                        clone.SetTexture("_RegionMap", regions);
+                        clone.SetFloat("_HasRegions", 1);
+                        clone.SetFloat("_FaceNormalBlend", .38f);
+                        clone.SetFloat("_HairSpec", .58f);
+                        clone.SetFloat("_EyeGlint", 1);
+                        clone.SetFloat("_CavityStrength", .28f);
+                        // Representative sRGB from each light leg panel. Alpha controls
+                        // how much baked texture variation is removed before lighting.
+                        clone.SetColor("_StockingTint", name == "TripoB9E9"
+                            ? new Color32(239, 213, 201, 128) : new Color32(231, 207, 204, 168));
+                    }
+                    else if (IsFace(name))
                     {
                         SetFaceDefaults(clone);
                         clone.SetFloat("_CavityStrength", .05f);
+                        // This VRM packs the stockings and skin into a single cutout atlas.
+                        // Match both identifiers so other VRoid bodies keep their authored shading.
+                        if (actor.LoadedModelFile == "Darkness_Shibu.vrm" && name == "F00_002_02_Body_00_SKIN")
+                            clone.SetColor("_StockingTint", new Color32(53, 33, 26, 236));
                     }
                     else
                     {
                         clone.SetFloat("_CavityStrength", .28f);
                     }
                     if (IsHair(name)) clone.SetFloat("_HairSpec", .58f);
+                    if (IsIris(name)) clone.SetFloat("_EyeGlint", 1);
+                    // A separate back-face shell would fill thin, double-sided VRM cards.
+                    if (cutout || IsIris(name) || clone.GetFloat("_Cull") == 0)
+                        clone.SetShaderPassEnabled("Always", false);
                     clone.SetFloat("_Glossiness", gloss);
                     clone.SetFloat("_Metallic", metal);
                     if (normal != null && clone.HasProperty("_BumpMap"))
@@ -165,13 +186,15 @@ namespace DollFight
                     block.SetFloat(HitFlashId,0);
                     block.SetColor(HitColorId,hitColor);
                     bool face=IsFace(material.name);
+                    bool atlas=material.GetFloat("_HasRegions") > .5f;
                     if(face)
                     {
                         block.SetFloat("_RampSoftness",.24f); block.SetFloat("_ShadowWeight",.30f);
-                        block.SetFloat("_FaceNormalBlend",.38f); block.SetVector("_FaceForward",FaceDirection(actor));
+                        block.SetFloat("_FaceNormalBlend",.38f);
                     }
+                    if (face || atlas) block.SetVector("_FaceForward",FaceDirection(actor));
                     renderer.SetPropertyBlock(block,i);
-                    targets.Add(renderer); slots.Add(i); faces.Add(face); blocks.Add(block);
+                    targets.Add(renderer); slots.Add(i); faces.Add(face || atlas); blocks.Add(block);
                 }
             }
             if (feedback != null) { feedback.Impacted += OnImpact; feedback.Cleared += OnCleared; }
@@ -180,7 +203,7 @@ namespace DollFight
         void OnImpact(DuelImpact impact)
         {
             var contact = impact.contact;
-            if (contact == null || impact.kind == DuelImpactKind.Dodge) return;
+            if (contact == null || impact.LightHit || impact.kind == DuelImpactKind.Dodge) return;
             if (feedback != null && feedback.intensity <= 0) return;
             if (contact.attacker == player && contact.comboCount >= 2 && impact.kind == DuelImpactKind.Hit)
                 comboFlare = Mathf.Max(comboFlare, .42f);
@@ -220,7 +243,7 @@ namespace DollFight
                 if(targets[i]==null || (!changed && !faces[i])) continue;
                 if(faces[i]) blocks[i].SetVector("_FaceForward",facing);
                 blocks[i].SetFloat(HitFlashId,value);
-                blocks[i].SetFloat(AuraPulseId, faces[i] ? auraStrength * .45f : auraStrength);
+                blocks[i].SetFloat(AuraPulseId, auraStrength);
                 if(value>0)
                 {
                     blocks[i].SetVector(HitPointId,hitPoint);
