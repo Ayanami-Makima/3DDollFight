@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DOLL FIGHT ｜ 基于 RGB-D 视觉的双人体感格斗游戏</title>
+  <meta name="description" content="Doll Fight 是一个 3D 视觉课程项目。两台 RGB-D 摄像头分别追踪两名玩家的身体与手指，实时驱动 Unity 中的角色。观看宣传片、技能演示、完整对战和现场实录。">
+  <meta name="theme-color" content="#ffffff">
+  <meta property="og:title" content="DOLL FIGHT · 双人体感格斗">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://ayanami-makima.github.io/3DDollFight/">
+  <meta property="og:image" content="https://ayanami-makima.github.io/3DDollFight/images/key-art.webp">
+  <link rel="icon" type="image/png" href="images/crane.png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="preload" href="images/key-art.webp" as="image">
+  <script src="showcase.js" defer></script>
+</head>
+<body id="top">
+  <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-code" viewBox="0 0 24 24">
+      <path fill="currentColor" stroke="none" d="M12 .8a11.5 11.5 0 0 0-3.64 22.41c.57.11.78-.25.78-.55v-2.15c-3.19.69-3.86-1.35-3.86-1.35-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.69 1.25 3.34.96.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.19-1.49 3.16-1.18 3.16-1.18.63 1.59.23 2.76.12 3.05a4.45 4.45 0 0 1 1.18 3.08c0 4.41-2.69 5.38-5.25 5.66.42.36.78 1.06.78 2.14v3.16c0 .31.21.67.79.55A11.5 11.5 0 0 0 12 .8Z"/>
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.9c0-1.5 1.5-2.35 2.82-1.56l12 7.1a1.8 1.8 0 0 1 0 3.12l-12 7.1A1.8 1.8 0 0 1 6 19.1Z"/></symbol>
+    <symbol id="i-pad" viewBox="0 0 24 24"><path d="M7.3 5.5h9.4c3.1 0 4.2 2.9 4.9 7.1.6 3.7.4 5.9-1.7 5.9-2.2 0-3.1-3.1-5-3.1H9.1c-1.9 0-2.8 3.1-5 3.1-2.1 0-2.3-2.2-1.7-5.9.7-4.2 1.8-7.1 4.9-7.1Z"/><path d="M5.5 10.6h4m-2-2v4m8-1h.1m2.2-2.4h.1"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path fill="currentColor" stroke="none" d="m10 8.3 6 3.7-6 3.7z"/></symbol>
+    <symbol id="i-language" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M2.5 12h19"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="i-zoom" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+    <symbol id="i-cam" viewBox="0 0 32 32"><rect x="2" y="7" width="28" height="13" rx="4"/><circle cx="10" cy="13.5" r="3"/><circle cx="22" cy="13.5" r="3"/><path d="M16 20v5m-6 0h12"/></symbol>
+    <symbol id="i-pose" viewBox="0 0 32 32"><circle cx="16" cy="5" r="3"/><path d="m5 9 11 4 11-4M16 13v6m-8 8 8-8 8 8"/><circle cx="4" cy="9" r="1.8"/><circle cx="28" cy="9" r="1.8"/><circle cx="8" cy="27" r="1.8"/><circle cx="24" cy="27" r="1.8"/></symbol>
+    <symbol id="i-send" viewBox="0 0 32 32"><path d="M3 10h25l-6-6m7 18H4l6 6"/><circle cx="5" cy="10" r="2.5" fill="currentColor"/><circle cx="27" cy="22" r="2.5" fill="currentColor"/></symbol>
+    <symbol id="i-unity" viewBox="0 0 32 32"><path d="m16 2.5 12 7v13l-12 7-12-7v-13zm0 14 12-7m-12 7-12-7m12 7v13"/></symbol>
+  </svg>
+
+  <a class="skip" href="#main" data-en="Skip to content">跳到正文</a>
+  <header class="masthead">
+    <div class="bar">
+      <a class="brand" href="#top"><img src="images/crane.png" alt="" width="36" height="36">DOLL FIGHT</a>
+      <nav id="nav" aria-label="主导航" data-label="Navigation">
+        <a href="#overview" aria-current="location" data-en="Overview">项目概览</a>
+        <a href="#system" data-en="System">系统架构</a>
+        <a href="#skills" data-en="Moves">技能展示</a>
+        <a href="#matches" data-en="Matches">完整对战</a>
+        <a href="#live" data-en="Live Demo">现场实录</a>
+      </nav>
+      <div class="utilities">
+        <button id="language" class="language" type="button" aria-label="Switch to English">
+          <svg class="icon" aria-hidden="true"><use href="#i-language"/></svg><span>EN</span>
+        </button>
+        <button type="button" class="menu" aria-controls="nav" aria-label="菜单" data-label="Menu" aria-expanded="false">
+          <svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero shell" id="overview" aria-labelledby="project">
+      <h1 id="project">
+        <img class="wordmark" src="images/wordmark.webp" width="820" height="534" alt="DOLL FIGHT">
+        <span data-en="A Two-Player Motion-Controlled Fighting Game with RGB-D Cameras">基于 RGB-D 视觉的双人体感格斗游戏</span>
+      </h1>
+      <p class="byline"><span data-en="3D Computer Vision Course Project">3D 视觉课程项目</span><i aria-hidden="true"></i>2026</p>
+      <div class="actions">
+        <a href="https://github.com/Ayanami-Makima/3DDollFight" target="_blank" rel="noopener noreferrer">
+          <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg><span data-en="Code">项目代码</span>
+        </a>
+        <a href="#skills">
+          <svg class="icon" aria-hidden="true"><use href="#i-pad"/></svg><span data-en="Moves">技能展示</span>
+        </a>
+        <a href="#matches">
+          <svg class="icon" aria-hidden="true"><use href="#i-film"/></svg><span data-en="Matches">完整对战</span>
+        </a>
+      </div>
+      <a class="trailer" id="trailer" href="videos/trailer.mp4" aria-label="播放游戏宣传片，50 秒" data-label="Play the 50-second trailer">
+        <img src="images/key-art.webp" width="1672" height="942" alt="" fetchpriority="high">
+        <span class="trailer-overlay">
+          <span class="play"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg></span>
+          <span class="trailer-title"><span data-en="Official Trailer">游戏宣传片</span><b aria-hidden="true">·</b><span>00:50</span></span>
+        </span>
+      </a>
+    </section>
+
+    <section class="abstract shell" aria-labelledby="intro-title">
+      <h2 id="intro-title" data-en="Abstract">项目简介</h2>
+      <div class="summary">
+        <p data-en="In Doll Fight, two players control their fighters by moving in front of separate RGB-D cameras. Raise a palm to deflect a projectile, lift both arms to close the distance, or strike a W pose to launch a character’s signature move. No handheld controllers or wearable sensors are needed.">在 Doll Fight 里，两名玩家各自站在一台 RGB-D 摄像头前，就能用身体控制角色对战。张开手掌可以反弹飞来的冰晶，双手举过头顶可以瞬移到对手面前，双臂摆成 W 形就能发动角色专属大招。整个过程无需手柄或穿戴式传感器。</p>
+        <p data-en="The system combines 19 body joints from the Astra depth camera with 21 landmarks per hand from MediaPipe. Unity maps these movements to four playable characters across five arenas. The match recordings show both camera feeds alongside the action so you can compare each gesture with the in-game response.">系统将 Astra 深度相机追踪的 19 个人体关节与 MediaPipe 识别的每只手 21 个关键点结合起来，在 Unity 中驱动四名角色，支持五个对战场地。完整对局在画面下方保留了两路真人视角，可以逐招对照玩家动作和角色反应。</p>
+      </div>
+    </section>
+
+    <section class="section tint" id="system" aria-labelledby="system-title">
+      <div class="shell">
+        <h2 id="system-title" data-en="System Architecture">系统架构</h2>
+        <p class="lead" data-en="Each player has a separate tracking pipeline. Body and hand data meet at the wrist.">两路摄像头独立追踪，身体与手部数据在腕关节处对齐。</p>
+        <ol class="pipeline">
+          <li><svg class="icon" aria-hidden="true"><use href="#i-cam"/></svg><strong data-en="RGB-D Capture">双路采集</strong><small>Orbbec Astra × 2</small></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-pose"/></svg><strong data-en="Pose &amp; Hands">骨架与手势识别</strong><small>Astra SDK + MediaPipe</small></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg><strong data-en="Data Transfer">分路传输</strong><small>UDP · P1 / P2</small></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-unity"/></svg><strong data-en="Avatar Control">角色驱动</strong><small>Unity Humanoid</small></li>
+        </ol>
+        <div id="tracking-grid" class="grid grid-3"></div>
+        <details class="method">
+          <summary><span data-en="Tracking fast motion and occluded joints">快速动作与关节遮挡的处理</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></summary>
+          <dl>
+            <dt data-en="Wrist motion">手腕跟踪</dt>
+            <dd data-en="When the hand is still, stronger smoothing reduces jitter. As the player moves faster, the filter gives more weight to the latest measurements so the avatar can follow a quick swing.">手腕静止时，系统对连续几帧的位置做平滑处理，减小抖动。挥手速度变快时，系统提高最新一帧的权重，让角色及时跟上玩家的动作。</dd>
+            <dt data-en="Elbow occlusion">肘部补全</dt>
+            <dd data-en="Reaching toward the lens can hide the elbow. Unity estimates the missing joint from the shoulder, wrist and the lengths of both arm segments, using the previous bend direction to resolve ambiguity.">向镜头伸手时，手腕和前臂容易遮住肘部。Unity 根据肩、腕的位置和上下臂长度推算肘部位置，沿用上一次可见的弯曲方向，避免手肘突然翻到另一侧。</dd>
+            <dt data-en="Palm orientation">掌面朝向</dt>
+            <dd data-en="Curled fingers hide the palm. Once a fist is detected, the system holds the last reliable palm orientation until the hand opens again.">握拳时，弯曲的手指会遮住掌心。系统通过手指弯曲程度识别握拳，暂时保留最近一次可靠的掌面朝向，直到手掌重新张开。</dd>
+          </dl>
+        </details>
+      </div>
+    </section>
+
+    <section class="section shell" id="skills" aria-labelledby="skills-title">
+      <h2 id="skills-title" data-en="Move Showcase">技能展示</h2>
+      <p class="lead" data-en="Lift both forearms beside your head and hold a W pose for half a second. Each fighter has a different ultimate.">两肘向外打开，双手举到耳侧，保持 W 形半秒，触发角色专属大招。</p>
+      <div id="ultimate-grid" class="grid grid-2"></div>
+      <h3 class="subhead" data-en="Gesture Controls">体感招式</h3>
+      <div id="move-grid" class="grid grid-4"></div>
+    </section>
+
+    <section class="section tint" id="matches" aria-labelledby="matches-title">
+      <div class="shell">
+        <h2 id="matches-title" data-en="Full Matches">完整对战</h2>
+        <p class="lead" data-en="Two matches at Night Quay, from character selection to the final score. The lower corners show the two players.">两组角色在雾港夜擂交手。从选角到结算，左下角和右下角分别显示两位玩家的实时动作。</p>
+        <div id="match-grid" class="grid grid-2"></div>
+        <h3 class="subhead" data-en="Arenas">对战场地</h3>
+        <div id="stage-grid" class="grid grid-5"></div>
+      </div>
+    </section>
+
+    <section class="section shell" id="live" aria-labelledby="live-title">
+      <h2 id="live-title" data-en="Live Demonstrations">现场实录</h2>
+      <p class="lead" data-en="Watch both players and the shared screen from the room where we tested the game.">从场外视角看两位玩家如何配合屏幕上的角色完成格挡、连击与大招。</p>
+      <div id="live-grid" class="grid grid-2"></div>
+      <h3 class="subhead" data-en="Behind the Scenes">现场照片</h3>
+      <div id="photo-grid" class="photo-strip"></div>
+    </section>
+    <noscript><p class="shell">请开启 JavaScript 以浏览全部演示。<a href="videos/trailer.mp4">播放宣传片</a></p></noscript>
+  </main>
+
+  <footer>
+    <div class="shell">
+      <a href="#top" class="brand"><img src="images/crane.png" width="32" height="32" loading="lazy" alt="">DOLL FIGHT</a>
+      <p><span data-en="3D Computer Vision Course Project · 2026">3D 视觉课程项目 · 2026</span></p>
+      <div class="foot-links">
+        <a href="https://github.com/PoesisQ/3DDollFight" target="_blank" rel="noopener noreferrer" data-en="Team repository">团队仓库</a>
+        <button id="credits-button" type="button" data-en="Credits">素材致谢</button>
+        <a href="https://haoyu-gu.github.io/VTuberLink/" target="_blank" rel="noopener noreferrer" data-en="Page inspiration · VTuberLink">页面参考 · VTuberLink</a>
+      </div>
+    </div>
+  </footer>
+  <a href="#top" class="to-top" aria-label="返回顶部" data-label="Back to top" hidden>
+    <svg class="icon" aria-hidden="true"><use href="#i-up"/></svg>
+  </a>
+
+  <dialog id="viewer" aria-labelledby="viewer-title">
+    <div class="viewer-head">
+      <span id="position"></span>
+      <button class="close" type="button" autofocus aria-label="关闭" data-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div id="media"></div>
+    <div class="viewer-foot">
+      <div aria-live="polite">
+        <h3 id="viewer-title"></h3>
+        <p id="viewer-caption"></p>
+      </div>
+      <div class="pager">
+        <button id="prev" type="button" aria-label="上一个" data-label="Previous"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+        <button id="next" type="button" aria-label="下一个" data-label="Next"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="credits" aria-labelledby="credits-title">
+    <button class="close" type="button" autofocus aria-label="关闭" data-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    <h3 id="credits-title" data-en="Credits">素材致谢</h3>
+    <p data-en="The trailer, recordings, photographs and artwork come from the Doll Fight project. Darkness Shibu and Sendagaya Shino are VRoid characters by pixiv.">宣传片、对局录像、现场影像与界面美术来自 Doll Fight 项目。暗黑·志武和千驮谷志乃使用 pixiv 的 VRoid 角色模型。</p>
+    <p data-en="Music and announcer samples credited by the project under CC BY 3.0. Some loops, timing and levels have been adjusted.">项目标注为 CC BY 3.0 的音乐及播报素材如下，部分片段调整了循环、时长与响度。</p>
+    <ul>
+      <li><a href="https://opengameart.org/content/samurai-nights">Samurai Nights</a> · Maik Hoffmann</li>
+      <li><a href="https://freesound.org/people/jobro/sounds/112248/">Taiko drums</a> · jobro</li>
+      <li><a href="https://opengameart.org/content/battle-music-the-battle-of-atheria">The Battle of Atheria</a> · HitCtrl</li>
+      <li><a href="https://freesound.org/people/shawshank73/sounds/119172/">fight_game.wav</a> · shawshank73</li>
+    </ul>
+    <p><a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · <a href="https://kenney.nl/assets/impact-sounds">Kenney Impact Sounds</a> · <a href="fonts/BarlowCondensed-OFL.txt">Barlow Condensed</a></p>
+  </dialog>
+</body>
+</html>
