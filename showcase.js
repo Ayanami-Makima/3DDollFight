@@ -67,7 +67,10 @@ const groups = {
 };
 
 const poster = item => 'images/' + (item.image || item.id) + '.webp';
-const url = item => item.time ? 'videos/' + item.id + '.mp4' : poster(item);
+const url = item => {
+  if (item.id === 'trailer') return $('#trailer').getAttribute('href');
+  return item.time ? 'videos/' + item.id + '.mp4' : poster(item);
+};
 const tag = index => (english ? 'Ultimate ' : '大招 ') + number(index + 1);
 function mediaCard(group, item, index) {
   const title = local(item.title);
