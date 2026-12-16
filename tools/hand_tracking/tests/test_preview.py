@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from preview import PreviewWindow  # noqa: E402
+from preview import GamePreview, PreviewWindow  # noqa: E402
 
 
 class FakeCv2:
@@ -97,6 +97,51 @@ class PreviewWindowTests(unittest.TestCase):
         window.close()
         self.assertTrue(window.closed)
         self.assertFalse(window._thread.is_alive())
+
+
+@unittest.skipUnless(sys.platform == "win32", "uses Win32 named shared memory")
+class GamePreviewTests(unittest.TestCase):
+    def test_two_slots_request_independent_latest_frames(self):
+        import mmap
+        import struct
+        import uuid
+
+        try:
+            import cv2
+            import numpy as np
+        except ImportError:
+            self.skipTest("requires the hand tracker environment")
+        import overlay
+
+        channels = []
+        for slot in (1, 2):
+            name = rf"Local\DollFightTest_{uuid.uuid4().hex}_P{slot}"
+            producer = GamePreview(cv2, name)
+            self.addCleanup(producer.close)
+            view = mmap.mmap(-1, 16 + 640 * 480 * 3, tagname=name)
+            self.addCleanup(view.close)
+            channels.append((producer, view))
+        (first, a), (second, b) = channels
+        self.assertFalse(first.requested())
+        a[4] = 1
+        self.assertTrue(first.requested())
+        self.assertFalse(first.requested())
+        self.assertFalse(second.requested())
+        image = np.zeros((480, 640, 3), dtype=np.uint8)
+        image[-1, 0] = (20, 40, 70)
+        overlay.draw(first, image, {0: (200, 50), 1: (200, 100)})
+        first.show(image, True)
+        self.assertEqual(a[16:19], bytes([70, 40, 20]))
+        self.assertEqual(a[8], 1)
+        self.assertEqual(struct.unpack_from("<I", a)[0], 2)
+        self.assertEqual(b[:16], bytes(16))
+        self.assertTrue(any(a[16 + 380 * 640 * 3 :]))
+        second.show(np.full((240, 320, 3), 91, np.uint8), False)
+        self.assertEqual(b[16:19], bytes([91] * 3))
+        self.assertEqual(b[8], 0)
+        first.show(image, False)
+        self.assertEqual(struct.unpack_from("<I", a)[0], 4)
+        self.assertEqual(a[8], 0)
 
 
 if __name__ == "__main__":

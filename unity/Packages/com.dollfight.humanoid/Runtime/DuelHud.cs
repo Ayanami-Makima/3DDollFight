@@ -307,7 +307,7 @@ namespace DollFight
             }
 
             GUI.enabled = enabled;
-            if (settingsFade > 0) Settings(demo);
+            if (settingsFade > 0) Settings(demo, arena);
         }
 
         void ArenaHud(DollFightDemo demo, float viewH)
@@ -879,18 +879,18 @@ namespace DollFight
             DuelUiArt.Rotated(FoyerArt.Center(720,viewH*.5f,33,33),Texture2D.whiteTexture,Ink,45);
         }
 
-        void Settings(DollFightDemo demo)
+        void Settings(DollFightDemo demo, Rect arena)
         {
             Matrix4x4 old = GUI.matrix; Color oldColor = GUI.color; bool enabled = GUI.enabled;
             float width = 456, height = demo.LiveMode ? 752 : debugOpen ? 912 : 600;
-            float available = Screen.height - 36;
-            float scale = Mathf.Min(1, (Screen.width - 32) / width, available / height);
+            float available = arena.height - 36;
+            float scale = Mathf.Min(1, (arena.width - 32) / width, available / height);
             GUI.color = oldColor * new Color(1, 1, 1, settingsFade);
-            Fill(new Rect(0, 0, Screen.width, Screen.height), Alpha(Ink, .40f));
+            Fill(arena, Alpha(Ink, .40f));
 
             float slide = (1 - settingsFade) * 28;
-            GUI.matrix = Matrix4x4.TRS(new Vector3(Screen.width - (width + 20 - slide) * scale,
-                Screen.height - (height + 18) * scale, 0), Quaternion.identity, new Vector3(scale, scale, 1));
+            GUI.matrix = Matrix4x4.TRS(new Vector3(arena.xMax - (width + 20 - slide) * scale,
+                arena.yMax - (height + 18) * scale, 0), Quaternion.identity, new Vector3(scale, scale, 1));
             GUI.enabled = enabled && SettingsOpen;
 
             Fill(new Rect(0,0,width,height),Alpha(Ink,.97f));

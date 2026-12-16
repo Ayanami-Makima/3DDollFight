@@ -27,7 +27,8 @@ namespace DollFight
         readonly string[] names = new string[2];
         string stage;
         Phase phase;
-        float age, hold, acceptedAt = -1, seconds;
+        float age, acceptedAt = -1, seconds;
+        readonly bool[] detected = new bool[2];
         FoyerArt art;
         Camera main, isolate;
         RenderTexture fighter;
@@ -35,8 +36,6 @@ namespace DollFight
         Quaternion homeRot, startRot, focusRot;
         float homeFov, startFov, focusFov;
         bool closing;
-        readonly int[] versions = new int[2];
-        readonly bool[] enrolled = new bool[2];
         readonly bool[] insets = new bool[4];
         Transform mannequin;
         readonly Transform[] guideBones = new Transform[11];
@@ -131,7 +130,7 @@ namespace DollFight
         {
             start = main.transform.position; startRot = main.transform.rotation; startFov = main.fieldOfView;
             focus = end; focusRot = rotation; focusFov = fov;
-            phase = next; age = hold = 0; acceptedAt = -1;
+            phase = next; age = 0; acceptedAt = -1;
         }
 
         void Portrait(int p)
@@ -140,7 +139,6 @@ namespace DollFight
             isolate.cullingMask=1<<DemonstrationLayer;
             isolate.backgroundColor=Color.clear;
             player = p;
-            enrolled[p] = false;
             var bones = owner.Actors[p].Bones;
             float floor = Mathf.Min(bones[13].position.y,bones[17].position.y);
             float height = Mathf.Max(.85f,bones[4].position.y - floor);
@@ -180,11 +178,13 @@ namespace DollFight
                         return;
                     }
                     owner.SetIntroLocked(true);
+                    ObservePlayers();
                     if (age > .68f) Prepare();
                     return;
                 }
                 if (owner == null || main == null) { Finish(false); return; }
                 if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1)) { Finish(true); return; }
+                if (phase != Phase.Return) ObservePlayers();
                 if (phase == Phase.Venue)
                 {
                     RenderVenue();
@@ -194,24 +194,19 @@ namespace DollFight
                 {
                     Fly(.49f);
                     if (age >= .47f) RenderFigure();
-                    if (age < LiftAt+.82f) return;
                     bool live = owner.LiveMode;
+                    if (age < LiftAt + (live ? 0f : 1.28f)) return;
                     if (acceptedAt < 0)
                     {
-                        hold = !live || owner.ArmsExtended(player) ? hold + dt : 0;
-                        if (hold >= .46f)
-                        {
-                            acceptedAt = age;
-                            enrolled[player] = true;
-                            versions[player] = owner.BindingVersion(player);
-                            owner.Soundscape?.UiConfirm();
-                            Debug.Log("DOLLFIGHT_ENTRANCE ready=" + (player+1) + " live=" + live);
-                        }
+                        if (live && !detected[player]) return;
+                        acceptedAt = age;
+                        owner.Soundscape?.UiConfirm();
+                        Debug.Log("DOLLFIGHT_ENTRANCE ready=" + (player+1) + " live=" + live);
                     }
                     else if (age-acceptedAt > .62f)
                     {
-                        int missing = Missing();
-                        if (missing >= 0) Portrait(missing);
+                        // Readiness lasts for this entrance. The round controller handles tracking loss.
+                        if (player == 0 && !owner.LiveSingleCamera) Portrait(1);
                         else
                         {
                             ClearDemonstration();
@@ -224,21 +219,18 @@ namespace DollFight
                     Fly(.77f);
                     if (age >= .35f) main.cullingMask = savedMask;
                     if (age >= ReturnDuration && ReplayCountdown(owner) <= 0)
-                    {
-                        int missing = Missing();
-                        if (missing < 0) Finish(false);
-                        else { main.cullingMask &= ~(BothFighters | (1 << DemonstrationLayer) | (1 << SurfaceAssembly.FlightLayer)); Portrait(missing); }
-                    }
+                        Finish(false);
                 }
             }
             catch (Exception e) { Debug.LogException(e); Finish(true); }
         }
 
-        int Missing()
+        // Both cameras count throughout this entrance, even during the other portrait.
+        void ObservePlayers()
         {
-            for (int i=0;i<(owner.LiveSingleCamera ? 1 : 2);i++)
-                if (!enrolled[i] || (owner.LiveMode && (!owner.LivePlayerTracked(i) || versions[i] != owner.BindingVersion(i)))) return i;
-            return -1;
+            if (!owner.LiveMode) return;
+            for (int i = 0; i < (owner.LiveSingleCamera ? 1 : 2); i++)
+                if (!detected[i] && owner.BodyAndHandVisible(i)) detected[i] = true;
         }
 
         // A held sensor pose can arrive late, or not at all. Copy only transforms and
@@ -319,10 +311,13 @@ namespace DollFight
             isolate.transform.SetPositionAndRotation(main.transform.position,main.transform.rotation);
             isolate.fieldOfView = 2*Mathf.Atan(Mathf.Tan(main.fieldOfView*.5f*Mathf.Deg2Rad)*1080/FoyerArt.Canvas.height)*Mathf.Rad2Deg;
             var axis = Vector3.ProjectOnPlane(b[8].position-b[5].position,Vector3.up).normalized;
-            float angle = Mathf.Lerp(-67,0,Ease((age-LiftAt)/.82f)) * Mathf.Deg2Rad;
+            float lift = Ease((age-LiftAt)/.82f);
             for (int i=0;i<4;i++)
             {
                 int j = ArmBones[i];
+                // Show one hand beside the shoulder for live players.
+                float target = owner.LiveMode ? (j == 9 ? 78f : j == 8 ? -40f : -67f) : 0f;
+                float angle = Mathf.Lerp(-67,target,lift) * Mathf.Deg2Rad;
                 var arm = axis * ((i < 2 ? -1 : 1) * Mathf.Cos(angle)) + Vector3.up*Mathf.Sin(angle);
                 b[j].rotation = Quaternion.FromToRotation(b[j+1].position-b[j].position,arm) * b[j].rotation;
             }
@@ -383,8 +378,7 @@ namespace DollFight
         void Guide()
         {
             float alpha=Ease((age-1.42f)/.55f)*(acceptedAt<0 ? 1:1-Ease((age-acceptedAt-.34f)/.26f));
-            float amount=Mathf.Clamp01(hold/.46f);
-            bool ready=acceptedAt>=0;
+            bool ready=detected[player];
             Color tint=ready?Amber:Side(player);
             var state=GUI.color;
             GUI.color=Alpha(Color.white,alpha);
@@ -401,9 +395,8 @@ namespace DollFight
             art.Label(Center(x-inset,y,920,131),name,size,Ivory,battle:true);
             if (owner.LiveMode)
             {
-                art.Label(Center(x,y+122,620,84),ready ? "已就绪" : "双臂平举",41,ready ? tint:Ivory,bold:true);
-                // Two short folds extend like the demonstrating fighter's arms.
-                float spread=Out(amount);
+                art.Label(Center(x,y+122,620,84),ready ? "已就绪" : "请准备",41,ready ? tint:Ivory,bold:true);
+                float spread=ready ? 1f : 0f;
                 for(int d=-1;d<=1;d+=2)
                 {
                     float length=18+spread*136;
@@ -412,9 +405,9 @@ namespace DollFight
                     Stroke(from,tip,5,tint);
                     DuelUiArt.Rotated(Center(tip.x+d*6,tip.y,22,10),DuelUiArt.Diamond,tint,-12*d*(1-spread));
                 }
-                if(!ready && age>5)
+                if(!ready && age>LiftAt)
                 {
-                    string prompt=owner.LivePlayerTracked(player) ? "面向镜头，手腕和双肩保持同高" : "请让全身进入画面";
+                    string prompt=owner.LivePlayerTracked(player) ? "左手或右手均可，无需平举双臂" : "请让上半身和手掌一起入镜";
                     art.Label(Center(x,y+271,740,52),prompt,28,Ivory);
                     art.Label(Center(x,y+333,690,46),"F1  查看摄像头    ·    Esc  返回",21,Ash);
                 }

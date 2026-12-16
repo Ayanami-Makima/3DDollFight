@@ -36,7 +36,7 @@ import protocol
 import skeleton
 from bodyfeed import BodyFeed
 from feed import ColorFeed, ColorFeedError, UvcFeed, astra_uvc_indices, directshow_names
-from preview import PreviewWindow
+from preview import GamePreview, PreviewWindow
 from tracker import HandTracker
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -1153,6 +1153,7 @@ def main() -> int:
     tracker = None
     pose_tracker = None
     preview = None
+    embedded = os.environ.get("DOLLFIGHT_GAME_PREVIEW")
     trace = None
     joints_trace = None
     hands_trace = None
@@ -1226,7 +1227,14 @@ def main() -> int:
             )
             print(f"手部坐标逐步写入 {args.trace_hands}")
 
-        if args.preview and os.environ.get("DOLLFIGHT_HIDE_CAMERA_PREVIEW") != "1":
+        if args.preview and embedded:
+            import cv2
+
+            try:
+                preview = GamePreview(cv2, embedded)
+            except OSError as error:
+                print(f"Camera panel unavailable: {error}", flush=True)
+        elif args.preview and os.environ.get("DOLLFIGHT_HIDE_CAMERA_PREVIEW") != "1":
             import cv2
 
             # Two rigs run side by side, so the titles have to differ: OpenCV
@@ -1261,7 +1269,7 @@ def main() -> int:
                 # the bridge writes. Two pictures of the same room is the only
                 # honest way to answer "is the skeleton drawn in this camera's
                 # pixels" - and it costs a single file per run.
-                if preview is not None:
+                if preview is not None and not embedded:
                     name = f"astra-color-{args.label or 'cam'}.png"
                     preview.cv2.imwrite(name, image[:, :, ::-1])
                     print(f"{prefix}首帧彩色已存为 {name}")
@@ -1473,7 +1481,7 @@ def main() -> int:
             sequence += 1
             counted += 1
 
-            if preview is not None:
+            if preview is not None and (not embedded or preview.requested()):
                 frame = image[:, :, ::-1].copy()
                 # Colour runs at 320x240 so two cameras fit on one USB bus; the
                 # joints are projected into the SDK's 640x480 depth grid. Scale
@@ -1534,7 +1542,7 @@ def main() -> int:
                         for x, y in hand["screen"]:
                             centre = (int(x * frame.shape[1]), int(y * frame.shape[0]))
                             preview.circle(frame, centre, 2, (0, 255, 0), -1)
-                    if hand["screen"] is None:
+                    if embedded or hand["screen"] is None:
                         continue
                     # Which side of the hand the picture is showing, decided by
                     # the same 2D landmarks that build the skeleton. Printed
@@ -1552,85 +1560,90 @@ def main() -> int:
                         (0, 255, 255),
                         2,
                     )
-                rate = counted / max(1e-3, now - started)
-                facing_tag = (
-                    f"  yaw={orientation.chest_yaw:+.0f}"
-                    f"({'BACK' if orientation.back_facing else 'FRONT'})"
-                    if orientation is not None
-                    else ""
-                )
-                preview.putText(
-                    frame,
-                    f"{rate:.1f} fps  hands={len(entries)}  body={len(body_screens)}"
-                    f" sure={len(sure_screens)}"
-                    f"  id={body.body_id if body is not None else 0}"
-                    f"  people={body.tracked_count if body is not None else 0}"
-                    f"  arm={len(arms.placed)}{facing_tag}",
-                    (8, 24),
-                    preview.FONT_HERSHEY_SIMPLEX,
-                    0.65,
-                    (0, 255, 255),
-                    2,
-                )
-                if wrist_depth is not None:
-                    depth_line = wrist_depth_line(entries, body, swapped=astra_swapped)
-                    if depth_line:
+                if embedded:
+                    preview.show(frame, bool(body_screens))
+                else:
+                    rate = counted / max(1e-3, now - started)
+                    facing_tag = (
+                        f"  yaw={orientation.chest_yaw:+.0f}"
+                        f"({'BACK' if orientation.back_facing else 'FRONT'})"
+                        if orientation is not None
+                        else ""
+                    )
+                    preview.putText(
+                        frame,
+                        f"{rate:.1f} fps  hands={len(entries)}  body={len(body_screens)}"
+                        f" sure={len(sure_screens)}"
+                        f"  id={body.body_id if body is not None else 0}"
+                        f"  people={body.tracked_count if body is not None else 0}"
+                        f"  arm={len(arms.placed)}{facing_tag}",
+                        (8, 24),
+                        preview.FONT_HERSHEY_SIMPLEX,
+                        0.65,
+                        (0, 255, 255),
+                        2,
+                    )
+                    if wrist_depth is not None:
+                        depth_line = wrist_depth_line(entries, body, swapped=astra_swapped)
+                        if depth_line:
+                            preview.putText(
+                                frame,
+                                depth_line,
+                                (8, 46),
+                                preview.FONT_HERSHEY_SIMPLEX,
+                                0.55,
+                                (255, 255, 255),
+                                2,
+                            )
+                    if forward_reaches:
+                        reaches = "  ".join(
+                            f"{'L' if w == 16 else 'R'} forward {dz / 10:.0f} cm"
+                            for w, (_, dz) in forward_reaches.items()
+                        )
                         preview.putText(
                             frame,
-                            depth_line,
-                            (8, 46),
+                            reaches + " (elbow estimated)",
+                            (8, 68),
                             preview.FONT_HERSHEY_SIMPLEX,
                             0.55,
                             (255, 255, 255),
                             2,
                         )
-                if forward_reaches:
-                    reaches = "  ".join(
-                        f"{'L' if w == 16 else 'R'} forward {dz / 10:.0f} cm"
-                        for w, (_, dz) in forward_reaches.items()
-                    )
-                    preview.putText(
-                        frame,
-                        reaches + " (elbow estimated)",
-                        (8, 68),
-                        preview.FONT_HERSHEY_SIMPLEX,
-                        0.55,
-                        (255, 255, 255),
-                        2,
-                    )
-                # An empty body list is not a rendering fault: either the body
-                # channel never started, or the sensor cannot see a person.
-                # Saying which one on the image stops "the skeleton vanished"
-                # from being read as a bug in the retargeter.
-                hint = None
-                if body is None:
-                    hint = "身体通道未启动：端口 " + str(args.body_port) + " 被占用"
-                elif body.received == 0:
-                    # Nothing at all on the port. That is not "nobody in shot":
-                    # the bridge either failed to open the camera or died, and
-                    # its own window holds the reason. Saying "step back" here
-                    # sent the user walking backwards in front of a camera that
-                    # was never streaming.
-                    hint = (
-                        "没收到身体数据：桥没在跑，看 Astra " + (args.label or "P1") + " 窗口的报错"
-                    )
-                elif not body_screens:
-                    hint = "未检测到人体：请退后，让全身入镜"
-                if hint is not None:
-                    preview.putText(
-                        frame,
-                        hint,
-                        (8, frame.shape[0] - 16),
-                        preview.FONT_HERSHEY_SIMPLEX,
-                        0.8,
-                        (0, 0, 255),
-                        2,
-                    )
-                preview.show(frame)
-                if preview.closed:
-                    if preview.error is not None:
-                        print(f"预览窗口已关闭：{preview.error}")
-                    break
+                    # An empty body list is not a rendering fault: either the body
+                    # channel never started, or the sensor cannot see a person.
+                    # Saying which one on the image stops "the skeleton vanished"
+                    # from being read as a bug in the retargeter.
+                    hint = None
+                    if body is None:
+                        hint = "身体通道未启动：端口 " + str(args.body_port) + " 被占用"
+                    elif body.received == 0:
+                        # Nothing at all on the port. That is not "nobody in shot":
+                        # the bridge either failed to open the camera or died, and
+                        # its own window holds the reason. Saying "step back" here
+                        # sent the user walking backwards in front of a camera that
+                        # was never streaming.
+                        hint = (
+                            "没收到身体数据：桥没在跑，看 Astra "
+                            + (args.label or "P1")
+                            + " 窗口的报错"
+                        )
+                    elif not body_screens:
+                        hint = "未检测到人体：请退后，让全身入镜"
+                    if hint is not None:
+                        preview.putText(
+                            frame,
+                            hint,
+                            (8, frame.shape[0] - 16),
+                            preview.FONT_HERSHEY_SIMPLEX,
+                            0.8,
+                            (0, 0, 255),
+                            2,
+                        )
+                    preview.show(frame)
+                    if preview.closed:
+                        if preview.error is not None:
+                            print(f"预览窗口已关闭：{preview.error}")
+                        break
 
             if counted % 60 == 0:
                 rate = counted / max(1e-3, now - started)

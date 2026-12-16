@@ -15,9 +15,25 @@ namespace AstraUnity
         public int BindingVersion { get; private set; }
         public float SampleTime { get; private set; }
         public Vector2 StationStep { get; private set; }
-        // The entrance reads this player's existing binding without recalibrating it.
-        public bool ArmsExtended => Tracked && Time.unscaledTime - lastBodyAt <= .18f &&
-            IsCalibrationPose(lastBody);
+        // Read the current camera frames directly. The avatar may still be binding.
+        public bool BodyAndHandVisible
+        {
+            get
+            {
+                if (receiver == null || !receiver.IsReceiving || receiver.AgeSeconds > .3 ||
+                    handReceiver == null || !handReceiver.IsReceiving || handReceiver.AgeSeconds > .3)
+                    return false;
+                var frame = receiver.LatestFrame;
+                if (frame.bodies.Length == 0 || !frame.bodies[0].IsTracked) return false;
+                foreach (var hand in handReceiver.LatestFrame.hands)
+                {
+                    if (hand.held || !hand.HasSkeleton) continue;
+                    if (!hand.wristDepthMeasured || hand.DepthMatches(frame.session, frame.bodies[0].id))
+                        return true;
+                }
+                return false;
+            }
+        }
         public bool Tracked => isActiveAndEnabled && Calibrated && lastBody != null &&
             lastBody.id == CalibratedBodyId && lastBody.Joint(JointType.BaseSpine)?.status > 0 &&
             Time.unscaledTime - lastBodyAt <= .45f;

@@ -161,7 +161,7 @@ namespace AstraUnity
         /// </summary>
         [Tooltip("Launch the hand pipeline (bridge + preview window) when the match starts.")]
         public bool autoStartPipeline = true;
-        [Tooltip("Draw the status panel. F1 toggles it; off by default so it cannot cover the fight.")]
+        [Tooltip("Draw the status panel. Shift+F1 toggles diagnostics, F1 toggles the camera view.")]
         public bool showDebugPanel;
         private System.Diagnostics.Process pipeline;
         private bool pipelineStarted;
@@ -548,21 +548,8 @@ namespace AstraUnity
             useWristSurfaceDepth ? " --wrist-depth-port " + (slot == 0 ? 7013 : 7023) : "";
 
         /// <summary>
-        /// Two preview windows, one per camera - each one exactly the
-        /// single-camera pipeline it always was.
-        ///
-        /// This used to launch <c>dual_preview.py</c>, a bare OpenCV view of
-        /// both UVC feeds. That script exists because the SDK publishes pixels
-        /// for only one of two colour streams opened in the *same* process, so
-        /// republishing both from one bridge showed a black rectangle for
-        /// sensor0. It fixed the picture and dropped everything else: no body
-        /// skeleton, no hand landmarks, no fps line, no "no person detected"
-        /// hint. Two processes with one camera each never had that limit, so
-        /// each rig now runs the full pipeline and gets its own window.
-        /// </summary>
-        /// <summary>
-        /// Starts one preview window (slot 0 = P1, 1 = P2).
-        ///
+        /// Starts one preview process (slot 0 = P1, 1 = P2). Each rig owns
+        /// one UVC device and one shared frame for the in-game F1 panel.
         /// The two are started separately, seconds apart, because opening both
         /// UVC cameras at the same instant takes the depth streams down with it.
         /// </summary>
@@ -585,7 +572,7 @@ namespace AstraUnity
             // each camera's UVC interface - the only colour source that works on
             // both cameras at once. The SDK colour stream runs for 2.5 s at
             // start-up only, to load the camera's depth-to-colour calibration,
-            // and these windows open after it is gone; run.py rides out the
+            // and these processes start after it is gone; run.py rides out the
             // reset that stopping it causes.
             var order = string.IsNullOrWhiteSpace(previewCameras)
                 ? new[] { "1", "2" }
@@ -619,10 +606,7 @@ namespace AstraUnity
         }
 
         /// <summary>
-        /// Starts one preview window and pipes its console into the F1 panel.
-        /// The label goes to run.py, which puts it in the window title: OpenCV
-        /// treats an identical title as the same window, so two unnamed rigs
-        /// would draw over each other.
+        /// Starts the tracker and pipes its console into the Shift+F1 panel.
         /// </summary>
         System.Diagnostics.Process LaunchPreview(string python, string script, string args, string who)
         {
@@ -637,6 +621,7 @@ namespace AstraUnity
                     RedirectStandardOutput = true,
                     RedirectStandardError = true
                 };
+                process.StartInfo.EnvironmentVariables["DOLLFIGHT_GAME_PREVIEW"] = CameraMap(who);
                 process.OutputDataReceived += (s, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) SetSenderMessage("[" + who + " 预览] " + e.Data); };
                 process.ErrorDataReceived += (s, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) SetSenderError("[" + who + " 预览] " + e.Data); };
                 process.Start();
@@ -809,6 +794,7 @@ namespace AstraUnity
                     // pairing warnings that make a bad run diagnosable.
                     CreateNoWindow = false
                 };
+                pipeline.StartInfo.EnvironmentVariables["DOLLFIGHT_GAME_PREVIEW"] = CameraMap("P1");
                 pipeline.Start();
                 pipelineMessage = "已启动摄像头与预览";
             }
@@ -874,7 +860,7 @@ namespace AstraUnity
                 // runs its own bridge and must not be told its camera died.
                 if ((dead == "P1") == (Slot == 0))
                     bridgeFault = dead + " 相机没打开（两台相机别插同一个集线器）";
-                UnityEngine.Debug.LogError("Astra " + pipelineMessage + "。按 F1 查看状态，或点「重启摄像头」。");
+                UnityEngine.Debug.LogError("Astra " + pipelineMessage + "。按 Shift+F1 查看状态，或点「重启摄像头」。");
                 return;
             }
             if (pipeline == null) return;
@@ -884,7 +870,7 @@ namespace AstraUnity
                 pipelineMessage = "摄像头进程已退出（代码 " + pipeline.ExitCode + "）";
                 // The panel is hidden by default, so a silent exit would look
                 // like "the preview never opened". Say it in the console too.
-                UnityEngine.Debug.LogError("Astra " + pipelineMessage + "。按 F1 查看状态，或点「重启摄像头」。");
+                UnityEngine.Debug.LogError("Astra " + pipelineMessage + "。按 Shift+F1 查看状态，或点「重启摄像头」。");
                 pipeline.Dispose();
                 pipeline = null;
                 // Exiting early leaves its bridge holding the camera for every
@@ -1039,7 +1025,7 @@ namespace AstraUnity
         void Update()
         {
             WriteStatus();
-            if (Input.GetKeyDown(KeyCode.F1)) showDebugPanel = !showDebugPanel;
+            if (Slot == 0) UpdateCameraPanel();
             WatchPipeline();
             if (game == null)
             {
@@ -1153,7 +1139,11 @@ namespace AstraUnity
                 bool canCalibrateTPose = !hasVisualOrientation ||
                     (!visualBackFacing && Mathf.Abs(visualChestYaw) <= 45f);
                 bool tpose = canCalibrateTPose && IsCalibrationPose(body);
-                bool stance = !Calibrated && Time.unscaledTime - bodySeenSince >= StanceBindDelay;
+                // Bind the current stance while the portraits play. A briefly visible
+                // hand can already have confirmed entry, so never wait for it again.
+                bool entering = game.LiveMode && (game.IntroLocked || game.CurrentFrame?.roundState == "waiting");
+                bool stance = !Calibrated && ((entering && frame == receiver.LatestFrame) ||
+                    Time.unscaledTime - bodySeenSince >= StanceBindDelay);
                 // Only re-run the check when it can change the answer: while
                 // uncalibrated, or when the person is actually standing in the
                 // calibration pose again. Re-checking a live session every five
@@ -1164,6 +1154,12 @@ namespace AstraUnity
                     game.CurrentFrame?.roundState == "ready")))
                 {
                     string reason = CalibrationIssue(body, tpose || !stance);
+                    if (tpose && stance && reason != null)
+                    {
+                        // The wrists may be visible even when an elbow is occluded.
+                        tpose = false;
+                        reason = CalibrationIssue(body, false);
+                    }
                     // A refused attempt costs a RestoreBindPose, and the bind
                     // pose snapping back five times a second is worse than a
                     // second of waiting: failures are retried at most once a
@@ -1186,7 +1182,7 @@ namespace AstraUnity
                     }
                 }
             }
-            status = Calibrated ? calibratedStatus : "Waiting for automatic T-pose calibration";
+            status = Calibrated ? calibratedStatus : "Waiting for automatic body calibration";
         }
 
         bool IsCalibrationPose(SkeletonBody body)
@@ -2600,7 +2596,7 @@ namespace AstraUnity
         }
 
         /// <summary>
-        /// P2's half of the F1 panel. The full panel is laid out in absolute
+        /// P2's half of the Shift+F1 panel. The full panel is laid out in absolute
         /// pixels for one player; rebuilding it around an origin is not worth it
         /// yet, so P2 gets the four lines that answer "is this camera feeding my
         /// fighter": source, socket, bodies, calibration.
@@ -2645,9 +2641,11 @@ namespace AstraUnity
 
         void OnGUI()
         {
-            // Calibration readiness is surfaced diegetically via the central holographic
-            // HUD status dots and 3D floor calibration rings; keep verbose bridge text
-            // inside the F1 diagnostic panel so the arena stays uncluttered.
+            if (DuelPresentationLayout.CameraPanelVisible)
+            {
+                if (Slot == 0) DrawCameraPanel();
+                return;
+            }
             if (!showDebugPanel) return;
             if (Slot != 0) { DrawPeerPanel(); return; }
             if (receiver == null)
@@ -2702,7 +2700,7 @@ namespace AstraUnity
                           (Mathf.Abs(soleLift) * 100f).ToString("F1") + " cm"
                         : "（实时对战）")
                 : (Time.unscaledTime < calibrationMessageUntil ? calibrationMessage
-                    : "双臂平举等待校准；手指不需要校准，已在工作") + turnInfo;
+                    : "面向摄像头，让上半身和一只手掌入镜") + turnInfo;
             GUI.Label(new Rect(25, 115, width - 24, 25), "控制：" + pose);
             string handState = handReceiver == null ? "未接入" :
                 !handReceiver.IsListening ? "UDP " + handReceiver.port + " 未绑定" :
@@ -2737,7 +2735,7 @@ namespace AstraUnity
             }
             string countdown = nextCalibrationAt < 0 ? "等待人体" : "下次校准 " + Mathf.CeilToInt(Mathf.Max(0, nextCalibrationAt - Time.unscaledTime)) + " 秒";
             GUI.Label(new Rect(415, 186, 158, 18), countdown);
-            GUI.Label(new Rect(25, 208, width - 24, 46), "操作：选角色和场地 → 摄像头自动启动并弹出预览 → 双臂平举等待自动校准。\n手指不需要校准：只要收到 7011 报文就在驱动。身体每 5 秒尝试一次，姿势不满足时保留上次校准。");
+            GUI.Label(new Rect(25, 208, width - 24, 46), "入场时，人体骨架和任意一只手掌同时入镜一次即可就绪。\n两位玩家可同时准备。按 F1 查看摄像头和识别结果。");
             var body = receiver.IsReceiving && receiver.LatestFrame.bodies.Length > 0
                 ? PeekOrientedBody(receiver.LatestFrame.bodies[0]) : null;
             float previewHeight = Mathf.Clamp(Screen.height - 296, 150, 340);
@@ -2766,7 +2764,14 @@ namespace AstraUnity
         // Exiting Play mode must not leave the bridge this panel started running:
         // an orphan bridge used to keep the UDP ports pinned after the editor was
         // gone, which made every later Play fail to bind.
-        void OnDisable() { if (live[Slot] == this) { StopSender(); StopPipeline(); } }
+        void OnDisable()
+        {
+            ReleaseCameraPanel();
+            if (live[Slot] != this) return;
+            if (Slot == 0) SetCameraPanel(false);
+            StopSender();
+            StopPipeline();
+        }
 
         void OnApplicationQuit() { StopSender(); StopPipeline(); }
     }

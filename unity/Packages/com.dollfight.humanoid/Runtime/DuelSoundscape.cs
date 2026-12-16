@@ -128,7 +128,7 @@ namespace DollFight
             if (Time.unscaledTime >= musicNoticeUntil) return;
             int depth = GUI.depth;
             GUI.depth = -5000;
-            GUI.Box(new Rect((Screen.width-180)/2, Screen.height*.17f,180,34),
+            GUI.Box(new Rect((DuelPresentationLayout.GamePixels.width-180)/2, Screen.height*.17f,180,34),
                 $"BGM    −   {MusicLevel:P0}   +");
             GUI.depth = depth;
         }

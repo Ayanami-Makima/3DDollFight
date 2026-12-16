@@ -54,7 +54,7 @@ Unity 打开 `Assets/AstraUnity/SingleCameraGame.unity`，按 Play，完成选�
 
 身体骨架默认走 Orbbec SDK 内置试用，和旧面板的「启动摄像头」完全一致。有正式授权时，把授权文件放到 `H:\astra-lab-env\astra-body-license.txt`，或设置环境变量 `ASTRA_BODY_LICENSE` 指向它，脚本会自动带上 `--license`。
 
-停下来：按 Esc 或关掉命令行窗口；也可以直接停止 Play——Unity 用 `taskkill /T` 结束整棵进程树，发送程序不会留下来占着摄像头。游戏画面上的状态面板默认隐藏，按 **F1** 可以调出来，里面有连接、校准、手部驱动和「摄像头：…」的当前状态。
+停下来：按 Esc 或关掉命令行窗口；也可以直接停止 Play——Unity 用 `taskkill /T` 结束整棵进程树，发送程序不会留下来占着摄像头。游戏内按 **F1** 切换摄像头与骨架预览小窗（左下 P1、右下 P2）。状态面板默认隐藏，按 **Shift+F1** 可以调出来，里面有连接、校准、手部驱动和「摄像头：…」的当前状态。
 
 > **使用注意：双臂交叉不要超过三秒。**
 > 两只手掌叠在一起时 MediaPipe 会把双手一起丢掉，接收端只保持 `HandGrace = 2.5 s`，超时后 `RelaxHand` 把两只手松回绑定姿势；而交叉姿势下掌面正侧对镜头、`_settle_basis` 又只能沿用那一帧已经松过的侧，腕子就追不回来了——**只能重启 `run.cmd`**（Unity 不用重启）。

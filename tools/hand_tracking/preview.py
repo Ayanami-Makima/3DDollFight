@@ -78,3 +78,42 @@ class PreviewWindow:
                 self.cv2.destroyWindow(self.name)
             except Exception:
                 pass
+
+
+class GamePreview:
+    """One latest RGB frame per camera. Only draw when the in-game F1 view asks."""
+
+    closed = False
+
+    def __init__(self, cv2, name):
+        import mmap
+
+        self.cv2 = cv2
+        self.buffer = mmap.mmap(-1, 16 + 640 * 480 * 3, tagname=name)
+        self.sequence = 0
+
+    def __getattr__(self, name):
+        return getattr(self.cv2, name)
+
+    def requested(self):
+        if not self.buffer[4]:
+            return False
+        self.buffer[4] = 0
+        return True
+
+    def show(self, frame, tracked):
+        import struct
+
+        if frame.shape[:2] != (480, 640):
+            frame = self.cv2.resize(frame, (640, 480))
+        # Texture2D starts at bottom left. Convert OpenCV BGR in the same pass.
+        pixels = self.cv2.cvtColor(self.cv2.flip(frame, 0), self.cv2.COLOR_BGR2RGB)
+        # Odd means writing. A changed sequence makes Unity drop a torn read.
+        struct.pack_into("<I", self.buffer, 0, self.sequence + 1)
+        self.buffer[8] = int(tracked)
+        self.buffer[16:] = memoryview(pixels).cast("B")
+        self.sequence = (self.sequence + 2) & 0xFFFFFFFF
+        struct.pack_into("<I", self.buffer, 0, self.sequence)
+
+    def close(self):
+        self.buffer.close()

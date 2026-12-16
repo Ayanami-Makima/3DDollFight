@@ -57,6 +57,7 @@ namespace DollFight
         // Explicit diagnostic opt-in; normal gameplay still pauses feedback on focus loss.
         public bool ignoreApplicationFocus;
         [Range(0, 1)] public float volume = 0.7f;
+        internal const float SkillGain = 1.41254f; // +3 dB for combos and ultimate performances.
         [Range(0, 1.5f)] public float intensity = 1;
         public DuelContact LastContact { get; private set; }
         public float ContactAge => LastContact == null ? float.PositiveInfinity : (float)Math.Max(0, Now - lastContactAt);
@@ -505,10 +506,16 @@ namespace DollFight
                     DuelGamepad.Set(vibrationPower * 0.7f, vibrationPower);
                 }
             }
+            // A confirmed combo scores all damage on the last kick. Its earlier punches
+            // still need an impact on each beat, even though their damage is zero.
+            bool comboPunch = contact.action == "combo_punch";
             bool silentContact = live && (kind == ImpactKind.Hit || kind == ImpactKind.Glancing) &&
-                contact.damage <= 0 && contact.action != "wall_splat";
+                contact.damage <= 0 && contact.action != "wall_splat" && !(comboPunch && kind == ImpactKind.Hit);
             if (soundEnabled && volume > 0 && clips != null && voices != null && !silentContact && contact.action != "ultimate")
             {
+                if (comboPunch || contact.action == "combo_kick" ||
+                    (kind == ImpactKind.Hit && contact.comboCount > 1))
+                    gain *= SkillGain;
                 float seedUnit = StableSeed(contact.id + "audio") / (Mathf.PI * 2);
                 float pitch = 0.94f + seedUnit * 0.13f;
                 float pan = targetCamera == null ? 0 : Mathf.Clamp((targetCamera.WorldToViewportPoint(
@@ -554,7 +561,7 @@ namespace DollFight
         {
             AudioSource voice = voices[ReserveVoice(clip, pitch, now)];
             voice.clip = clip;
-            voice.volume = Mathf.Clamp01(volume) * gain;
+            voice.volume = Mathf.Clamp01(volume * gain);
             voice.pitch = pitch;
             voice.panStereo = pan;
             voice.Play();

@@ -20,7 +20,7 @@ HUD 根据主镜头投影确定左右角色：普通场地 P1 在左，教堂反
 2. 仓库根目录双击 `Start-Unity.cmd`。脚本拉取 LFS、同步 uv 依赖并生成两个人物与同一时钟的单局 KO 回放，然后打开工程。
 3. 首次打开等待 Package Manager 和 C# 编译完成。若没有自动生成场景，选择 **DollFight → Create Duel Demo Scene**，打开 `Assets/Scenes/DollFight.unity` 后按 Play。
 4. 先选场地，再分别确认双方角色并点「开始对战」。P1 用 WASD / F，P2 用方向键；Tab 切当前玩家，Enter 确认，也可用鼠标。Esc 返回上页或取消确认。对战中 Space 暂停，R 从头播放，V 开关玩家窗，H 开关自身手脚，**T 返回双方选角**，Esc 打开设置；设置中的排练工具支持慢放和跳转。
-5. 接两台 Astra 时打开 `Assets/AstraUnity/DualCameraGame.unity`。单摄练习用 `Assets/AstraUnity/SingleCameraGame.unity`，P2 作为受击训练靶。确认开始对战后相机自动启动，按画面提示依次完成双臂平举校准。[操作与赛制](../使用说明.md)
+5. 接两台 Astra 时打开 `Assets/AstraUnity/DualCameraGame.unity`。单摄练习用 `Assets/AstraUnity/SingleCameraGame.unity`，P2 作为受击训练靶。确认开始对战后相机自动启动，各自的摄像头同时识别到人体骨架和任意一只手掌一次即可就绪。[操作与赛制](../使用说明.md)
 
 根目录启动器优先加载 `Game/`，找不到该目录中的游戏时使用 `outputs/arcade-select/`。本地融合版用 `Game/` 保存新构建，保留原有输出。从源码重建时，在根目录创建 `Game/`，用 Unity 的 **DollFight → Build Windows Demo** 构建，再执行 `./tools/launcher/Build-Launcher.ps1`。 默认使用 Direct3D 11 和无边框全屏。可选的高斯扫描需要 Direct3D 12，可用 `DollFight.exe -force-d3d12` 启动。 选场、绑定和换机验证见[操作指南](../docs/arcade-selection.md)。
 

@@ -133,7 +133,7 @@ namespace DollFight
         {
             if (!Active) return;
             audio.mute = !settings.soundEnabled;
-            audio.volume = settings.volume;
+            audio.volume = Mathf.Clamp01(settings.volume * DuelFeedback.SkillGain);
             if (audioPaused == !playing) return;
             audioPaused = !playing;
             if (audioPaused) audio.Pause(); else audio.UnPause();

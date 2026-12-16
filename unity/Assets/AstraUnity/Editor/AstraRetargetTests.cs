@@ -479,6 +479,39 @@ namespace AstraUnity.Editor
             Assert.That(Vector3.Distance(actual, Vector3.left * (.8f * avatarLength)), Is.LessThan(.002f));
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void EntranceAcceptsEitherHandWithoutArmPoseAndRejectsStaleData(bool left)
+        {
+            var hand = OpticalWrist(left);
+            var bodyTime = typeof(AstraSkeletonReceiver).GetField("lastAcceptedTicks", Private);
+            var handTime = typeof(AstraHandReceiver).GetField("lastAcceptedTicks", Private);
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            bodyTime.SetValue(live.receiver, now);
+            Assert.IsFalse(live.BodyAndHandVisible, "No hand landmarks");
+            hand.joints = new float[HandEntry.CoordinateCount];
+            hand.confidence = .9f;
+            Assert.IsTrue(live.BodyAndHandVisible, "One hand with an occluded elbow and wrist");
+            hand.held = true;
+            Assert.IsFalse(live.BodyAndHandVisible, "Repeated hand during dropout");
+            hand.held = false;
+            hand.wristDepthMeasured = true;
+            hand.wrist = new float[] { 0, 0, 2000 };
+            hand.wristBodySession = "retarget";
+            hand.wristBodyId = body.id + 1;
+            Assert.IsFalse(live.BodyAndHandVisible, "Another person's hand");
+            hand.wristBodyId = body.id;
+            Assert.IsTrue(live.BodyAndHandVisible);
+            body.status = 0;
+            Assert.IsFalse(live.BodyAndHandVisible, "No tracked body");
+            body.status = 2;
+            bodyTime.SetValue(live.receiver, now - System.Diagnostics.Stopwatch.Frequency);
+            Assert.IsFalse(live.BodyAndHandVisible, "Stale body");
+            bodyTime.SetValue(live.receiver, now);
+            handTime.SetValue(live.handReceiver, now - System.Diagnostics.Stopwatch.Frequency);
+            Assert.IsFalse(live.BodyAndHandVisible, "Stale hand");
+        }
+
         HandEntry OpticalWrist(bool left)
         {
             body.Joint(left ? JointType.LeftElbow : JointType.RightElbow).status = 0;

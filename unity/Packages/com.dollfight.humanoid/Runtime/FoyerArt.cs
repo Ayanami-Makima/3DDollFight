@@ -18,12 +18,12 @@ namespace DollFight
         public static Color Alpha(Color c, float a) { c.a = Mathf.Clamp01(a); return c; }
         public static float Ease(float x) { x = Mathf.Clamp01(x); return x * x * (3 - 2 * x); }
         public static float Out(float x) => 1 - Mathf.Pow(1 - Mathf.Clamp01(x), 3);
-        public static float Scale => Mathf.Min(Screen.width / 1920f, Screen.height / 1080f);
+        public static float Scale => Mathf.Min(DuelPresentationLayout.GamePixels.width / 1920f, Screen.height / 1080f);
         public static Rect Canvas
         {
             get
             {
-                float w = Screen.width / Scale, h = Screen.height / Scale;
+                float w = DuelPresentationLayout.GamePixels.width / Scale, h = Screen.height / Scale;
                 return new Rect(960 - w * .5f, 540 - h * .5f, w, h);
             }
         }

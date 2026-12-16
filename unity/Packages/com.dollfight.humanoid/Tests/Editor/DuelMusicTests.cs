@@ -42,6 +42,28 @@ namespace DollFight.Tests
             finally { Object.DestroyImmediate(root); }
         }
 
+        [TestCase("quake")]
+        [TestCase("swing")]
+        [TestCase("gale")]
+        [TestCase("frost")]
+        public void UltimateMixKeepsConsistentLevelAndHeadroom(string name)
+        {
+            var clip = Resources.Load<AudioClip>("DollFight/Audio/performance-" + name);
+            Assert.That(clip, Is.Not.Null);
+            var samples = new float[clip.samples * clip.channels];
+            Assert.That(clip.GetData(samples, 0), Is.True);
+            double energy = 0;
+            float peak = 0;
+            foreach (float sample in samples)
+            {
+                energy += sample * sample;
+                peak = Mathf.Max(peak, Mathf.Abs(sample));
+            }
+            double rmsDb = 10 * System.Math.Log10(energy / samples.Length);
+            Assert.That(rmsDb, Is.InRange(-21d, -17d), clip.name);
+            Assert.That(peak, Is.LessThan(.95f), clip.name);
+        }
+
         [TestCase("ready")]
         [TestCase("fight")]
         [TestCase("counter")]

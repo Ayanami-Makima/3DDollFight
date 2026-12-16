@@ -308,14 +308,15 @@ namespace DollFight
                 return;
             }
             if (TitlePage && !StartReady) return;
-            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace) || Input.GetMouseButtonDown(1))
+            bool overGame = Input.mousePosition.x < DuelPresentationLayout.GamePixels.xMax;
+            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Backspace) || (overGame && Input.GetMouseButtonDown(1)))
             { Back(); return; }
             bool ok = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space);
             bool enter = Input.GetKeyDown(KeyCode.KeypadEnter);
             if (TitlePage)
             {
                 if (Input.GetMouseButtonDown(0) && ExitButton.Contains(Pointer)) { Application.Quit(); return; }
-                if (ok || enter || Input.GetMouseButtonDown(0)) ConfirmSelection();
+                if (ok || enter || (overGame && Input.GetMouseButtonDown(0))) ConfirmSelection();
                 return;
             }
             if (Input.GetMouseButtonDown(0) && BackButton.Contains(Pointer)) { Back(); return; }
@@ -326,7 +327,7 @@ namespace DollFight
                 if (ok || enter) { ConfirmSelection(); return; }
                 if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow)) StepStage(-1);
                 if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow)) StepStage(1);
-                float wheel = Input.mouseScrollDelta.y;
+                float wheel = overGame ? Input.mouseScrollDelta.y : 0;
                 if (Mathf.Abs(wheel) > .01f && clock - lastWheel > .12f)
                 { StepStage(wheel > 0 ? -1 : 1); lastWheel = clock; }
             }
@@ -357,7 +358,7 @@ namespace DollFight
                     }
                 }
             }
-            if (Input.GetMouseButtonDown(0)) PointerDown(Pointer);
+            if (overGame && Input.GetMouseButtonDown(0)) PointerDown(Pointer);
             if (dragging && Input.GetMouseButton(0)) PointerDrag(Pointer, dt);
             if (dragging && !Input.GetMouseButton(0)) PointerUp(Pointer);
         }
@@ -486,7 +487,7 @@ namespace DollFight
             // IMGUI between two Update polls. Turn() latches the first input.
             var e=Event.current;
             if (TitlePage && StartReady && !turningPage && !launching &&
-                ((e.type==EventType.MouseDown && e.button==0) ||
+                ((e.type==EventType.MouseDown && e.button==0 && DuelPresentationLayout.GamePixels.Contains(e.mousePosition)) ||
                 (e.type==EventType.KeyDown && (e.keyCode==KeyCode.Return ||
                     e.keyCode==KeyCode.KeypadEnter || e.keyCode==KeyCode.Space))))
             {

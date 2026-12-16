@@ -4,7 +4,7 @@ namespace DollFight
 {
     public interface ICalibrationGuide
     {
-        bool ArmsExtended { get; }
+        bool BodyAndHandVisible { get; }
     }
 
     public interface ILiveDuelInput
@@ -289,9 +289,8 @@ namespace DollFight
         }
 
         bool IsTracked(int i) => (SingleCamera && i == 1) || inputs[i]?.Tracked == true;
-        internal int BindingVersion(int player) => inputs[player]?.BindingVersion ?? 0;
-        public bool ArmsExtended(int player) => IsPlayerTracked(player) &&
-            inputs[player] is ICalibrationGuide guide && guide.ArmsExtended;
+        public bool BodyAndHandVisible(int player) => (uint)player < inputs.Length &&
+            inputs[player] is ICalibrationGuide guide && guide.BodyAndHandVisible;
 
         public bool IsPlayerTracked(int player) => player >= 0 && player < 2 && IsTracked(player);
 

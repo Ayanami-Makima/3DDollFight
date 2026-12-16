@@ -299,8 +299,38 @@ namespace DollFight.Tests
             Assert.AreEqual(first, reset, "Seeking releases all voice reservations.");
         }
 
+        [TestCase("jab", 1, 8, .7f, .616f)]
+        [TestCase("jab", 2, 8, .7f, .870f)]
+        [TestCase("combo_punch", 0, 0, .7f, .870f)]
+        [TestCase("combo_kick", 0, 18, .7f, .870f)]
+        [TestCase("combo_kick", 0, 18, 1f, 1f)]
+        public void ComboBeatsBoostTheImpactWithoutChangingSingleHits(string action, int count,
+            int damage, float volume, float expected)
+        {
+            typeof(DuelFeedback).GetMethod("CreateAudio", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(feedback, null);
+            try
+            {
+                feedback.soundEnabled = true;
+                feedback.volume = volume;
+                feedback.TickLive(true);
+                var hit = Contact("beat", .2f);
+                hit.action = action;
+                hit.damage = damage;
+                hit.comboCount = count;
+                feedback.EmitLive(hit);
+                Assert.That((int)GetField("nextVoice"), Is.EqualTo(1));
+                var voice = ((AudioSource[])GetField("voices"))[0];
+                Assert.That(voice.volume, Is.EqualTo(expected).Within(.001f));
+                Assert.That(hit.damage, Is.EqualTo(damage));
+            }
+            finally
+            {
+                typeof(DuelFeedback).GetMethod("OnDestroy", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(feedback, null);
+            }
+        }
+
         [Test]
-        public void LiveHitWithoutDamageDoesNotReserveAnAudioVoice()
+        public void OrdinaryLiveHitWithoutDamageDoesNotReserveAnAudioVoice()
         {
             typeof(DuelFeedback).GetMethod("CreateAudio", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(feedback, null);
             try

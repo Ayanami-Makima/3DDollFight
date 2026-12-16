@@ -6,6 +6,23 @@ namespace DollFight
     public static class DuelPresentationLayout
     {
         public const float ArenaAspect = 16f / 9f;
+        public static bool CameraPanelVisible { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetLayout() => CameraPanelVisible = false;
+
+        public static Rect GamePixels => new Rect(0, 0, Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height));
+
+        public static Rect CameraFeed(Rect screen, int slot)
+        {
+            // Keep the full 640x480 image and its projected joints in the same 4:3 rectangle.
+            float width = Mathf.Round(Mathf.Min(screen.width * .17f, screen.height * .30f) / 4f) * 4f;
+            float height = width * .75f;
+            float margin = Mathf.Round(Mathf.Min(screen.width, screen.height) * .018f);
+            float x = slot == 0 ? screen.xMin + margin : screen.xMax - margin - width;
+            return new Rect(x, screen.yMax - margin - height, width, height);
+        }
+
         public static float ToolbarHeight(float width) => 0f;
         public static Rect Arena(float width, float height)
         {

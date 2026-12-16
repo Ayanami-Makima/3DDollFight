@@ -272,8 +272,15 @@ class BodyOrientationTests(unittest.TestCase):
 
         # Each comparison board has three character viewports; crop the single-character
         # viewport on the right ([320:820, 840:1230]) and selfie-mirror like UvcFeed.
-        front_bgr = bo.cv2.imread(str(front_img))[320:820, 840:1230]
-        back_bgr = bo.cv2.imread(str(back_img))[320:820, 840:1230]
+        def read_viewport(path: Path) -> np.ndarray:
+            # OpenCV on Windows may not accept a non-ASCII checkout path.
+            encoded = np.frombuffer(path.read_bytes(), dtype=np.uint8)
+            image = bo.cv2.imdecode(encoded, bo.cv2.IMREAD_COLOR)
+            self.assertIsNotNone(image, str(path))
+            return image[320:820, 840:1230]
+
+        front_bgr = read_viewport(front_img)
+        back_bgr = read_viewport(back_img)
         front_rgb = np.ascontiguousarray(front_bgr[:, ::-1, ::-1])
         back_rgb = np.ascontiguousarray(back_bgr[:, ::-1, ::-1])
 

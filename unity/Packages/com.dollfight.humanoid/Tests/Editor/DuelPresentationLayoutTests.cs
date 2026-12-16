@@ -26,6 +26,44 @@ namespace DollFight.Tests
             Assert.IsFalse(a.Overlaps(b));
             Assert.That(a.width, Is.LessThan(arena.width * .25f));
         }
+        [TestCase(1920, 1080)]
+        [TestCase(1280, 720)]
+        [TestCase(2560, 1080)]
+        [TestCase(1024, 768)]
+        [TestCase(640, 480)]
+        [TestCase(720, 1100)]
+        public void FeedsStayInOppositeBottomCornersAtCameraAspect(int width, int height)
+        {
+            var screen = new Rect(0, 0, width, height);
+            Rect left = DuelPresentationLayout.CameraFeed(screen, 0);
+            Rect right = DuelPresentationLayout.CameraFeed(screen, 1);
+            Assert.That(left.size, Is.EqualTo(right.size));
+            Assert.That(left.height, Is.EqualTo(.75f * left.width));
+            Assert.That(left.width, Is.InRange(1f, width * .2f));
+            Assert.That(left.yMin, Is.GreaterThan(height * .74f));
+            Assert.That(left.yMax, Is.EqualTo(right.yMax));
+            Assert.That(left.xMin, Is.InRange(1f, width * .03f));
+            Assert.That(width - right.xMax, Is.EqualTo(left.xMin));
+            Assert.That(height - left.yMax, Is.EqualTo(left.xMin));
+            Assert.IsFalse(left.Overlaps(right));
+        }
+
+        [Test]
+        public void TogglingFeedsLeavesGameViewportUnchanged()
+        {
+            bool previous = DuelPresentationLayout.CameraPanelVisible;
+            try
+            {
+                var full = new Rect(0, 0, Screen.width, Screen.height);
+                foreach (bool visible in new[] { false, true, false })
+                {
+                    DuelPresentationLayout.CameraPanelVisible = visible;
+                    Assert.That(DuelPresentationLayout.GamePixels, Is.EqualTo(full));
+                }
+            }
+            finally { DuelPresentationLayout.CameraPanelVisible = previous; }
+        }
+
         [Test]
         public void CameraUsesItsPixelViewportAndClearsCustomProjection()
         {

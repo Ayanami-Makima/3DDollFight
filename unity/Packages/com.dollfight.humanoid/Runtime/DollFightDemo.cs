@@ -122,10 +122,10 @@ namespace DollFight
         public string ActiveUltimate => liveDuel?.ActiveUltimate;
         internal CharacterUltimate ActiveUltimateArt => liveDuel?.ActiveUltimateArt;
         internal (float age, float impact) UltimateTiming => liveDuel?.UltimateTiming ?? default;
-        public bool PlayerViewsVisible => showPlayerViews && liveDuel?.Cinematic != true;
+        public bool PlayerViewsVisible => showPlayerViews && !DuelPresentationLayout.CameraPanelVisible && liveDuel?.Cinematic != true;
+        public bool SettingsOpen => hud.SettingsOpen;
         public bool LiveSingleCamera => LiveMode && liveDuel.SingleCamera;
-        internal int BindingVersion(int player) => LiveMode ? liveDuel.BindingVersion(player) : 0;
-        public bool ArmsExtended(int player) => LiveMode && liveDuel.ArmsExtended(player);
+        public bool BodyAndHandVisible(int player) => LiveMode && liveDuel.BodyAndHandVisible(player);
         public bool LivePlayerTracked(int player) => LiveMode && liveDuel.IsPlayerTracked(player);
         public void RegisterLiveInput(int slot, ILiveDuelInput input, bool dual)
         {
@@ -161,7 +161,7 @@ namespace DollFight
         public bool PlaybackEnded => LiveMode ? MatchFinished : naturalMatchEnded || MatchFinished || time >= PlaybackEnd;
         public int RoundCount => Mathf.Max(1, timeline?.roundCount ?? 3);
         public float Fps => fps;
-        public Rect ArenaPixels => DuelPresentationLayout.Arena(Screen.width, Screen.height);
+        public Rect ArenaPixels => DuelPresentationLayout.Arena(DuelPresentationLayout.GamePixels.width, Screen.height);
         DuelArtDirection artDirection;
         DuelCameraDirector cameraDirector;
         public CharacterCatalog Catalog { get; private set; }
@@ -356,7 +356,7 @@ namespace DollFight
             Feedback.RestoreCamera(MainCamera);
             if (IntroLocked)
             {
-                DuelPresentationLayout.Apply(MainCamera, new Rect(0,0,Screen.width,Screen.height), Screen.width, Screen.height);
+                DuelPresentationLayout.Apply(MainCamera, DuelPresentationLayout.GamePixels, Screen.width, Screen.height);
                 if (LiveMode) Feedback.TickLive(false);
                 else Feedback.Advance(time, time, timeline.contacts, false);
                 collisionOverlay.Show(CurrentFrame, false);
@@ -613,8 +613,8 @@ namespace DollFight
 
         void UpdateCameras()
         {
-            Rect full = new Rect(0, 0, Mathf.Max(1, Screen.width), Mathf.Max(1, Screen.height));
-            DuelPresentationLayout.Apply(MainCamera, full, full.width, full.height);
+            Rect full = DuelPresentationLayout.GamePixels;
+            DuelPresentationLayout.Apply(MainCamera, full, Screen.width, Screen.height);
             for (int i = 0; i < 2; i++)
             {
                 var head = Actors[i].Bones[4].position;
@@ -683,7 +683,7 @@ namespace DollFight
                 GUI.matrix = Matrix4x4.identity;
                 GUI.color = GUI.backgroundColor = GUI.contentColor = Color.white;
                 GUI.enabled = enabled && !IntroLocked;
-                Rect full = new Rect(0, 0, Screen.width, Screen.height);
+                Rect full = DuelPresentationLayout.GamePixels;
                 Feedback?.DrawOverlay(full);
                 hud.Draw(this, full);
             }
