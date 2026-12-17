@@ -1,7 +1,9 @@
 name: checks
 on:
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
 
 permissions:
   contents: read
@@ -10,9 +12,6 @@ jobs:
   core:
     name: core-${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    # The suite takes about a minute and a half on both images. A job that
-    # sits here for twenty is stuck, not slow, and six hours of that tells
-    # nobody anything.
     timeout-minutes: 20
     strategy:
       matrix:
@@ -24,14 +23,12 @@ jobs:
           version: "0.9.17"
           python-version: "3.10.19"
       - run: uv sync --locked
-      - run: uv run --locked ruff check .
-      - run: uv run --locked ruff format --check .
-      # Showcase tests need the shipped avatar; other LFS assets stay optional.
-      - name: Fetch showcase avatar
-        run: git lfs pull --include="data/avatars/local/nozomi-hybrid.vrm" --exclude=""
-      - run: uv run --locked pytest -q
+      - run: uv run --locked ruff check src tests tools --exclude tools/stage_art
+      - run: uv run --locked ruff format --check src tests tools --exclude tools/stage_art
       - run: uv run --locked python tools/check_contracts.py
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - run: node apps/motion-lab/tests/run-tests.js
+      - run: uv run --locked python tools/check_project.py --allow-lfs-pointers
+      - run: uv run --locked pytest -q
+      - run: uv run --locked python tools/pose_prediction/validate_cmu.py
+      - name: Test hand tracking and recording on Windows
+        if: runner.os == 'Windows'
+        run: uv run --locked --with-requirements tools/hand_tracking/requirements.txt python -m pytest -q tools/hand_tracking/tests

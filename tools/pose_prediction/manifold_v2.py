@@ -15,6 +15,7 @@ MOTION, CONTEXT, HIDDEN = 22, 24, 64
 SHAPES = ((MOTION, HIDDEN), (CONTEXT, HIDDEN), (HIDDEN,), (HIDDEN, 4), (CONTEXT, 4))
 V1_SHAPES = ((14, 32), (16, 32), (32,), (32, 2))
 ROOT = v1.ROOT_JOINT
+MODELS = v1.ROOT / "data/models"
 OUTPUT = v1.ROOT / "outputs/pose-prediction"
 
 

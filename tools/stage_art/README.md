@@ -2,7 +2,7 @@
 
 The five Unity model prefabs come from the GLBs under `Assets/Resources/DollFight/StageCraft`. Open their mesh nodes in the Project window to inspect the paired drums, clock wheels, masonry bays, beam joints, rigging and floor courses. The GLBs use metres, with a clear fighting lane centred at the origin.
 
-`python tools/stage_art/battle_sets.py` regenerates the five authored meshes with Python and NumPy. Unity's existing UniGLTF importer creates native meshes at import. The Windows player loads those resources locally. `StageCraftSet` supplies the material maps, places the scanned props and drives the move-specific fixtures. The two cinematics use a separate distant sky and the contact marks follow the characters' sole positions.
+`uv run --locked --group assets python tools/stage_art/battle_sets.py` regenerates the five authored meshes with Python and NumPy. Unity's existing UniGLTF importer creates native meshes at import. The Windows player loads those resources locally. `StageCraftSet` supplies the material maps, places the scanned props and drives the move-specific fixtures. The two cinematics use a separate distant sky and the contact marks follow the characters' sole positions.
 
 ## Inspect the sets in the Windows player
 
@@ -13,11 +13,11 @@ $stageOutput = Join-Path $env:TEMP 'DollFightStageReview'
 & '.\outputs\arcade-select\DollFight.exe' -batchmode -force-d3d11 -dollfightReplay -dollfightSkipSelection -dollfightModelStudy -dollfightUltimateFrames "$stageOutput"
 ```
 
-Use `-dollfightStage <id> -dollfightArenaReel <folder>` in place of the ultimate capture argument to inspect a regular arena. The stage IDs are `underground`, `saint-maurice` and `cloud`.
+Use `-dollfightStage <id> -dollfightArenaReel <folder>` in place of the ultimate capture argument to inspect a regular arena. The stage IDs are `underground`, `saint-maurice`, `cloud`, `dohyo` and `orrery`.
 
-With `-dollfightConstructionDetails` the study records low views of the waterfronts, bell bearings, bridge and observatory. Run `python tools/stage_art/test_stage_bearings.py` to check the exported triangles supporting the boxes, bell frame and observatory.
+With `-dollfightConstructionDetails` the study records low views of the waterfronts, bell bearings, bridge and observatory. Run `uv run --locked --group assets python tools/stage_art/test_stage_bearings.py` to check the exported triangles supporting the boxes, bell frame and observatory.
 
-The water mesh reads the local wind spectrum, shore mask and two baked environment views from `StageCraft/Water`. Run `python tools/stage_art/water_maps.py` with Pillow and NumPy to regenerate the spectrum and masks. To update the reflections after moving the waterfront buildings, add `-dollfightWaterProbe -dollfightModelStudy` to the quake or underground capture. Pass its directory of 12 PNG faces to `python tools/stage_art/water_maps.py --probes <directory> --scene dohyo` or use `--scene quay` for underground. Rebuild the player to include the updated panoramas.
+The water mesh reads the local wind spectrum, shore mask and two baked environment views from `StageCraft/Water`. Run `uv run --locked --group assets python tools/stage_art/water_maps.py` with Pillow and NumPy to regenerate the spectrum and masks. To update the reflections after moving the waterfront buildings, add `-dollfightWaterProbe -dollfightModelStudy` to the quake or underground capture. Pass its directory of 12 PNG faces to `uv run --locked --group assets python tools/stage_art/water_maps.py --probes <directory> --scene dohyo` or use `--scene quay` for underground. Rebuild the player to include the updated panoramas.
 
 ## Surface and prop sources
 

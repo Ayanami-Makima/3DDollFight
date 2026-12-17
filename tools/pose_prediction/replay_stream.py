@@ -20,8 +20,9 @@ if __package__:
 else:
     from evaluate import FRAMES, JOINTS, LIMBS, ROOT, ROOT_JOINT, dual_capture_series
 
+MODELS = ROOT / "data/models"
 OUTPUT = ROOT / "outputs/pose-prediction"
-CAPTURE = ROOT / "20261210-162426-双摄骨骼.zip"
+CAPTURE = ROOT / "data/local/body-frames.jsonl.gz"
 
 
 def scheduled_masks(n, phase=0):
@@ -175,8 +176,8 @@ def report(data, predictions, selected):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dual-capture", type=Path, default=CAPTURE)
-    parser.add_argument("--baseline", type=Path, default=OUTPUT / "pose-mlp-v1.bin")
-    parser.add_argument("--model", type=Path, default=OUTPUT / "pose-mlp.bin")
+    parser.add_argument("--baseline", type=Path, default=MODELS / "pose-mlp-v1.bin")
+    parser.add_argument("--model", type=Path, default=MODELS / "pose-mlp.bin")
     parser.add_argument("--output", type=Path)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument(
@@ -192,6 +193,8 @@ def main():
         help="Repeat the same recording with all four possible mask offsets.",
     )
     args = parser.parse_args()
+    if not args.dual_capture.is_file():
+        parser.error("Supply --dual-capture with a body-frames.jsonl.gz file or its ZIP archive.")
     if args.output is None:
         suffix = "-phases" if args.all_phases else f"-phase-{args.phase}" if args.phase else ""
         args.output = OUTPUT / f"stream{suffix}.json"

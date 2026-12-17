@@ -57,7 +57,7 @@ def test_camera_bins_and_scores_share_finite_targets(bench):
 def test_short_and_long_stabilized_columns_match_independent_inference(bench):
     v2 = bench.v2
     weights = {
-        name: v2.load_weights(v2.OUTPUT / f"pose-mlp{suffix}.bin")
+        name: v2.load_weights(v2.MODELS / f"pose-mlp{suffix}.bin")
         for name, suffix in (("v1", "-v1"), ("p1", "-p1"), ("v2", ""))
     }
     rng = np.random.default_rng(37)

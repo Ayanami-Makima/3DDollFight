@@ -1,144 +1,79 @@
+# Python, tooling and local configuration
 .venv/
 .uv-cache/
 __pycache__/
 *.py[cod]
+*.egg-info/
 .pytest_cache/
 .ruff_cache/
-# MediaPipe hand model is downloaded by tools/hand_tracking/fetch_model.cmd.
-tools/hand_tracking/models/
-# Separate CMake build folder used when the default one is locked by a running bridge.
-integrations/astra-unity-bridge/build-dev/
-*.egg-info/
-dist/
-build/
+.mypy_cache/
+.coverage
 .env
 .env.*
-!.env.example
 .idea/
 .vs/
+.vscode/
 .DS_Store
 Thumbs.db
-
-# Raw recordings and generated results live outside Git history.
-data/raw/
-data/processed/
-data/private/
-models/weights/
-outputs/
-.codex-remote-attachments/
-logs/
-*.log
-
-# Unity: keep Assets (including .meta), Packages and ProjectSettings.
-[Ll]ibrary/
-[Tt]emp/
-[Oo]bj/
-[Bb]uilds/
-[Ll]ogs/
-[Uu]ser[Ss]ettings/
-[Mm]emoryCaptures/
-[Rr]ecordings/
-*.csproj
-*.sln
-*.suo
-
-# Godot: keep project.godot, .tscn, .tres, .gd, .uid and import settings.
-.godot/
-
-# Browser viewer, if selected later.
-node_modules/
-
-# Rebuilt from LFS avatars and the uv pose pipeline; no duplicate model blobs.
-unity/Assets/StreamingAssets/DollFight/
-unity/Assets/StreamingAssets/DollFight.meta
-
-# External maps stay local; keep their destination folders and restore notes.
-# Exact filenames, checksums and recovery steps: docs/map-assets.md.
-unity/Assets/StreamingAssets/Environments/SaintMaurice/*
-!unity/Assets/StreamingAssets/Environments/SaintMaurice/README.md
-!unity/Assets/StreamingAssets/Environments/SaintMaurice/README.md.meta
-unity/Assets/StreamingAssets/Environments/Cloud/*
-!unity/Assets/StreamingAssets/Environments/Cloud/README.md
-!unity/Assets/StreamingAssets/Environments/Cloud/README.md.meta
-
-# Full church scan is an optional editor preview, not a runtime dependency.
-unity/Assets/LocalScenes/*
-!unity/Assets/LocalScenes/README.md
-!unity/Assets/LocalScenes/README.md.meta
-!unity/Assets/LocalScenes/SaintMaurice/
-!unity/Assets/LocalScenes/SaintMaurice.meta
-unity/Assets/LocalScenes/SaintMaurice/*
-!unity/Assets/LocalScenes/SaintMaurice/README.md
-!unity/Assets/LocalScenes/SaintMaurice/README.md.meta
-
-# Protect original scans if accidentally copied into the repository root.
-/cloud.ply
-/cloud.ply.meta
-/Parish Church of Saint Maurice.sog
-/Parish Church of Saint Maurice.sog.meta
-
-unity/Assets/Screenshots/
-unity/Assets/Screenshots.meta
-
-# Unity's crash-recovery copies of the open scene; never the reviewed scene.
-unity/Assets/_Recovery/
-unity/Assets/_Recovery.meta
-
-# User delivery preserved locally; the reviewed import lives under Unity Art.
-/anime+character+3d+model(1)/
-unity/Assets/Temp.meta
-
-# External-map preview images stay local; underground.png ships with the menu.
-unity/Assets/Resources/DollFight/Selection/Stages/saint-maurice.png
-unity/Assets/Resources/DollFight/Selection/Stages/saint-maurice.png.meta
-unity/Assets/Resources/DollFight/Selection/Stages/cloud.png
-unity/Assets/Resources/DollFight/Selection/Stages/cloud.png.meta
-
-# Scratch area for replaying recordings through the pipeline by hand.
 .scratch/
+*.log
+*.tmp
 
-# Screenshots left over from hand-tracking probes; diagnostics, not fixtures.
-tools/hand_tracking/probe_crop.png
-tools/hand_tracking/hudmirror.png
-astra-color-SMOKE.png
-tools/hand_tracking/astra-color-P*.png
-# Per-frame dumps from --trace-joints / --trace-hands: a few hundred KB each,
-# regenerated from a recording, and they describe one session on one rig.
-tools/hand_tracking/P*-joints.csv
-tools/hand_tracking/P*-trace.csv
-
-# Gemini pose model is fetched locally, same rule as the hand model.
-tools/gemini_tracking/models/*.task
-tools/gemini_tracking/__pycache__/
-
-# Orbbec SDK log and local capture scratch.
-/Log/
-/tmp/
-
-# ---------------------------------------------------------------------------
-# 下面这些原先排除在外，现在按「克隆下来就能跑」一并入库。
-#
-# 仍然排除的是本机缓存与状态，不是「内容」：unity/Library（1.3 GB，缓存着
-# H:/3DDollFight 的绝对路径和导入产物）、.venv / .uv-cache（下载出来的）、
-# __pycache__、.scratch、Logs、UserSettings。这些进仓库不会让别人更容易跑，
-# 只会让 Unity 工程打不开。
-# ---------------------------------------------------------------------------
-!tools/hand_tracking/models/
-!tools/gemini_tracking/models/*.task
-!integrations/astra-unity-bridge/build/
-!integrations/astra-unity-bridge/build/**
-!outputs/
-!outputs/**
-/outputs/*/Library/AstraLiveStatus*.txt
-!unity/Assets/StreamingAssets/DollFight/
-!unity/Assets/StreamingAssets/DollFight/**
-!unity/Assets/StreamingAssets/DollFight.meta
-!tools/hand_tracking/probe_crop.png
-!tools/hand_tracking/hudmirror.png
-!tools/hand_tracking/astra-color-P*.png
-!astra-color-SMOKE.png
-!tools/hand_tracking/P*-joints.csv
-!tools/hand_tracking/P*-trace.csv
-
-# Local standalone build used by the top-level launcher.
+# Builds and local device runtimes
+/build/
+/dist/
+/outputs/
 /Game/
+/Runtime/
+/Licenses/
+bin/
+obj/
+*.dll
+*.pdb
+*.exe
+*.ilk
+*.obj
+*.lib
+*.exp
+*.suo
+/integrations/astra-unity-bridge/build/
+/integrations/astra-unity-bridge/logs/
+/unity/Assets/Logs/
+/unity/Assets/Logs.meta
+/unity/Assets/LocalScenes/
+/unity/Assets/LocalScenes.meta
+/unity/Assets/StreamingAssets/Environments/
+/unity/Assets/StreamingAssets/Environments.meta
+/Environments/
+/integrations/lab-env/
+astra-body-license.txt
+
+# Captures, exports and machine-specific training data
+/data/local/
+/data/raw/
+/Recordings/
+*.jsonl
+*.jsonl.gz
+*.zip
+*.mp4
+*.avi
+*.mkv
+*.d16
+/tools/hand_tracking/*.png
+/tools/hand_tracking/*.csv
+
+# Unity regenerates these on import
+/unity/[Ll]ibrary/
+/unity/[Tt]emp/
+/unity/[Oo]bj/
+/unity/[Ll]ogs/
+/unity/[Uu]serSettings/
+/unity/[Bb]uild*/
+/unity/[Mm]emoryCaptures/
+/unity/[Rr]ecordings/
+/unity/.vsconfig
+/unity/*.csproj
+/unity/*.sln*
+/unity/*.user
+/unity/Assets/StreamingAssets/LocalScenes*
+*.spz

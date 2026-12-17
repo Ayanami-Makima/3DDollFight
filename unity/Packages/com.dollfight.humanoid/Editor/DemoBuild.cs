@@ -26,7 +26,7 @@ namespace DollFight.Editor
         {
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             if (!File.Exists(Path.Combine(Application.streamingAssetsPath, "DollFight/duel.json")))
-                throw new FileNotFoundException("First run: uv run --locked python tools/prepare_unity.py");
+                throw new FileNotFoundException("Restore unity/Assets/StreamingAssets/DollFight/duel.json from the repository.");
             Directory.CreateDirectory("Assets/Scenes");
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var demo = new GameObject("DollFight Demo").AddComponent<DollFightDemo>();
@@ -76,12 +76,38 @@ namespace DollFight.Editor
             Debug.Log("DOLLFIGHT_SCENE_CREATED " + ScenePath);
         }
 
+        [InitializeOnLoadMethod]
+        static void CheckFirstImport()
+        {
+            if (!Application.isBatchMode) EditorApplication.delayCall += ValidateStageModels;
+        }
+
+        // Shader discovery can lag the first GLB import, leaving no prefab.
+        // BuildPipeline otherwise reports success and the player fails at stage load.
+        static void ValidateStageModels()
+        {
+            const string root = "Assets/Resources/DollFight/StageCraft";
+            foreach (var path in Directory.GetFiles(root, "*.glb", SearchOption.AllDirectories))
+            {
+                var asset = path.Replace('\\', '/');
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(asset) != null) continue;
+                if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+                {
+                    AssetDatabase.ImportAsset(asset, ImportAssetOptions.ForceUpdate |
+                        ImportAssetOptions.ForceSynchronousImport);
+                    if (AssetDatabase.LoadAssetAtPath<GameObject>(asset) != null) continue;
+                }
+                throw new InvalidOperationException($"Could not import {asset}. Run Unity with graphics enabled and check Git LFS.");
+            }
+        }
+
         [MenuItem("DollFight/Build Windows Demo")]
         public static void BuildWindows()
         {
             // Building an existing project must preserve teammates' scene edits.
             if (!File.Exists(ScenePath)) CreateScene();
             else if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            ValidateStageModels();
             foreach (string scene in MatchScenes)
                 if (!File.Exists(scene)) throw new FileNotFoundException("Create every selection stage before building", scene);
             EditorBuildSettings.scenes = Array.ConvertAll(MatchScenes, path => new EditorBuildSettingsScene(path, true));

@@ -59,7 +59,7 @@ def test_scales_and_four_outputs(v2):
     assert not short_m[..., 18:].any() and not short_c[..., 22:].any()
     assert long_m[..., 18:].any() and np.all(long_c[..., 22:] == 1)
     for name in ("pose-mlp-p1.bin", "pose-mlp.bin"):
-        weights = v2.load_weights(v2.OUTPUT / name)
+        weights = v2.load_weights(v2.MODELS / name)
         pred = v2.predict_single(h, t, weights)
         assert pred.shape == (4, 19, 3)
         assert np.isfinite(pred).all()
@@ -74,7 +74,7 @@ def test_scales_and_four_outputs(v2):
 
 def test_no_static_drift_and_finite_empty_windows(v2):
     h, t = moving_history()
-    weights = v2.load_weights(v2.OUTPUT / "pose-mlp.bin")
+    weights = v2.load_weights(v2.MODELS / "pose-mlp.bin")
     h[:] = h[0]
     expected = h[0] - h[0, v2.ROOT]
     pred = v2.predict_single(h, t, weights)
@@ -89,7 +89,7 @@ def test_missing_limb_projection_and_corrupt_checkpoint(v2, tmp_path):
     h, t = moving_history()
     h[-2:, 16] = np.nan
     _, _, meta = v2.features(h, t)
-    weights = v2.load_weights(v2.OUTPUT / "pose-mlp.bin")
+    weights = v2.load_weights(v2.MODELS / "pose-mlp.bin")
     p = v2.predict_single(h, t, weights)
     length = np.linalg.norm(p[:, 16] - p[:, 3], axis=-1)
     np.testing.assert_allclose(length, meta["bone_len"][16], atol=1e-6)
@@ -107,7 +107,7 @@ def test_stabilization_keeps_coherent_motion_and_bounds_reversals(v2):
     h = h[-8:].copy()
     t = t[-8:]
     j = 16
-    weights = v2.load_weights(v2.OUTPUT / "pose-mlp.bin")
+    weights = v2.load_weights(v2.MODELS / "pose-mlp.bin")
     # Same speed but changing packet cadence. A constant velocity should
     # produce no retreat, even though the distance per packet varies.
     t[1::2] += 0.011
@@ -159,7 +159,7 @@ def test_coordinated_fast_movement_releases_hold(v2, speeds):
     history, t = moving_history()
     h = np.repeat(history[:1], 8, axis=0)
     h[:, np.arange(19) != v2.ROOT, 0] += np.r_[0, np.cumsum(speeds) / 30][:, None]
-    weights = v2.load_weights(v2.OUTPUT / "pose-mlp.bin")
+    weights = v2.load_weights(v2.MODELS / "pose-mlp.bin")
     np.testing.assert_allclose(
         v2.predict_single(h, t[:8], weights),
         v2.predict_single(h, t[:8], weights, stabilize=False),

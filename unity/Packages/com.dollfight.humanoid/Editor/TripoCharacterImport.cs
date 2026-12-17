@@ -18,7 +18,7 @@ namespace DollFight.Editor
         {
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             var importer = AssetImporter.GetAtPath(ModelPath) as ModelImporter;
-            if (importer == null) throw new FileNotFoundException("Run tools/prepare_tripo_character.py first", ModelPath);
+            if (importer == null) throw new FileNotFoundException("Restore the supplied FBX with git lfs pull and reimport it", ModelPath);
             // Read the supplied hierarchy first. Its explicit Left_UpperArm /
             // Left_PinkyProximal names must not depend on Unity's name guessing.
             importer.animationType = ModelImporterAnimationType.Generic;

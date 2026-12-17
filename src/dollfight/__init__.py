@@ -1,1 +1,1 @@
-"""Small, engine-independent building blocks; live tracking is not implemented yet."""
+"""Offline skeleton processing, combat simulation and Unity replay export."""

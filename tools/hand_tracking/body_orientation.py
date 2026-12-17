@@ -35,8 +35,7 @@ except ImportError:  # pragma: no cover
     mp_tasks = None
     mp_vision = None
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-POSE_MODEL_DIR = REPO_ROOT / "tools" / "gemini_tracking" / "models"
+POSE_MODEL_DIR = Path(__file__).resolve().parent / "models"
 DEFAULT_POSE_MODELS = (
     POSE_MODEL_DIR / "pose_landmarker_lite.task",
     POSE_MODEL_DIR / "pose_landmarker_full.task",

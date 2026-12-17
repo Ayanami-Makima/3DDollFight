@@ -12,7 +12,7 @@ namespace DollFight.Editor
         {
             string model = EditorUtility.OpenFilePanel("Select local VRM", "", "vrm");
             if (string.IsNullOrEmpty(model)) return;
-            string motion = EditorUtility.OpenFilePanel("Select Motion Lab Unity replay", "", "json");
+            string motion = EditorUtility.OpenFilePanel("Select a DollFight motion clip", "", "json");
             if (string.IsNullOrEmpty(motion)) return;
             try { HumanoidReplay.ValidateClip(JsonUtility.FromJson<MotionClip>(File.ReadAllText(motion))); }
             catch (System.Exception e) { EditorUtility.DisplayDialog("Invalid replay", e.Message, "Close"); return; }

@@ -20,7 +20,9 @@ uv pip install --python ".venv\Scripts\python.exe" -r requirements.txt
 if errorlevel 1 goto failed
 
 echo.
-echo Done. Next: run fetch_model.cmd to download the hand model.
+call fetch_model.cmd
+if errorlevel 1 exit /b 1
+echo Done.
 exit /b 0
 
 :failed

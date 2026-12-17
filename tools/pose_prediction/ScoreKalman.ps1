@@ -10,14 +10,6 @@ param(
     [switch] $Stream
 )
 $ErrorActionPreference = 'Stop'
-if (-not $UnityCoreModule) {
-    $versionFile = Join-Path $PSScriptRoot '../../unity/ProjectSettings/ProjectVersion.txt'
-    $versionLine = Get-Content -LiteralPath $versionFile | Select-String '^m_EditorVersion: (.+)$'
-    $editorVersion = $versionLine.Matches[0].Groups[1].Value.Trim()
-    $UnityCoreModule = Join-Path $env:ProgramFiles "Unity/Hub/Editor/$editorVersion/Editor/Data/Managed/UnityEngine/UnityEngine.CoreModule.dll"
-}
-$modulePath = (Resolve-Path -LiteralPath $UnityCoreModule).Path
-$project = Join-Path $PSScriptRoot 'ScoreKalman.csproj'
 $sourceCsv = (Resolve-Path -LiteralPath $InputCsv).Path
 $destinationCsv = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputCsv)
 $scoreArguments = @($sourceCsv, $destinationCsv)
@@ -33,5 +25,18 @@ if ($Integrated) {
 if ($AllHorizons) { $scoreArguments += '--all-horizons' }
 if ($Stream) { $scoreArguments += '--stream' }
 if ($RawV2) { $scoreArguments += '--raw-v2' }
+if ($env:DOLLFIGHT_SCORER) {
+    $scorer = (Resolve-Path -LiteralPath $env:DOLLFIGHT_SCORER).Path
+    dotnet $scorer @scoreArguments
+    exit $LASTEXITCODE
+}
+if (-not $UnityCoreModule) {
+    $versionFile = Join-Path $PSScriptRoot '../../unity/ProjectSettings/ProjectVersion.txt'
+    $versionLine = Get-Content -LiteralPath $versionFile | Select-String '^m_EditorVersion: (.+)$'
+    $editorVersion = $versionLine.Matches[0].Groups[1].Value.Trim()
+    $UnityCoreModule = Join-Path $env:ProgramFiles "Unity/Hub/Editor/$editorVersion/Editor/Data/Managed/UnityEngine/UnityEngine.CoreModule.dll"
+}
+$modulePath = (Resolve-Path -LiteralPath $UnityCoreModule).Path
+$project = Join-Path $PSScriptRoot 'ScoreKalman.csproj'
 dotnet run --project $project --configuration Release "-p:UnityCoreModule=$modulePath" -- @scoreArguments
 exit $LASTEXITCODE

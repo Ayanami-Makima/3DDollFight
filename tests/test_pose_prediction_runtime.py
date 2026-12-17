@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_MLP_CS = ROOT / "unity/Assets/AstraUnity/Runtime/PoseResidualMlp.cs"
 LEGACY_DUP_CS = ROOT / "tools/pose_prediction/PoseResidualMlp.cs"
 RUNTIME_WEIGHTS = ROOT / "unity/Assets/Resources/DollFight/PosePrediction/pose-mlp.bytes"
-OUTPUT_WEIGHTS = ROOT / "outputs/pose-prediction/pose-mlp.bin"
+OUTPUT_WEIGHTS = ROOT / "data/models/pose-mlp.bin"
 SCORE_CSPROJ = ROOT / "tools/pose_prediction/ScoreKalman.csproj"
 EXPECTED_PARAMS = 64 * (22 + 24 + 1 + 4) + 24 * 4
 
@@ -21,7 +21,7 @@ def test_runtime_manifold_weights_are_bundled_finite_and_in_sync():
     output_bytes = OUTPUT_WEIGHTS.read_bytes()
     assert len(runtime_bytes) == EXPECTED_PARAMS * 4
     assert runtime_bytes == output_bytes, (
-        "Unity Resources pose-mlp.bytes is out of sync with outputs/pose-prediction/pose-mlp.bin"
+        "Unity Resources pose-mlp.bytes is out of sync with data/models/pose-mlp.bin"
     )
     weights = np.frombuffer(runtime_bytes, dtype="<f4")
     assert weights.shape == (EXPECTED_PARAMS,)

@@ -52,7 +52,7 @@ def export_animation(run):
 
 
 def export_duel(run):
-    """Same arena roots/headings as Motion Lab, applied exactly once.
+    """Apply arena root positions and headings exactly once.
 
     Both output streams use the shared rehearsal clock, including repeated or
     remapped opponent indices. Canonical root X/Z is already represented by

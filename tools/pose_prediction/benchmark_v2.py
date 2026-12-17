@@ -1,6 +1,6 @@
 """Compare fixed eight-frame inference on paired recordings and synthetic occlusion.
 
-Run with --cache-dir .scratch/manifold-v2 to reuse feature tensors when testing
+Run with --cache-dir outputs/training to reuse feature tensors when testing
 new weights. The cache is keyed by the feature code, observation arrays and times.
 """
 
@@ -16,13 +16,13 @@ import numpy as np
 
 if __package__:
     from . import evaluate as e
-    from .manifold_v2 import OUTPUT, batch_features, load_weights, predict
+    from .manifold_v2 import MODELS, OUTPUT, batch_features, load_weights, predict
 else:
     import evaluate as e
-    from manifold_v2 import OUTPUT, batch_features, load_weights, predict
+    from manifold_v2 import MODELS, OUTPUT, batch_features, load_weights, predict
 
 
-DEFAULT_CAPTURE = e.ROOT / "20261210-162426-双摄骨骼.zip"
+DEFAULT_CAPTURE = e.ROOT / "data/local/body-frames.jsonl.gz"
 SLOW = 0.35
 FAST = 1.35
 
@@ -68,16 +68,11 @@ def _features(history, stamps, cache_dir):
 
 
 def _windows(path):
-    recorded = list(e.astra_windows())
+    recorded = list(e.dual_capture_windows(path))
     if not recorded:
-        raise ValueError("No paired Astra CSV windows found")
+        raise ValueError(f"No dual-camera windows found in {path}")
     synthetic, masks, config = e.named_occlusion()
-    dual = []
-    if path is not None:
-        dual = list(e.dual_capture_windows(path))
-        if not dual:
-            raise ValueError(f"No dual-camera windows found in {path}")
-    return recorded, synthetic, masks, config, dual
+    return recorded, synthetic, masks, config
 
 
 def _speed(history, stamps):
@@ -215,12 +210,12 @@ def _by_camera(windows, estimates, speed):
     return report
 
 
-def benchmark(paths, capture=None, cache_dir=None):
+def benchmark(paths, capture=DEFAULT_CAPTURE, cache_dir=None):
     weights = {k: load_weights(p) for k, p in paths.items()}
     if len(weights["v1"]) != 4 or any(len(weights[k]) != 5 for k in ("p1", "v2")):
         raise ValueError("Expected a V1 baseline and two 4-horizon P1/V2 checkpoints")
-    recorded, synthetic, masks, config, dual = _windows(capture)
-    combined = recorded + synthetic + dual
+    recorded, synthetic, masks, config = _windows(capture)
+    combined = recorded + synthetic
     history = np.stack([w[1] for w in combined])
     stamps = np.stack([w[2] for w in combined])
     speed = _speed(history, stamps)
@@ -231,7 +226,6 @@ def benchmark(paths, capture=None, cache_dir=None):
         return {k: v[ix] for k, v in estimates.items()}
 
     config["results"] = _score(synthetic, section(len(recorded), synthetic), masks, synthetic=True)
-    csv_files = sorted((e.ROOT / "tools/hand_tracking").glob("P[12]-joints.csv"))
     report = {
         "model": "DCT-Manifold-siMLPe V2",
         "protocol": {
@@ -248,7 +242,7 @@ def benchmark(paths, capture=None, cache_dir=None):
             k: hashlib.sha256(b"".join(w.tobytes() for w in layers)).hexdigest()
             for k, layers in weights.items()
         },
-        "test_sha256": {path.name: _hash(path) for path in csv_files},
+        "test_sha256": {capture.name: _hash(capture)},
         "test_windows": dict(Counter(w[0] for w in recorded)),
         "results": _score(
             recorded, section(0, recorded), _recorded_masks(recorded, speed[: len(recorded)])
@@ -256,31 +250,20 @@ def benchmark(paths, capture=None, cache_dir=None):
         "by_camera": _by_camera(recorded, section(0, recorded), speed[: len(recorded)]),
         "named_occlusion": config,
     }
-    if dual:
-        key = "dual_capture_20261210" if capture.name.startswith("20261210") else "dual_capture"
-        report["test_sha256"][capture.name] = _hash(capture)
-        report[key] = {
-            "windows": dict(Counter(w[0] for w in dual)),
-            "results": _score(
-                dual,
-                section(len(recorded) + len(synthetic), dual),
-                _recorded_masks(dual, speed[-len(dual) :]),
-            ),
-        }
     return report
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--baseline", type=Path, default=OUTPUT / "pose-mlp-v1.bin")
-    parser.add_argument("--p1", type=Path, default=OUTPUT / "pose-mlp-p1.bin")
-    parser.add_argument("--model", type=Path, default=OUTPUT / "pose-mlp.bin")
+    parser.add_argument("--baseline", type=Path, default=MODELS / "pose-mlp-v1.bin")
+    parser.add_argument("--p1", type=Path, default=MODELS / "pose-mlp-p1.bin")
+    parser.add_argument("--model", type=Path, default=MODELS / "pose-mlp.bin")
     parser.add_argument("--output", type=Path, default=OUTPUT / "results.json")
     parser.add_argument("--cache-dir", type=Path)
-    parser.add_argument(
-        "--dual-capture", type=Path, default=DEFAULT_CAPTURE if DEFAULT_CAPTURE.is_file() else None
-    )
+    parser.add_argument("--dual-capture", type=Path, default=DEFAULT_CAPTURE)
     args = parser.parse_args()
+    if not args.dual_capture.is_file():
+        parser.error("Supply --dual-capture with a body-frames.jsonl.gz file or its ZIP archive.")
     paths = {"v1": args.baseline, "p1": args.p1, "v2": args.model}
     report = benchmark(paths, args.dual_capture, args.cache_dir)
     args.output.parent.mkdir(parents=True, exist_ok=True)

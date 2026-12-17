@@ -159,12 +159,14 @@ def benchmark(paths, capture):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--baseline", type=Path, default=v2.OUTPUT / "pose-mlp-v1.bin")
-    parser.add_argument("--p1", type=Path, default=v2.OUTPUT / "pose-mlp-p1.bin")
-    parser.add_argument("--model", type=Path, default=v2.OUTPUT / "pose-mlp.bin")
+    parser.add_argument("--baseline", type=Path, default=v2.MODELS / "pose-mlp-v1.bin")
+    parser.add_argument("--p1", type=Path, default=v2.MODELS / "pose-mlp-p1.bin")
+    parser.add_argument("--model", type=Path, default=v2.MODELS / "pose-mlp.bin")
     parser.add_argument("--dual-capture", type=Path, default=bench.DEFAULT_CAPTURE)
     parser.add_argument("--output", type=Path, default=v2.OUTPUT / "long-window.json")
     args = parser.parse_args()
+    if not args.dual_capture.is_file():
+        parser.error("Supply --dual-capture with a body-frames.jsonl.gz file or its ZIP archive.")
     paths = {"v1": args.baseline, "p1": args.p1, "v2": args.model}
     report = benchmark(paths, args.dual_capture)
     args.output.parent.mkdir(parents=True, exist_ok=True)

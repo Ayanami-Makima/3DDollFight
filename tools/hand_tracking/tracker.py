@@ -3,9 +3,7 @@
 Returns the raw metric landmarks; callers turn them into a hand skeleton
 (``skeleton.py``) and, as a fallback, finger curls (``curls.py``).
 
-Uses the MediaPipe Tasks ``HandLandmarker`` (the legacy ``mp.solutions`` package
-was removed in 0.10.31). The model file is not stored in Git; fetch it once with
-``fetch_model.cmd``.
+The MediaPipe Tasks model is stored in models/ through Git LFS.
 """
 
 from __future__ import annotations
@@ -72,7 +70,7 @@ class HandTracker:
             raise RuntimeError("MediaPipe 未安装，请先运行 tools/hand_tracking/install.cmd")
         model = Path(model_path) if model_path else DEFAULT_MODEL
         if not model.exists():
-            raise RuntimeError(f"找不到手部模型 {model}，请先运行 fetch_model.cmd")
+            raise RuntimeError(f"找不到手部模型 {model}，请先运行 git lfs pull")
         self.mirror_sides = mirror_sides
         options = mp_vision.HandLandmarkerOptions(
             base_options=mp_tasks.BaseOptions(model_asset_buffer=model.read_bytes()),

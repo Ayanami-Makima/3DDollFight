@@ -1,6 +1,10 @@
 param([string]$UnityEditor = $env:DOLLFIGHT_UNITY_EDITOR, [switch]$WithGraphics)
 $ErrorActionPreference = 'Stop'
-if (-not $UnityEditor) { $UnityEditor = 'D:\unity\Unity Hub\6000.3.27f1\Unity.exe' }
+if (-not $UnityEditor) {
+    $versionFile = Join-Path $PSScriptRoot '../../unity/ProjectSettings/ProjectVersion.txt'
+    $version = ((Get-Content -LiteralPath $versionFile -First 1) -split ': ')[1].Trim()
+    $UnityEditor = Join-Path $env:ProgramFiles "Unity/Hub/Editor/$version/Editor/Unity.exe"
+}
 if (-not (Test-Path -LiteralPath $UnityEditor)) { throw 'Unity Editor not found; pass -UnityEditor or set DOLLFIGHT_UNITY_EDITOR.' }
 if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'build\bin\Release\AstraUnityBridge.exe'))) { throw 'Build the bridge first.' }
 if (-not [Environment]::GetEnvironmentVariable('ALLUSERSPROFILE')) {

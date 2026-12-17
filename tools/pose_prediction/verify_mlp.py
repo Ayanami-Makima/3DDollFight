@@ -34,14 +34,19 @@ def long_windows(recordings):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", type=Path, default=v2.OUTPUT / "pose-mlp.bin")
+    parser.add_argument("--model", type=Path, default=v2.MODELS / "pose-mlp.bin")
     parser.add_argument("--no-benchmark", action="store_true", help="Skip the warm timing loop.")
     parser.add_argument("--raw-v2", action="store_true", help="Check unmodified V2 inference.")
+    parser.add_argument(
+        "--dual-capture", type=Path, default=v1.ROOT / "data/local/body-frames.jsonl.gz"
+    )
     args = parser.parse_args()
+    if not args.dual_capture.is_file():
+        parser.error("Supply --dual-capture with a body-frames.jsonl.gz file or its ZIP archive.")
     weights = v2.load_weights(args.model)
     is_v2 = len(weights) == len(v2.SHAPES)
     horizons = v2.STEPS if is_v2 else v1.HORIZONS
-    recordings = list(v1.astra_windows())
+    recordings = list(v1.dual_capture_windows(args.dual_capture))
     short = [(history, ts) for _, history, ts, _, _ in recordings]
     long = list(long_windows(recordings))
     if not short or not long:

@@ -264,9 +264,9 @@ class BodyOrientationTests(unittest.TestCase):
 
     def test_real_pose_landmarker_distinguishes_front_and_back_views(self):
         model = bo.resolve_pose_model()
-        repo = Path(__file__).resolve().parents[3]
-        front_img = repo / "data" / "avatars" / "experiments" / "mizore-local-turn-20261024.png"
-        back_img = repo / "data" / "avatars" / "experiments" / "mizore-tripo-back-20261024.png"
+        views = Path(__file__).resolve().parents[3] / "data/local/orientation"
+        front_img = views / "front.png"
+        back_img = views / "back.png"
         if model is None or bo.cv2 is None or not front_img.is_file() or not back_img.is_file():
             self.skipTest("MediaPipe pose model or reference images not present")
 

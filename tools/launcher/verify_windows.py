@@ -14,13 +14,17 @@ from pathlib import Path
 base=Path(sys.executable).parents[1]
 for item in sys.path:
     if not Path(item).resolve().is_relative_to(base): raise RuntimeError(item)
-import run, cv2, numpy, mediapipe, pygrabber
+import run, cv2, numpy, mediapipe, pygrabber, export_depth
+from body_orientation import BodyOrientationTracker
 from tracker import HandTracker
 if run.DEFAULT_BRIDGE != base / 'Astra/AstraUnityBridge.exe':
     raise RuntimeError('Bridge resolution failed')
 tracker=HandTracker()
 tracker.close()
-print("Packaged tracking model opened successfully.")
+with BodyOrientationTracker() as pose:
+    if not pose.available:
+        raise RuntimeError("Packaged pose model could not be opened")
+print("Both packaged tracking models opened successfully.")
 """
 
 

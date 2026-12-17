@@ -223,7 +223,7 @@ def train(samples, clips, features, output, device, epochs=(50, 60), seed=2026):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=v1.ROOT / ".scratch/manifold-v2")
+    parser.add_argument("--output", type=Path, default=v1.ROOT / "outputs/training")
     parser.add_argument("--epochs", nargs=2, type=int, default=(50, 60), metavar=("P1", "V2"))
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = parser.parse_args()

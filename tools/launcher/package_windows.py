@@ -29,7 +29,7 @@ NOTES = """DOLL FIGHT    /    Windows x64
 
 选场地时可用滚轮、拖动或左右方向键。点场地缩略图或「进入选角」。
 点击头像切换角色，拖动模型旋转。两人分别确认后，点击开始对战。
-按顺序面向各自的摄像头，双臂平举直到就绪。选图和选角时 Esc 返回上一步。
+各自面向摄像头自然站立，按屏幕提示举手确认。选图和选角时 Esc 返回上一步。
 对局结算后可点击「再来一局」或「更换角色」，快捷键分别为 R 和 T。
 双击启动器默认隐藏摄像头窗口。命令行可附加 -dollfightCameraPreview 或 -dollfightMute。
 
@@ -38,7 +38,8 @@ NOTES = """DOLL FIGHT    /    Windows x64
 已含游戏、动捕片段、识别脚本、Python 发行版及模型。无需安装 Unity 编辑器或系统 Python。
 体感模式另需目标电脑安装对应 Orbbec USB 驱动，并具备有效的骨骼识别授权。
 如需授权文件，可放在 Licenses\\astra-body-license.txt，或设置 ASTRA_BODY_LICENSE 指向它。
-授权文件和机器配置不会随包分发。此包供项目内部换机验证。
+F1 切换双路相机画面，Shift+F1 查看连接状态。
+F2 开始或结束同步录制，录制前请设置 DOLLFIGHT_FFMPEG 指向 ffmpeg.exe。
 动捕数据来自 CMU Graphics Lab Motion Capture Database，片段编号为 14_01、135_04、135_09、135_10。
 """
 
@@ -121,12 +122,12 @@ def build(player: Path, target: Path):
         for name in ("AstraUnityBridge.exe", "Inconsolata.otf"):
             add("Runtime/Astra/" + name, ASTRA / name)
         for name in (
-            "body_orientation bodyfeed curls feed hand3d overlay preview protocol "
+            "body_orientation bodyfeed curls export_depth feed hand3d overlay preview protocol "
             "run skeleton tracker wrist_depth"
         ).split():
             add(f"Runtime/Tracking/{name}.py", TRACKING / (name + ".py"))
-        model = "models/hand_landmarker.task"
-        add("Runtime/Tracking/" + model, TRACKING / model)
+        for model in ("hand_landmarker.task", "pose_landmarker_lite.task"):
+            add(f"Runtime/Tracking/models/{model}", TRACKING / "models" / model)
         for name in ("python.exe", "python3.dll", version + ".dll", "LICENSE.txt"):
             add("Runtime/Python/" + name, PY / name)
         for file in PY.glob("vcruntime*.dll"):
