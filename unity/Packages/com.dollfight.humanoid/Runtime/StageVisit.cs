@@ -58,7 +58,8 @@ namespace DollFight
                 case 0: aim=new Vector3(0,1.24f,3.55f); radius=8.75f; y=2.42f; pan-=11; break;
                 case 1: aim=new Vector3(0,1.74f,4.22f); radius=8.1f; y=2.27f; pan+=12; break;
                 case 2: aim=new Vector3(0,.82f,1.88f); radius=8.7f; y=2.81f; pan-=13; break;
-                case 3: aim=new Vector3(0,1.85f,0); radius=11.4f; y=4.9f; pan-=15; break;
+                // Look toward the village from inside the canopy, as in the match preview.
+                case 3: aim=new Vector3(0,1.12f,0); radius=4.12f; y=1.5f; pan=180+offset*14+t*4; break;
                 default: aim=new Vector3(.25f,2.64f,2.33f); radius=6.5f; y=2.15f; pan+=6; break;
             }
             radius+=.97f*(1-FoyerArt.Out(elapsed/2.2f));

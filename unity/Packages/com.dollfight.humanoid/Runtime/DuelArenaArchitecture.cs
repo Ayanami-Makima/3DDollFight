@@ -19,13 +19,13 @@ namespace DollFight
                 g.Tube(prev,next,wire,wire,color,Finish.Iron,6);prev=next;
             }
         }
-        static void Pennants(ArenaMesh g,Vector3 a,Vector3 b,float sag,int count,bool longFlags)
+        static void Pennants(ArenaMesh g,Vector3 a,Vector3 b,float sag,int count)
         {
             Cable(g,a,b,sag,.011f,Iron);
             Color[] dyes={C(132,66,48),C(174,144,87),C(75,98,116),C(165,157,128),C(76,109,98)};
             for(int i=0;i<count;i++)
             {
-                float length=(longFlags?.371f:.24f)*(.82f+.46f*Hash(130+i));
+                float length=.371f*(.82f+.46f*Hash(130+i));
                 const int folds=7, rows=5;
                 Vector3 Cloth(int k,float drop)
                 {
@@ -43,9 +43,8 @@ namespace DollFight
                 for(int v=0;v<rows;v++)
                 {
                     float upper=v/(float)rows,lower=(v+1)/(float)rows;
-                    float wind=longFlags?1:.44f;
                     g.Quad(Cloth(fold,upper),Cloth(fold+1,upper),Cloth(fold+1,lower),Cloth(fold,lower),
-                        dyes[i%dyes.Length],Finish.Cloth,upper*wind,upper*wind,lower*wind,lower*wind);
+                        dyes[i%dyes.Length],Finish.Cloth,upper,upper,lower,lower);
                 }
             }
         }
@@ -85,8 +84,6 @@ namespace DollFight
                 g.Box(hood-Vector3.up*.07f,P(.43f,.14f,.25f),Iron,Finish.Iron);
                 g.Box(hood-Vector3.up*.15f,P(.37f,.025f,.19f),C(255,207,128),Finish.Lamp);
             }
-            // Small signal flags on the workboat's mast spreader.
-            Pennants(g,P(-2.61f,2.23f,8.04f),P(-1.03f,2.23f,8.04f),.035f,6,false);
         }
 
         static void Candles(ArenaMesh g,Vector3 p,int stems)
@@ -182,7 +179,7 @@ namespace DollFight
                 g.Lathe(p,new[]{new Vector2(.21f,0),new Vector2(.22f,.14f),new Vector2(.13f,.20f),new Vector2(.09f,h-.22f),
                     new Vector2(.15f,h-.17f),new Vector2(.10f,h-.08f),new Vector2(.023f,h+.13f)},C(110,103,79),Finish.Brass,12);
             }
-            Pennants(g,P(-5.39f,3.39f,6.03f),P(4.02f,3.53f,5.04f),.40f,23,true);
+            Pennants(g,P(-5.39f,3.39f,6.03f),P(4.02f,3.53f,5.04f),.40f,23);
         }
     }
 }
