@@ -181,6 +181,57 @@ $$('dialog').forEach(dialog => {
   });
 });
 
+// Figures from the report remain readable as ordinary sections when JS is off.
+const techTabs = $$('.tech-tabs [role="tab"]');
+function selectMethod(active) {
+  techTabs.forEach(tab => {
+    const selected = tab === active;
+    tab.tabIndex = selected ? 0 : -1;
+    tab.setAttribute('aria-selected', String(selected));
+    document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
+  });
+  requestUpdate();
+}
+techTabs.forEach((tab, i) => {
+  tab.addEventListener('click', () => selectMethod(tab));
+  tab.addEventListener('keydown', e => {
+    const count = techTabs.length;
+    const keys = { ArrowRight: (i + 1) % count, ArrowLeft: (i + count - 1) % count, Home: 0, End: count - 1 };
+    if (!Object.hasOwn(keys, e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    const active = techTabs[keys[e.key]];
+    selectMethod(active);
+    active.focus();
+  });
+});
+
+const diagram = $('#diagram');
+const diagramImage = $('.diagram-scroll img');
+const zoom = $('#diagram-zoom');
+function sizeDiagram(large) {
+  diagram.classList.toggle('zoomed', large);
+  zoom.setAttribute('aria-pressed', String(large));
+  zoom.setAttribute('aria-label', large ? local(['适应宽度', 'Fit to width']) : local(['放大图表', 'Zoom in']));
+  $('.diagram-scroll').scrollTo(0, 0);
+}
+zoom.addEventListener('click', () => sizeDiagram(!diagram.classList.contains('zoomed')));
+diagramImage.addEventListener('click', () => zoom.click());
+if (typeof diagram.showModal === 'function') {
+  $$('.technical-figure').forEach((figure, i) => {
+    figure.setAttribute('aria-haspopup', 'dialog');
+    figure.addEventListener('click', e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      const panel = figure.closest('.tech-panel');
+      $('#diagram-title').textContent = techTabs[i].querySelector('span').textContent;
+      diagramImage.alt = panel.querySelector('h3').textContent;
+      diagramImage.src = figure.href;
+      diagram.showModal();
+      sizeDiagram(window.matchMedia('(max-width: 700px)').matches);
+    });
+  });
+}
+
 // The two samples are observations from Figure 3-3, not interpolated motion.
 const times = $$('.times button');
 times.forEach(choice => choice.addEventListener('click', () => {
@@ -316,4 +367,6 @@ language.addEventListener('click', () => {
   setLanguage(!english);
   if (current) window.scrollBy({ top: current.getBoundingClientRect().top - top, behavior: 'instant' });
 });
+$('.tech-tabs').hidden = false;
+selectMethod(techTabs[0]);
 setLanguage(new URLSearchParams(location.search).get('lang') === 'en');

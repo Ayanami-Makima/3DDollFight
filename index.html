@@ -11,9 +11,9 @@
   <meta property="og:url" content="https://ayanami-makima.github.io/3DDollFight/">
   <meta property="og:image" content="https://ayanami-makima.github.io/3DDollFight/images/key-art.webp">
   <link rel="icon" type="image/png" href="images/crane.png">
-  <link rel="stylesheet" href="style.css?v=5c48fd58">
+  <link rel="stylesheet" href="style.css?v=tech-1217">
   <link rel="preload" href="images/key-art.webp" as="image">
-  <script src="showcase.js?v=5c48fd58" defer></script>
+  <script src="showcase.js?v=tech-1217" defer></script>
 </head>
 <body id="top">
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -32,10 +32,6 @@
     <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></symbol>
     <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
     <symbol id="i-zoom" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
-    <symbol id="i-cam" viewBox="0 0 32 32"><rect x="2" y="7" width="28" height="13" rx="4"/><circle cx="10" cy="13.5" r="3"/><circle cx="22" cy="13.5" r="3"/><path d="M16 20v5m-6 0h12"/></symbol>
-    <symbol id="i-pose" viewBox="0 0 32 32"><circle cx="16" cy="5" r="3"/><path d="m5 9 11 4 11-4M16 13v6m-8 8 8-8 8 8"/><circle cx="4" cy="9" r="1.8"/><circle cx="28" cy="9" r="1.8"/><circle cx="8" cy="27" r="1.8"/><circle cx="24" cy="27" r="1.8"/></symbol>
-    <symbol id="i-send" viewBox="0 0 32 32"><path d="M3 10h25l-6-6m7 18H4l6 6"/><circle cx="5" cy="10" r="2.5" fill="currentColor"/><circle cx="27" cy="22" r="2.5" fill="currentColor"/></symbol>
-    <symbol id="i-unity" viewBox="0 0 32 32"><path d="m16 2.5 12 7v13l-12 7-12-7v-13zm0 14 12-7m-12 7-12-7m12 7v13"/></symbol>
   </svg>
 
   <a class="skip" href="#main" data-en="Skip to content">跳到正文</a>
@@ -44,7 +40,7 @@
       <a class="brand" href="#top"><img src="images/crane.png" alt="" width="36" height="36">DOLL FIGHT</a>
       <nav id="nav" aria-label="主导航" data-label="Navigation">
         <a href="#overview" aria-current="location" data-en="Overview">项目概览</a>
-        <a href="#system" data-en="System">系统架构</a>
+        <a href="#system" data-en="Methods">技术实现</a>
         <a href="#vision" data-en="3D Tracking">视觉实测</a>
         <a href="#skills" data-en="Moves">技能展示</a>
         <a href="#matches" data-en="Matches">完整对战</a>
@@ -108,14 +104,59 @@
 
     <section class="section tint" id="system" aria-labelledby="system-title">
       <div class="shell">
-        <h2 id="system-title" data-en="System Architecture">系统架构</h2>
-        <p class="lead" data-en="A C++ bridge sends the skeleton and wrist depth. A Python tracker reads body orientation, palm direction and finger bend from RGB. Unity combines the two streams for each player.">C++ 程序传送骨架和手腕深度，Python 从彩色图中识别身体朝向、掌面方向与手指弯曲程度。Unity 按玩家编号合并两路结果。</p>
-        <ol class="pipeline">
-          <li><svg class="icon" aria-hidden="true"><use href="#i-cam"/></svg><strong data-en="RGB-D Capture">双路采集</strong><small>Orbbec Astra × 2</small></li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-pose"/></svg><strong data-en="Pose &amp; Hands">骨架与手势识别</strong><small>Astra SDK + MediaPipe</small></li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg><strong data-en="Pose recovery">姿态补全</strong><small data-en="V2 · 3,360 parameters">V2 · 3,360 个参数</small></li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-unity"/></svg><strong data-en="Motion &amp; contact">角色驱动与碰撞判定</strong><small>Unity Humanoid</small></li>
-        </ol>
+        <h2 id="system-title" data-en="Technical Approach">技术实现</h2>
+        <div class="mechanism">
+          <div class="tech-tabs" role="tablist" aria-label="技术环节" data-label="Tracking and game mechanics" hidden>
+            <button type="button" role="tab" id="tab-capture" aria-controls="tech-capture" aria-selected="true" tabindex="0"><b aria-hidden="true">01</b><span data-en="RGB-D capture">双路采集</span></button>
+            <button type="button" role="tab" id="tab-predict" aria-controls="tech-predict" aria-selected="false" tabindex="-1"><b aria-hidden="true">02</b><span data-en="Pose recovery">关节补全</span></button>
+            <button type="button" role="tab" id="tab-retarget" aria-controls="tech-retarget" aria-selected="false" tabindex="-1"><b aria-hidden="true">03</b><span data-en="Retargeting">骨骼映射</span></button>
+            <button type="button" role="tab" id="tab-contact" aria-controls="tech-contact" aria-selected="false" tabindex="-1"><b aria-hidden="true">04</b><span data-en="Contact tests">格挡判定</span></button>
+          </div>
+          <article id="tech-capture" class="tech-panel" role="tabpanel" aria-labelledby="tab-capture">
+            <a class="technical-figure" href="report/figures/fig-1-2.webp" target="_blank" rel="noopener" aria-label="放大图 1-2，双路采集" data-label="Enlarge Figure 1-2, RGB-D capture">
+              <img src="report/figures/fig-1-2.webp" width="1920" height="768" alt="" loading="lazy">
+              <span aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span>
+            </a>
+            <div class="tech-text">
+              <h3 data-en="How does each camera track the body and fingers?">相机如何同时追踪身体和手指？</h3>
+              <p data-en="Each player faces one Astra camera. A C++ bridge reads 19 body joints in 3D and the wrist depth. A Python tracker uses MediaPipe to locate 21 landmarks per hand in the RGB image and estimate palm orientation and finger bend. Unity pairs the streams by player and aligns the hand to the wrist.">每位玩家面对一台 Astra。C++ 程序从深度数据中读取 19 个身体关节的三维坐标和手腕深度。Python 用 MediaPipe 在彩色图中定位每只手的 21 个关键点，计算掌面朝向和手指弯曲程度。Unity 按玩家编号配对两路数据，在手腕处对齐身体与手部动作。</p>
+              <a class="read-page" href="report/3DDollFight.pdf#page=2" data-page="2" target="_blank" rel="noopener"><span data-en="Figure 1-2 · Read page 2">图 1-2 · 阅读报告第 2 页</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+            </div>
+          </article>
+          <article id="tech-predict" class="tech-panel" role="tabpanel" aria-labelledby="tab-predict">
+            <a class="technical-figure" href="report/figures/fig-3-5.webp" target="_blank" rel="noopener" aria-label="放大图 3-5，关节补全" data-label="Enlarge Figure 3-5, Pose recovery">
+              <img src="report/figures/fig-3-5.webp" width="1920" height="768" alt="" loading="lazy">
+              <span aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span>
+            </a>
+            <div class="tech-text">
+              <h3 data-en="How does the wrist keep moving when it disappears?">出拳时手腕被挡住，角色的手怎么跟上？</h3>
+              <p data-en="The 3,360-parameter V2 network uses a discrete cosine transform (DCT) to describe the shape of recent motion. It combines this with speed and joint visibility to predict changes in the elbow-to-wrist vector. As the elbow advances, the measured forearm length constrains the estimated wrist position.">V2 网络有 3,360 个参数。它用离散余弦变换（DCT）提取近期轨迹的形状，结合速度和关节可见性，预测从肘到腕的向量变化。即使肘部继续前移，系统也能按实测前臂长度修正手腕位置，避免手臂突然缩短。</p>
+              <a class="read-page" href="report/3DDollFight.pdf#page=8" data-page="8" target="_blank" rel="noopener"><span data-en="Figure 3-5 · Read page 8">图 3-5 · 阅读报告第 8 页</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+            </div>
+          </article>
+          <article id="tech-retarget" class="tech-panel" role="tabpanel" aria-labelledby="tab-retarget">
+            <a class="technical-figure" href="report/figures/fig-3-7.webp" target="_blank" rel="noopener" aria-label="放大图 3-7，骨骼映射" data-label="Enlarge Figure 3-7, Retargeting">
+              <img src="report/figures/fig-3-7.webp" width="1920" height="937" alt="" loading="lazy">
+              <span aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span>
+            </a>
+            <div class="tech-text">
+              <h3 data-en="How do fighters with different arm lengths throw the same punch?">角色臂长不同，出拳怎么同步？</h3>
+              <p data-en="Unity takes the 3D vector from the left elbow (3) to the wrist (16) and turns the fighter’s forearm to match its direction. Each fighter keeps their own bone lengths. When the shoulder, elbow and wrist nearly line up, the system gives more weight to the previous bend plane to prevent the elbow from flipping.">以左前臂为例，Unity 先算出从肘关节（3）指向手腕（16）的三维向量，再让角色的前臂转向同一方向，保留角色自身的骨长。手臂伸直时，肩、肘、腕几乎共线。系统会更多地参考上一帧的弯曲平面，防止手肘突然翻转。</p>
+              <a class="read-page" href="report/3DDollFight.pdf#page=10" data-page="10" target="_blank" rel="noopener"><span data-en="Figure 3-7 · Read page 10">图 3-7 · 阅读报告第 10 页</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+            </div>
+          </article>
+          <article id="tech-contact" class="tech-panel" role="tabpanel" aria-labelledby="tab-contact">
+            <a class="technical-figure" href="report/figures/fig-4-3.webp" target="_blank" rel="noopener" aria-label="放大图 4-3，格挡判定" data-label="Enlarge Figure 4-3, Contact tests">
+              <img src="report/figures/fig-4-3.webp" width="1920" height="876" alt="" loading="lazy">
+              <span aria-hidden="true"><svg class="icon"><use href="#i-zoom"/></svg></span>
+            </a>
+            <div class="tech-text">
+              <h3 data-en="How does the game catch a block between frames?">两帧之间挡住的侧踢，游戏怎么判断？</h3>
+              <p data-en="The game models the forearm and foot as capsules. In two poses 33.3 ms apart, the capsules were separated by 18.9 mm and 10.1 mm. Linear interpolation of the joint positions revealed 8.9 mm of overlap at 10 ms. That contact registered as a block and saved P1 16 HP.">系统用胶囊体近似前臂和脚。在这次侧踢中，相隔 33.3 毫秒的两帧里，两个胶囊体的间隙分别为 18.9 和 10.1 毫米。对关节位置做线性插值后，系统发现第 10 毫秒时两者已重叠 8.9 毫米。这一脚被判为格挡，P1 免受 16 点伤害。</p>
+              <a class="read-page" href="report/3DDollFight.pdf#page=13" data-page="13" target="_blank" rel="noopener"><span data-en="Figure 4-3 · Read page 13">图 4-3 · 阅读报告第 13 页</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+            </div>
+          </article>
+        </div>
         <div id="tracking-grid" class="grid grid-3"></div>
         <details class="method">
           <summary><span data-en="How the game distinguishes steps, turns and punches">怎样区分走位、转身和出拳？</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></summary>
@@ -215,7 +256,7 @@
         <figure><img src="report/figures/reflect-3.webp" width="1280" height="800" alt="" loading="lazy"><figcaption><span data-en="Return">返回</span> <b>45.367 s</b></figcaption></figure>
       </div>
       <div class="figure-text">
-        <p data-en="The wrist and three knuckles define the plane of the palm. In Storm Dial, P2 angles the shield toward P1’s pink ice projectile. At impact the projectile turns cyan and travels back toward P1.">系统用手腕和三个指根关节确定掌面方向。在风暴星台，P2 调整掌盾角度，挡住 P1 发射的粉色冰晶。碰到掌盾后，冰晶变成青色并飞回 P1 一侧。</p>
+        <p data-en="The wrist and middle knuckle define one axis. The index and little knuckles define another. Their cross product gives the palm normal. When the projectile hits the shield, only the velocity component along that normal reverses. By turning the palm, P2 sends the pink projectile back toward P1 in cyan.">从手腕指向中指根部、从食指根部指向小指根部，这两个向量的叉积给出掌面法线的方向。冰晶碰到掌盾时，沿法线的速度分量反向，沿掌面的分量保持不变。图中 P2 转动手掌，让粉色冰晶变为青色并飞回 P1 一侧。</p>
         <a class="read-page" href="report/3DDollFight.pdf#page=9" data-page="9" target="_blank" rel="noopener"><span data-en="Figure 3-6 and reflection geometry · p. 9">查看图 3-6 与反射原理 · 第 9 页</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
       </div>
       </div>
@@ -292,6 +333,17 @@
   <a href="#top" class="to-top" aria-label="返回顶部" data-label="Back to top" hidden>
     <svg class="icon" aria-hidden="true"><use href="#i-up"/></svg>
   </a>
+
+  <dialog id="diagram" aria-labelledby="diagram-title">
+    <div class="paper-bar">
+      <h3 id="diagram-title"></h3>
+      <button id="diagram-zoom" type="button" aria-label="放大图表" data-label="Zoom in" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-zoom"/></svg></button>
+      <button class="close" type="button" autofocus aria-label="关闭" data-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="diagram-scroll" tabindex="0">
+      <img alt="">
+    </div>
+  </dialog>
 
   <dialog id="paper" aria-labelledby="paper-title">
     <div class="paper-bar">
