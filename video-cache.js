@@ -10,6 +10,11 @@ class VideoCache {
     this.streaming = false;
     this.running = null;
     this.selected = null;
+    this.retryTimer = null;
+    this.retryRound = 0;
+    window.addEventListener('online', () => {
+      if (!this.paused && this.queue.some(file => file.failed)) this.retryFailed();
+    });
     this.restoring = true;
     this.restore();
   }
@@ -40,7 +45,15 @@ class VideoCache {
   toggle() {
     const retry = !this.paused && this.queue.every(file => file.blob || file.failed);
     if (!retry) this.paused = !this.paused;
-    if (!this.paused) for (const file of this.queue) file.failed = false;
+    if (this.paused) this.schedule();
+    else this.retryFailed();
+  }
+
+  retryFailed() {
+    clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    this.retryRound = 0;
+    for (const file of this.queue) file.failed = false;
     this.schedule();
   }
 
@@ -74,6 +87,17 @@ class VideoCache {
         this.running = null;
         this.schedule();
       });
+    } else if (!this.paused && !this.streaming && !this.retryTimer && this.retryRound < 2 &&
+        this.queue.some(file => file.failed)) {
+      // Finish the other clips first. Keep completed parts and only retry
+      // missing ranges, with a bounded backoff for interrupted connections.
+      this.retryTimer = setTimeout(() => {
+        this.retryTimer = null;
+        if (this.paused || this.streaming) return;
+        this.retryRound++;
+        for (const file of this.queue) file.failed = false;
+        this.schedule();
+      }, this.retryRound === 0 ? 3000 : 12000);
     }
     this.onChange();
     if (focus && (focus.blob || focus.failed)) {
