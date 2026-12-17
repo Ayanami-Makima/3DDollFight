@@ -11,9 +11,9 @@
   <meta property="og:url" content="https://ayanami-makima.github.io/3DDollFight/">
   <meta property="og:image" content="https://ayanami-makima.github.io/3DDollFight/images/key-art.webp">
   <link rel="icon" type="image/png" href="images/crane.png">
-  <link rel="stylesheet" href="style.css?v=tech-1217">
+  <link rel="stylesheet" href="style.css?v=play-1217">
   <link rel="preload" href="images/key-art.webp" as="image">
-  <script src="showcase.js?v=tech-1217" defer></script>
+  <script src="showcase.js?v=play-1217" defer></script>
 </head>
 <body id="top">
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -85,7 +85,7 @@
           <svg class="icon" aria-hidden="true"><use href="#i-film"/></svg><span data-en="Matches">完整对战</span>
         </a>
       </div>
-      <a class="trailer" id="trailer" href="videos/trailer.mp4?v=1660bd45" aria-label="播放游戏宣传片，50 秒" data-label="Play the 50-second trailer">
+      <a class="trailer" id="trailer" href="videos/play/720/trailer.mp4?v=1660bd45" data-original="videos/trailer.mp4?v=1660bd45" aria-label="播放游戏宣传片，50 秒" data-label="Play the 50-second trailer">
         <img src="images/key-art.webp" width="1672" height="942" alt="" fetchpriority="high">
         <span class="trailer-overlay">
           <span class="play"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg></span>
@@ -316,7 +316,7 @@
         </div>
       </div>
     </section>
-    <noscript><p class="shell">请开启 JavaScript 以浏览全部演示。<a href="videos/trailer.mp4?v=1660bd45">播放宣传片</a></p></noscript>
+    <noscript><p class="shell">请开启 JavaScript 以浏览全部演示。<a href="videos/play/360/trailer.mp4?v=1660bd45">流畅版</a> · <a href="videos/play/720/trailer.mp4?v=1660bd45">高清版</a> · <a href="videos/trailer.mp4?v=1660bd45">原画</a></p></noscript>
   </main>
 
   <footer>
@@ -366,6 +366,13 @@
   <dialog id="viewer" aria-labelledby="viewer-title">
     <div class="viewer-head">
       <span id="position"></span>
+      <div class="video-settings" hidden>
+        <span id="play-state" role="status"></span>
+        <label class="quality">
+          <span data-en="Quality">清晰度</span>
+          <select id="quality" aria-label="视频清晰度" data-label="Video quality"></select>
+        </label>
+      </div>
       <button class="close" type="button" autofocus aria-label="关闭" data-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
     <div id="media"></div>

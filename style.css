@@ -222,7 +222,18 @@ dialog::backdrop { background: rgb(5 12 24 / .78); backdrop-filter: blur(7px); }
 #viewer { width: min(1100px, 94vw); max-width: none; max-height: 96dvh; background: #10192a; color: white; }
 .viewer-head, .viewer-foot, .pager, dialog button { display: flex; align-items: center; }
 .viewer-head, .viewer-foot { justify-content: space-between; gap: 20px; }
-.viewer-head { padding: 6px 12px 6px 22px; }
+.viewer-head { padding: 6px 12px 6px 22px; gap: 10px; }
+.video-settings, .quality { display: flex; align-items: center; gap: 9px; }
+.video-settings { margin-left: auto; font-size: 13px; color: #c2cede; }
+#play-state { color: #ffdfac; }
+#play-state:empty { display: none; }
+.quality select {
+  cursor: pointer; color-scheme: dark; font: 600 13px/1.3 "Segoe UI", "Microsoft YaHei", sans-serif;
+  min-height: 34px; padding: 5px 7px; color: white; background: #26364d;
+  border-radius: 7px; border: 1px solid #52627a; font-variant-numeric: tabular-nums;
+}
+.quality select:is(:hover, :focus-visible) { border-color: #bdd3f3; }
+.quality select:focus-visible { outline: 2px solid #91caff; outline-offset: 2px; }
 #position { font: 600 13px/1.5 "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .12em; color: #d4dbea; }
 dialog button { width: 39px; height: 39px; justify-content: center; color: inherit; border-radius: 50%; transition: background .2s; }
 #media { background: #070c17; display: grid; place-items: center; }
@@ -346,6 +357,10 @@ dialog button { width: 39px; height: 39px; justify-content: center; color: inher
   .photo, .photo:nth-child(even) { aspect-ratio: 1.22; }
   .photo:last-child { grid-column: 1 / -1; aspect-ratio: 1.85; }
   .viewer-head { padding: 3px 7px 3px 14px; }
+  .viewer-head:has(.video-settings:not([hidden])) #position { font-size: 11px; letter-spacing: .03em; }
+  .quality > span { display: none; }
+  .quality select { font-size: 12px; padding-inline: 4px; }
+  .video-settings { gap: 6px; font-size: 11px; }
   .viewer-foot { padding: 13px 14px; gap: 10px; }
   .viewer-foot h3 { font-size: 15px; }
   .viewer-foot p:not(:empty) { font-size: 12px; }
@@ -366,6 +381,9 @@ dialog button { width: 39px; height: 39px; justify-content: center; color: inher
   #viewer { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; }
   #media :is(video, img) { height: 100dvh; max-height: none; }
   .viewer-head { position: absolute; top: 4px; right: 5px; z-index: 1; padding: 0; }
+  .video-settings { position: fixed; top: 6px; left: 8px; }
+  .quality > span, #play-state { display: none; }
+  .quality select { background: #10192ad9; }
   .viewer-head button, .pager button { background: #10192ac4; }
   #position { display: none; }
   .viewer-foot { position: absolute; top: 4px; right: 54px; padding: 0; }
@@ -541,6 +559,10 @@ dialog button { width: 39px; height: 39px; justify-content: center; color: inher
   .byline { flex-direction: column; }
   .byline i { display: none; }
   .contents { grid-template-columns: 1fr; }
+}
+@media (max-width: 420px) {
+  .viewer-head:has(#play-state:not(:empty)) #position { display: none; }
+  .viewer-head:has(#play-state:not(:empty)) .video-settings { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto; }

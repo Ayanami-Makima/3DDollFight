@@ -67,9 +67,10 @@ const groups = {
 };
 
 const poster = item => 'images/' + (item.image || item.id) + '.webp';
-const url = item => {
-  if (item.id === 'trailer') return $('#trailer').getAttribute('href');
-  return item.time ? 'videos/' + item.id + '.mp4' : poster(item);
+const url = (item, tier = '720') => {
+  if (!item.time) return poster(item);
+  const original = item.id === 'trailer' ? $('#trailer').dataset.original : 'videos/' + item.id + '.mp4';
+  return tier === 'original' ? original : original.replace('videos/', 'videos/play/' + tier + '/');
 };
 const tag = index => (english ? 'Ultimate ' : '大招 ') + number(index + 1);
 function mediaCard(group, item, index) {
@@ -106,8 +107,117 @@ function renderCards() {
 }
 const viewer = $('#viewer');
 const media = $('#media');
+const settings = $('.video-settings');
+const quality = $('#quality');
+const state = $('#play-state');
+let stopPlayback;
+let slowUntil = 0;
+
+// Estimate the route to this site using images already fetched by the page.
+// No speed-test download or video prefetch is needed.
+function initialTier() {
+  const net = navigator.connection;
+  if (net?.saveData || /2g/.test(net?.effectiveType) || performance.now() < slowUntil) return '360';
+  let mbps = net?.downlink || (net?.effectiveType === '3g' ? 1.5 : Infinity);
+  const samples = performance.getEntriesByType('resource').filter(entry =>
+    entry.transferSize > 128000 && entry.responseEnd > entry.responseStart &&
+    performance.now() - entry.responseEnd < 90000 && entry.name.includes('/images/'));
+  const image = samples.sort((a, b) => b.encodedBodySize - a.encodedBodySize)[0];
+  if (image) mbps = Math.min(mbps, image.encodedBodySize * .008 / (image.responseEnd - image.responseStart));
+  return mbps < 1.4 ? '360' : mbps < 2.9 ? '540' : '720';
+}
+
+function startPlayback(video, item) {
+  const controller = new AbortController();
+  const options = { signal: controller.signal };
+  const auto = new Option('', 'auto');
+  const choices = [auto, new Option('360p · ' + local(['流畅', 'Low']), '360'),
+    new Option('540p · ' + local(['标清', 'SD']), '540'), new Option('720p · ' + local(['高清', 'HD']), '720')];
+  if (item.id === 'trailer') choices.push(new Option('1080p · 60 fps', '1080'));
+  choices.push(new Option(local(['原画', 'Original']), 'original'));
+  quality.replaceChildren(...choices);
+  quality.value = 'auto';
+  settings.hidden = false;
+  video.preload = 'auto';
+  let tier, resumeAt = 0, rate = 1, delay, fallback, lastWait = -Infinity;
+  let hasPlayed = false;
+  const failed = new Set();
+  function labelAuto() {
+    auto.text = local(['自动', 'Auto']) + (quality.value === 'auto' ? ' · ' + tier + 'p' : '');
+  }
+  function clearWait() {
+    clearTimeout(delay);
+    clearTimeout(fallback);
+    state.textContent = '';
+  }
+  function load(next, play) {
+    clearWait();
+    if (video.readyState >= 1) {
+      resumeAt = video.ended ? 0 : video.currentTime;
+      rate = video.playbackRate;
+    }
+    tier = next;
+    hasPlayed = false;
+    lastWait = -Infinity;
+    labelAuto();
+    $('#viewer-caption').textContent = local(item.note);
+    video.src = url(item, tier);
+    video.load();
+    if (play) video.play().catch(() => { /* Leave native controls available. */ });
+  }
+  function reduceQuality() {
+    if (quality.value !== 'auto' || video.paused || video.ended || video.seeking ||
+        video.readyState >= 3 || tier === '360' || failed.has('360')) return;
+    slowUntil = performance.now() + 90000;
+    load('360', true);
+  }
+  function waiting() {
+    if (video.paused || video.seeking) return;
+    clearWait();
+    delay = setTimeout(() => { state.textContent = local(['缓冲中…', 'Buffering…']); }, 600);
+    // Allow time for a cold connection. Once playing, react to prolonged or repeated stalls.
+    const early = video.currentTime - resumeAt < 1.5;
+    const repeated = performance.now() - lastWait < 10000;
+    if (hasPlayed) lastWait = performance.now();
+    const grace = early || repeated ? 300 : 1100;
+    fallback = setTimeout(reduceQuality, hasPlayed ? grace : 5000);
+  }
+  quality.addEventListener('change', () => {
+    const next = quality.value === 'auto' ? initialTier() : quality.value;
+    failed.clear();
+    if (next !== tier || video.error) load(next, !video.paused || Boolean(video.error));
+    else labelAuto();
+  }, options);
+  video.addEventListener('loadedmetadata', () => {
+    video.playbackRate = rate;
+    if (resumeAt > 0) video.currentTime = Math.min(resumeAt, video.duration);
+  }, options);
+  video.addEventListener('waiting', waiting, options);
+  video.addEventListener('playing', () => { hasPlayed = true; clearWait(); }, options);
+  for (const event of ['pause', 'ended', 'seeking', 'canplay']) video.addEventListener(event, clearWait, options);
+  video.addEventListener('error', () => {
+    clearWait();
+    failed.add(tier);
+    const next = ['360', '540', '720'].find(t => !failed.has(t));
+    if (next) {
+      quality.value = 'auto';
+      load(next, true);
+      return;
+    }
+    const link = document.createElement('a');
+    link.href = url(item, 'original');
+    link.textContent = local(['打开原视频', 'Open original video']);
+    $('#viewer-caption').replaceChildren(link);
+  }, options);
+  stopPlayback = () => { controller.abort(); clearWait(); };
+  load(initialTier(), true);
+}
+
 let activeGroup, activeIndex;
 function unload() {
+  stopPlayback?.();
+  stopPlayback = null;
+  settings.hidden = true;
   const video = media.querySelector('video');
   if (video) {
     video.pause();
@@ -135,20 +245,13 @@ function showMedia(group, index) {
     player.loop = group === 'move';
     player.poster = poster(item);
     player.setAttribute('aria-label', title);
-    player.addEventListener('error', () => {
-      if (!player.hasAttribute('src')) return;
-      const fallback = document.createElement('a');
-      fallback.href = url(item);
-      fallback.textContent = local(['在浏览器中打开原视频', 'Open the video directly']);
-      $('#viewer-caption').replaceChildren(fallback);
-    });
   } else {
     player.alt = title;
+    player.src = url(item);
   }
-  player.src = url(item);
   media.append(player);
   if (!viewer.open) viewer.showModal();
-  if (isVideo) player.play().catch(() => { /* Native controls remain available. */ });
+  if (isVideo) startPlayback(player, item);
 }
 
 $('#trailer').dataset.group = 'trailer';
@@ -162,7 +265,7 @@ $('main').addEventListener('click', event => {
 $('#prev').addEventListener('click', () => showMedia(activeGroup, activeIndex - 1));
 $('#next').addEventListener('click', () => showMedia(activeGroup, activeIndex + 1));
 viewer.addEventListener('keydown', event => {
-  if (event.target.tagName === 'VIDEO' || groups[activeGroup].length < 2 || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.target.matches('video, select') || groups[activeGroup].length < 2 || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
     event.preventDefault();
     showMedia(activeGroup, activeIndex + (event.key === 'ArrowRight' ? 1 : -1));
