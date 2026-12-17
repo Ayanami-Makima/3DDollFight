@@ -25,7 +25,7 @@ jobs:
           sha256sum --check .trailer/sha256
           mkdir _site
           sha256sum --check report/sha256
-          cp -R index.html style.css showcase.js fonts images videos report _site/
+          cp -R index.html style.css video-cache.js showcase.js fonts images videos report _site/
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site

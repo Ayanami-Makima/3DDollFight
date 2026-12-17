@@ -11,9 +11,10 @@
   <meta property="og:url" content="https://ayanami-makima.github.io/3DDollFight/">
   <meta property="og:image" content="https://ayanami-makima.github.io/3DDollFight/images/key-art.webp">
   <link rel="icon" type="image/png" href="images/crane.png">
-  <link rel="stylesheet" href="style.css?v=play-1217">
+  <link rel="stylesheet" href="style.css?v=cache-1217a">
   <link rel="preload" href="images/key-art.webp" as="image">
-  <script src="showcase.js?v=play-1217" defer></script>
+  <script src="video-cache.js?v=cache-1217a" defer></script>
+  <script src="showcase.js?v=cache-1217a" defer></script>
 </head>
 <body id="top">
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
@@ -92,6 +93,11 @@
           <span class="trailer-title"><span data-en="Official Trailer">游戏宣传片</span><b aria-hidden="true">·</b><span>00:50</span></span>
         </span>
       </a>
+      <div class="preload" hidden>
+        <span id="trailer-state"></span>
+        <span class="preload-total"></span>
+        <button type="button" id="preload-toggle"></button>
+      </div>
     </section>
 
     <section class="abstract shell" aria-labelledby="intro-title">
@@ -375,7 +381,17 @@
       </div>
       <button class="close" type="button" autofocus aria-label="关闭" data-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
-    <div id="media"></div>
+    <div class="screen">
+      <div id="media"></div>
+      <div id="preparing" hidden>
+        <div class="preparing-panel">
+          <strong id="prepare-label" role="status"></strong>
+          <progress id="prepare-progress" max="100" aria-labelledby="prepare-label"></progress>
+          <span id="prepare-detail"></span>
+          <button id="stream-now" type="button" data-en="Stream now">立即在线播放</button>
+        </div>
+      </div>
+    </div>
     <div class="viewer-foot">
       <div aria-live="polite">
         <h3 id="viewer-title"></h3>
