@@ -24,6 +24,7 @@
 #include <unordered_map>
 #include <vector>
 #include "wrist_depth.hpp"
+#include "record_depth.hpp"
 
 namespace {
 volatile LONG running = 1;
@@ -847,7 +848,9 @@ int main(int argc, char** argv) {
         const std::string session = std::to_string(GetCurrentProcessId()) + "-" + std::to_string(
             std::chrono::system_clock::now().time_since_epoch().count());
         WristDepthSender wristDepth;
+        RecordDepthRing recordDepth;
         if (wristDepthPort) {
+            recordDepth.open(session);
             wristDepth.open(wristDepthPort, session);
             wristDepth.configure(sensor.sensor, sensor.depth);
         }
@@ -1027,7 +1030,10 @@ int main(int argc, char** argv) {
                 rc = astra_frame_get_bodyframe(frame, &bodyFrame);
                 if (rc == ASTRA_STATUS_SUCCESS) rc = astra_bodyframe_get_frameindex(bodyFrame, &index);
                 if (rc == ASTRA_STATUS_SUCCESS) rc = astra_bodyframe_body_list(bodyFrame, &bodies);
-                if (rc == ASTRA_STATUS_SUCCESS && wristDepthPort) wristDepth.publish(frame, bodyFrame);
+                if (rc == ASTRA_STATUS_SUCCESS && wristDepthPort) {
+                    recordDepth.publish(frame, sequence, index);
+                    wristDepth.publish(frame, bodyFrame);
+                }
                 astra_reader_close_frame(&frame);
                 // With the colour stream running, a frame may carry colour only.
                 if (rc != ASTRA_STATUS_SUCCESS && !colorPort && !wristDepthPort) check(rc, "read_body_frame");

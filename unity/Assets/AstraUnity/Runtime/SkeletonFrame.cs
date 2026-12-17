@@ -12,11 +12,20 @@ namespace AstraUnity
     }
 
     [Serializable]
+    public sealed class SensorPixel
+    {
+        public bool ok;
+        public float x, y;
+    }
+
+    [Serializable]
     public sealed class SkeletonJoint
     {
         public int type;
         public int status;
         public Vector3 position;
+        // The depth grid and the bridge's projected screen grid can differ.
+        public SensorPixel depth, screen;
         // Astra's original 3x3 matrix, row-major. No Unity rotation conversion applied.
         public float[] orientation;
     }

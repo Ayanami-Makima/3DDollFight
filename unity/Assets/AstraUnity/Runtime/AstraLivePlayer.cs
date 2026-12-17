@@ -1025,7 +1025,7 @@ namespace AstraUnity
         void Update()
         {
             WriteStatus();
-            if (Slot == 0) UpdateCameraPanel();
+            if (Slot == 0) { UpdateCameraPanel(); UpdateRecording(); }
             WatchPipeline();
             if (game == null)
             {
@@ -2641,6 +2641,7 @@ namespace AstraUnity
 
         void OnGUI()
         {
+            if (Slot == 0) DrawRecording();
             if (DuelPresentationLayout.CameraPanelVisible)
             {
                 if (Slot == 0) DrawCameraPanel();
@@ -2766,6 +2767,7 @@ namespace AstraUnity
         // gone, which made every later Play fail to bind.
         void OnDisable()
         {
+            CloseRecording();
             ReleaseCameraPanel();
             if (live[Slot] != this) return;
             if (Slot == 0) SetCameraPanel(false);
@@ -2773,6 +2775,6 @@ namespace AstraUnity
             StopPipeline();
         }
 
-        void OnApplicationQuit() { StopSender(); StopPipeline(); }
+        void OnApplicationQuit() { CloseRecording(); StopSender(); StopPipeline(); }
     }
 }
