@@ -1,2 +1,4 @@
 /.trailer/*.part binary
 /.trailer/sha256 text eol=lf
+/report/sha256 text eol=lf
+/report/*.pdf binary

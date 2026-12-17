@@ -3,20 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DOLL FIGHT ｜ 基于 RGB-D 视觉的双人体感格斗游戏</title>
-  <meta name="description" content="Doll Fight 是一个 3D 视觉课程项目。两台 RGB-D 摄像头分别追踪两名玩家的身体与手指，实时驱动 Unity 中的角色。观看宣传片、技能演示、完整对战和现场实录。">
+  <title>3DDollFight ｜ 基于三维动作追踪的双人体感格斗游戏</title>
+  <meta name="description" content="华南理工大学未来技术学院 3D 视觉课程项目 3DDollFight。对照彩色图、深度图和游戏画面，了解两台 RGB-D 相机怎样驱动角色走位、出拳与格挡。查看实测数据、完整对战和项目报告。">
   <meta name="theme-color" content="#ffffff">
   <meta property="og:title" content="DOLL FIGHT · 双人体感格斗">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://ayanami-makima.github.io/3DDollFight/">
   <meta property="og:image" content="https://ayanami-makima.github.io/3DDollFight/images/key-art.webp">
   <link rel="icon" type="image/png" href="images/crane.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=5c48fd58">
   <link rel="preload" href="images/key-art.webp" as="image">
-  <script src="showcase.js?v=3eac43fe" defer></script>
+  <script src="showcase.js?v=5c48fd58" defer></script>
 </head>
 <body id="top">
   <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-paper" viewBox="0 0 24 24"><path d="M14 2H5a1 1 0 0 0-1 1v18a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8zM14 2v6h6M8 12h8M8 16h6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
     <symbol id="i-code" viewBox="0 0 24 24">
       <path fill="currentColor" stroke="none" d="M12 .8a11.5 11.5 0 0 0-3.64 22.41c.57.11.78-.25.78-.55v-2.15c-3.19.69-3.86-1.35-3.86-1.35-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.69 1.25 3.34.96.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.19-1.49 3.16-1.18 3.16-1.18.63 1.59.23 2.76.12 3.05a4.45 4.45 0 0 1 1.18 3.08c0 4.41-2.69 5.38-5.25 5.66.42.36.78 1.06.78 2.14v3.16c0 .31.21.67.79.55A11.5 11.5 0 0 0 12 .8Z"/>
     </symbol>
@@ -42,9 +45,11 @@
       <nav id="nav" aria-label="主导航" data-label="Navigation">
         <a href="#overview" aria-current="location" data-en="Overview">项目概览</a>
         <a href="#system" data-en="System">系统架构</a>
+        <a href="#vision" data-en="3D Tracking">视觉实测</a>
         <a href="#skills" data-en="Moves">技能展示</a>
         <a href="#matches" data-en="Matches">完整对战</a>
         <a href="#live" data-en="Live Demo">现场实录</a>
+        <a href="#report" data-en="Report">项目报告</a>
       </nav>
       <div class="utilities">
         <button id="language" class="language" type="button" aria-label="Switch to English">
@@ -60,11 +65,20 @@
   <main id="main">
     <section class="hero shell" id="overview" aria-labelledby="project">
       <h1 id="project">
-        <img class="wordmark" src="images/wordmark.webp" width="820" height="534" alt="DOLL FIGHT">
-        <span data-en="A Two-Player Motion-Controlled Fighting Game with RGB-D Cameras">基于 RGB-D 视觉的双人体感格斗游戏</span>
+        <img class="wordmark" src="images/wordmark.webp" width="820" height="534" alt="3DDollFight">
+        <span data-en="A Two-Player Fighting Game Driven by 3D Motion Tracking">基于三维动作追踪的双人体感格斗游戏</span>
       </h1>
-      <p class="byline"><span data-en="3D Computer Vision Course Project">3D 视觉课程项目</span><i aria-hidden="true"></i>2026</p>
+      <p class="authors" lang="en">
+        <span>Yue Chu<sup>*</sup></span> <span>Junming Mei<sup>*</sup></span> <span>Jiajun Tu<sup>*</sup></span>
+        <span>Sicheng Wan<sup>*</sup></span> <span>Tenghao Wang<sup>*</sup></span> <span>Hanyu Yang<sup>*</sup></span>
+        <span>Huaidong Zhang<sup>†</sup></span>
+      </p>
+      <p class="byline"><span data-en="School of Future Technology, South China University of Technology">华南理工大学未来技术学院</span><i aria-hidden="true"></i><span data-en="3D Vision Course Project · 2026">3D 视觉课程项目 · 2026</span></p>
+      <p class="authorship"><span data-en="* Equal contribution">* 同等贡献</span><span data-en="† Corresponding author">† 通讯作者</span></p>
       <div class="actions">
+        <a class="paper-link" href="report/3DDollFight.pdf" target="_blank" rel="noopener">
+          <svg class="icon" aria-hidden="true"><use href="#i-paper"/></svg><span data-en="Report PDF">项目报告 PDF</span>
+        </a>
         <a href="https://github.com/Ayanami-Makima/3DDollFight" target="_blank" rel="noopener noreferrer">
           <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg><span data-en="Code">项目代码</span>
         </a>
@@ -87,60 +101,179 @@
     <section class="abstract shell" aria-labelledby="intro-title">
       <h2 id="intro-title" data-en="Abstract">项目简介</h2>
       <div class="summary">
-        <p data-en="In Doll Fight, two players control their fighters by moving in front of separate RGB-D cameras. Raise a palm to deflect a projectile, lift both arms to close the distance, or strike a W pose to launch a character’s signature move. No handheld controllers or wearable sensors are needed.">在 Doll Fight 里，两名玩家各自站在一台 RGB-D 摄像头前，就能用身体控制角色对战。张开手掌可以反弹飞来的冰晶，双手举过头顶可以瞬移到对手面前，双臂摆成 W 形就能发动角色专属大招。整个过程无需手柄或穿戴式传感器。</p>
-        <p data-en="The system combines 19 body joints from the Astra depth camera with 21 landmarks per hand from MediaPipe. Unity maps these movements to four playable characters across five arenas. The match recordings show both camera feeds alongside the action so you can compare each gesture with the in-game response.">系统将 Astra 深度相机追踪的 19 个人体关节与 MediaPipe 识别的每只手 21 个关键点结合起来，在 Unity 中驱动四名角色，支持五个对战场地。完整对局在画面下方保留了两路真人视角，可以逐招对照玩家动作和角色反应。</p>
+        <p data-en="In 3DDollFight, two players face separate RGB-D cameras and share one screen. Step in to bring an opponent within reach, raise a forearm to stop a punch, or turn a palm to send an ice projectile back. Four fighters share these controls across five arenas. No controllers or wearables are required.">在 3DDollFight 中，两名玩家各自面对一台 RGB-D 相机，共用一块屏幕。向前跨步可以拉近距离，抬起前臂能挡住直拳，转动手掌还能把飞来的冰晶弹回去。四名角色在五个场地中共用这套操作，无需手柄或穿戴设备。</p>
+        <p data-en="Astra estimates 19 body joints in 3D from depth. MediaPipe finds 21 landmarks per hand in the color image. When a wrist disappears during a strike, a model trained on motion capture data estimates its position from recent motion. Unity drives the fighter’s skeleton and checks where the strike meets a guard or the body.">Astra 从深度图估计人体 19 个关节的三维位置，MediaPipe 从彩色图中定位每只手的 21 个关键点。出拳时手腕可能被遮住，系统用动作捕捉数据训练的模型，根据最近几帧的动作补全腕部位置。Unity 再驱动角色骨架，判断拳头碰到的是对方的前臂还是身体。</p>
       </div>
     </section>
 
     <section class="section tint" id="system" aria-labelledby="system-title">
       <div class="shell">
         <h2 id="system-title" data-en="System Architecture">系统架构</h2>
-        <p class="lead" data-en="Each player has a separate tracking pipeline. Body and hand data meet at the wrist.">两路摄像头独立追踪，身体与手部数据在腕关节处对齐。</p>
+        <p class="lead" data-en="A C++ bridge sends the skeleton and wrist depth. A Python tracker reads body orientation, palm direction and finger bend from RGB. Unity combines the two streams for each player.">C++ 程序传送骨架和手腕深度，Python 从彩色图中识别身体朝向、掌面方向与手指弯曲程度。Unity 按玩家编号合并两路结果。</p>
         <ol class="pipeline">
           <li><svg class="icon" aria-hidden="true"><use href="#i-cam"/></svg><strong data-en="RGB-D Capture">双路采集</strong><small>Orbbec Astra × 2</small></li>
           <li><svg class="icon" aria-hidden="true"><use href="#i-pose"/></svg><strong data-en="Pose &amp; Hands">骨架与手势识别</strong><small>Astra SDK + MediaPipe</small></li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg><strong data-en="Data Transfer">分路传输</strong><small>UDP · P1 / P2</small></li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-unity"/></svg><strong data-en="Avatar Control">角色驱动</strong><small>Unity Humanoid</small></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg><strong data-en="Pose recovery">姿态补全</strong><small data-en="V2 · 3,360 parameters">V2 · 3,360 个参数</small></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-unity"/></svg><strong data-en="Motion &amp; contact">角色驱动与碰撞判定</strong><small>Unity Humanoid</small></li>
         </ol>
         <div id="tracking-grid" class="grid grid-3"></div>
         <details class="method">
-          <summary><span data-en="Tracking fast motion and occluded joints">快速动作与关节遮挡的处理</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></summary>
+          <summary><span data-en="How the game distinguishes steps, turns and punches">怎样区分走位、转身和出拳？</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></summary>
           <dl>
-            <dt data-en="Wrist motion">手腕跟踪</dt>
-            <dd data-en="When the hand is still, stronger smoothing reduces jitter. As the player moves faster, the filter gives more weight to the latest measurements so the avatar can follow a quick swing.">手腕静止时，系统对连续几帧的位置做平滑处理，减小抖动。挥手速度变快时，系统提高最新一帧的权重，让角色及时跟上玩家的动作。</dd>
-            <dt data-en="Elbow occlusion">肘部补全</dt>
-            <dd data-en="Reaching toward the lens can hide the elbow. Unity estimates the missing joint from the shoulder, wrist and the lengths of both arm segments, using the previous bend direction to resolve ambiguity.">向镜头伸手时，手腕和前臂容易遮住肘部。Unity 根据肩、腕的位置和上下臂长度推算肘部位置，沿用上一次可见的弯曲方向，避免手肘突然翻到另一侧。</dd>
-            <dt data-en="Palm orientation">掌面朝向</dt>
-            <dd data-en="Curled fingers hide the palm. Once a fist is detected, the system holds the last reliable palm orientation until the hand opens again.">握拳时，弯曲的手指会遮住掌心。系统通过手指弯曲程度识别握拳，暂时保留最近一次可靠的掌面朝向，直到手掌重新张开。</dd>
+            <dt data-en="Stance">站姿校准</dt>
+            <dd data-en="During the three-second countdown, Unity records each player’s starting stance. It measures steps from that stance, pose from the current pelvis and reach from the shoulder on the punching side.">开场倒计时的 3 秒内，系统记录每位玩家的起始站姿。走位看身体相对起点的变化，姿态以当前骨盆为原点，出拳则看手腕相对同侧肩膀的运动。</dd>
+            <dt data-en="Turns">转身辨向</dt>
+            <dd data-en="A turn can hide one shoulder from the depth camera. Unity uses chest and pelvis angles from BlazePose to detect and correct left–right swaps in the skeleton.">侧身时，一侧肩膀可能被挡住。Unity 用 BlazePose 从彩色图估计的胸部和骨盆朝向，检查深度骨架是否把左右肢体认反，并在必要时交换标记。</dd>
+            <dt data-en="Contact">命中判定</dt>
+            <dd data-en="For a punch, the game checks both the wrist’s path length and its net displacement from the shoulder. It then checks for a parry or block before scoring a hit. A high guard can protect the head while leaving the torso exposed.">系统同时检查手腕相对肩膀的运动路程和净位移，区分出拳与原地绕圈。判定直拳时先检测招架和格挡，再判断是否命中身体。举高手臂能护住头部，躯干却仍可能被击中。</dd>
           </dl>
         </details>
       </div>
     </section>
 
-    <section class="section shell" id="skills" aria-labelledby="skills-title">
+    <section class="section shell" id="vision" aria-labelledby="vision-title">
+      <h2 id="vision-title" data-en="3D Tracking in Action">视觉实测</h2>
+      <p class="lead" data-en="In two seconds, P2 moved 1.19 m toward the camera. With P1 stationary, the gap between fighters narrowed by 1.58 m. Compare the same two moments across all three views.">两秒内，P2 向相机前进了 1.19 米。P1 的角色保持原位，双方角色间距缩短了 1.58 米。切换时间点，对照同一时刻的三幅画面。</p>
+      <div class="sequence">
+        <div class="sequence-head">
+          <h3 data-en="From a step to a change in range">从玩家迈步到角色靠近</h3>
+          <div class="times" role="group" aria-label="选择采样时刻" data-label="Choose a sample time">
+            <button type="button" aria-pressed="true" aria-controls="stance"><span data-en="Before">迈步前</span> 13.2 s</button>
+            <button type="button" aria-pressed="false" aria-controls="step"><span data-en="After">迈步后</span> 15.2 s</button>
+          </div>
+        </div>
+        <div aria-live="polite" aria-atomic="true">
+            <div class="sample" id="stance" role="group" aria-label="13.2 秒" data-label="13.2 seconds">
+              <figure>
+                <img width="110" height="192" src="report/figures/stance-rgb.png" loading="lazy" alt="P2">
+                <figcaption><span data-en="P2 skeleton">P2 骨架</span> <b>13.2 s</b></figcaption>
+              </figure>
+              <figure>
+                <img width="240" height="418" src="report/figures/stance-depth.png" loading="lazy" alt="">
+                <figcaption><span data-en="Pelvis depth">骨盆深度</span> <b>3.56 m</b></figcaption>
+              </figure>
+              <figure class="arena-shot">
+                <img width="1357" height="782" src="report/figures/stance-game.webp" loading="lazy" alt="">
+                <div class="range-line" aria-hidden="true"><span>P1</span><i></i><b>3.10 m</b><i></i><span>P2</span></div>
+                <figcaption><span data-en="Fighter gap along the X axis">角色间距（X 轴）</span> <b>3.10 m</b></figcaption>
+              </figure>
+            </div>
+            <div class="sample" id="step" hidden role="group" aria-label="15.2 秒" data-label="15.2 seconds">
+              <figure>
+                <img width="110" height="192" src="report/figures/step-rgb.png" loading="lazy" alt="P2">
+                <figcaption><span data-en="P2 skeleton">P2 骨架</span> <b>15.2 s</b></figcaption>
+              </figure>
+              <figure>
+                <img width="240" height="418" src="report/figures/step-depth.png" loading="lazy" alt="">
+                <figcaption><span data-en="Pelvis depth">骨盆深度</span> <b>2.37 m</b></figcaption>
+              </figure>
+              <figure class="arena-shot">
+                <img width="1357" height="782" src="report/figures/step-game.webp" loading="lazy" alt="">
+                <div class="range-line" aria-hidden="true"><span>P1</span><i></i><b>1.52 m</b><i></i><span>P2</span></div>
+                <figcaption><span data-en="Fighter gap along the X axis">角色间距（X 轴）</span> <b>1.52 m</b></figcaption>
+              </figure>
+            </div>
+        </div>
+        <div class="depth-key">
+          <span data-en="Depth">深度</span><b>≤ 2.0 m</b><i></i><b>≥ 4.5 m</b>
+          <span class="no-return" data-en="No return">无回波</span>
+        </div>
+      </div>
+      <div class="figure-text">
+        <p data-en="Unity measures pelvis movement from the starting stance and uses the midpoint of both feet to catch the start of a step. It ignores the first 3 cm of sway, limits the input to 55 cm in either direction, then applies the fighter’s gain and smooths the result. P2 used Sendagaya Shino with a gain of 1.60.">Unity 以初始站姿为基准测量骨盆位移，双脚都能被追踪时，再用两脚中点捕捉起步。系统忽略 3 厘米以内的晃动，把超出部分限制在前后各 55 厘米内，乘以角色的移动系数，再平滑处理。这次 P2 使用的是千驮谷志乃，移动系数为 1.60。</p>
+        <a class="read-page" href="report/3DDollFight.pdf#page=6" data-page="6" target="_blank" rel="noopener"><span data-en="Figure 3-3 and movement equations · p. 6">查看图 3-3 与位移公式 · 第 6 页</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+      </div>
+      <div class="recovery">
+        <div class="figure-text">
+          <h3 data-en="When a wrist disappears mid-punch">出拳时，手腕被遮住了怎么办？</h3>
+          <p data-en="The V2 model follows the elbow and predicts how the forearm changes direction. With the same model weights, using recent motion to stabilize predictions reduced the 95th-percentile position error from 313.8 to 236.4 mm, a 24.7% drop.">V2 模型跟随肘部运动，预测前臂方向的变化。在模型权重不变的情况下，用近期运动轨迹稳定预测结果，关节位置误差的第 95 百分位数从 313.8 毫米降至 236.4 毫米，下降 24.7%。</p>
+          <p class="qualifier" data-en="The test masked 403 fast-moving joint observations in one dual-camera recording. Errors are measured against the withheld Astra SDK readings.">测试在同一次双相机录像中人为遮挡了 403 个快速运动的关节观测值，以被遮挡前记录的 Astra SDK 读数为参照。</p>
+          <a class="read-page" href="report/3DDollFight.pdf#page=12" data-page="12" target="_blank" rel="noopener"><span data-en="Figure 4-2 and evaluation method · p. 12">查看图 4-2 与评测方法 · 第 12 页</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+        </div>
+        <figure class="error-chart">
+          <figcaption><strong data-en="P95 position error (mm)">位置误差 P95（毫米）</strong><span data-en="Lower is better">越低越好</span></figcaption>
+          <ol>
+              <li><span data-en="Biomechanics">生物力学</span><i style="--value:351.0"></i><b>351.0</b></li>
+              <li><span data-en="V1">V1</span><i style="--value:258.9"></i><b>258.9</b></li>
+              <li><span data-en="Raw V2">原始 V2</span><i style="--value:313.8"></i><b>313.8</b></li>
+              <li><span data-en="Stabilized V2">稳定后 V2</span><i style="--value:236.4"></i><b>236.4</b></li>
+          </ol>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section tint" id="skills" aria-labelledby="skills-title"><div class="shell">
       <h2 id="skills-title" data-en="Move Showcase">技能展示</h2>
-      <p class="lead" data-en="Lift both forearms beside your head and hold a W pose for half a second. Each fighter has a different ultimate.">两肘向外打开，双手举到耳侧，保持 W 形半秒，触发角色专属大招。</p>
+      <p class="lead" data-en="Spread your elbows and raise both forearms into a W for 0.50 s. The full sequence plays if the opening strike lands. The opponent can block it.">双肘向外展开，前臂抬成 W 形并保持 0.50 秒。大招起手可以被格挡，命中后才会进入完整演出。</p>
       <div id="ultimate-grid" class="grid grid-2"></div>
       <h3 class="subhead" data-en="Gesture Controls">体感招式</h3>
       <div id="move-grid" class="grid grid-4"></div>
+      <h3 class="subhead" data-en="Steering a rebound with one palm">转动手掌，改变反弹方向</h3>
+      <div class="rebound">
+        <figure><img src="report/figures/reflect-1.webp" width="1280" height="800" alt="" loading="lazy"><figcaption><span data-en="Incoming">迎击</span> <b>44.867 s</b></figcaption></figure>
+        <figure><img src="report/figures/reflect-2.webp" width="1280" height="800" alt="" loading="lazy"><figcaption><span data-en="Impact">反弹</span> <b>45.133 s</b></figcaption></figure>
+        <figure><img src="report/figures/reflect-3.webp" width="1280" height="800" alt="" loading="lazy"><figcaption><span data-en="Return">返回</span> <b>45.367 s</b></figcaption></figure>
+      </div>
+      <div class="figure-text">
+        <p data-en="The wrist and three knuckles define the plane of the palm. In Storm Dial, P2 angles the shield toward P1’s pink ice projectile. At impact the projectile turns cyan and travels back toward P1.">系统用手腕和三个指根关节确定掌面方向。在风暴星台，P2 调整掌盾角度，挡住 P1 发射的粉色冰晶。碰到掌盾后，冰晶变成青色并飞回 P1 一侧。</p>
+        <a class="read-page" href="report/3DDollFight.pdf#page=9" data-page="9" target="_blank" rel="noopener"><span data-en="Figure 3-6 and reflection geometry · p. 9">查看图 3-6 与反射原理 · 第 9 页</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+      </div>
+      </div>
     </section>
 
-    <section class="section tint" id="matches" aria-labelledby="matches-title">
+    <section class="section" id="matches" aria-labelledby="matches-title">
       <div class="shell">
         <h2 id="matches-title" data-en="Full Matches">完整对战</h2>
-        <p class="lead" data-en="Two matches at Night Quay, from character selection to the final score. The lower corners show the two players.">两组角色在雾港夜擂交手。从选角到结算，左下角和右下角分别显示两位玩家的实时动作。</p>
+        <p class="lead" data-en="Two matches at Night Quay, from character selection to the final score. P1’s camera stays at the lower left and P2’s at the lower right, even when the fighters switch sides.">两场对局都在雾港夜擂进行，从选角一直录到结算。即使角色交换站位，画面左下角仍是 P1，右下角仍是 P2。</p>
         <div id="match-grid" class="grid grid-2"></div>
+        <details class="method">
+          <summary><span data-en="Round rules, power and cooldowns">回合胜负、能量与冷却</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></summary>
+          <dl>
+            <dt data-en="Round rules">回合胜负</dt>
+            <dd data-en="The default match is best of three. A knockout wins the round. After 55 seconds, the fighter with the higher fraction of health remaining wins. A tie adds 10 seconds of sudden death. Storm Dial also allows ring-outs.">默认三局两胜。击倒对手即可拿下本局。55 秒结束时按剩余生命值比例判胜，打平则进入 10 秒加时决胜。在风暴星台，把对手推出平台也能获胜。</dd>
+            <dt data-en="Power">能量消耗</dt>
+            <dd data-en="Skill-test mode keeps both meters full but retains cooldowns. With it off, a combo costs three points and an ultimate costs five. Blocking the opening strike refunds the attacker’s five points, but the eight-second cooldown still applies.">默认开启技能测试模式，双方能量始终满格，技能仍有冷却。关闭后，连击消耗 3 点能量，大招消耗 5 点。大招起手被格挡会返还全部 5 点能量，但仍需等待 8 秒才能再试。</dd>
+            <dt data-en="Controls">操作</dt>
+            <dd data-en="F1 toggles the player cameras. After a match, press R for a rematch or T to return to character selection.">F1 切换玩家相机预览。对局结束后，按 R 再战，按 T 返回选角。</dd>
+          </dl>
+        </details>
         <h3 class="subhead" data-en="Arenas">对战场地</h3>
         <div id="stage-grid" class="grid grid-5"></div>
       </div>
     </section>
 
-    <section class="section shell" id="live" aria-labelledby="live-title">
+    <section class="section tint" id="live" aria-labelledby="live-title"><div class="shell">
       <h2 id="live-title" data-en="Live Demonstrations">现场实录</h2>
       <p class="lead" data-en="Watch both players and the shared screen from the room where we tested the game.">从场外视角看两位玩家如何配合屏幕上的角色完成格挡、连击与大招。</p>
       <div id="live-grid" class="grid grid-2"></div>
       <h3 class="subhead" data-en="Behind the Scenes">现场照片</h3>
       <div id="photo-grid" class="photo-strip"></div>
+      </div>
+    </section>
+
+    <section class="section shell" id="report" aria-labelledby="report-title">
+      <h2 id="report-title" data-en="Project Report">项目报告</h2>
+      <div class="publication">
+        <a class="cover" href="report/3DDollFight.pdf#page=1" data-page="1" target="_blank" rel="noopener" aria-label="预览项目报告封面" data-label="Preview the report cover">
+          <img src="report/cover.jpg" alt="" width="450" height="636" loading="lazy">
+        </a>
+        <div class="publication-info">
+          <p class="publication-meta" data-en="3D Vision · December 2026 · 22 pages · English">3D 视觉课程项目 · 2026 年 12 月 · 英文 · 22 页</p>
+          <h3 lang="en">3DDollFight <span>A Two-Player Fighting Game Driven by 3D Motion Tracking</span></h3>
+          <div class="contents">
+            <a href="report/3DDollFight.pdf#page=3" data-page="3" target="_blank" rel="noopener"><small>03</small><span data-en="Playing a match">对局与手势</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+            <a href="report/3DDollFight.pdf#page=6" data-page="6" target="_blank" rel="noopener"><small>06</small><span data-en="Depth and movement">深度与位移</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+            <a href="report/3DDollFight.pdf#page=9" data-page="9" target="_blank" rel="noopener"><small>09</small><span data-en="Palm orientation">掌面与反弹</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+            <a href="report/3DDollFight.pdf#page=12" data-page="12" target="_blank" rel="noopener"><small>12</small><span data-en="Tracking accuracy">追踪误差</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+            <a href="report/3DDollFight.pdf#page=15" data-page="15" target="_blank" rel="noopener"><small>15</small><span data-en="Team contributions">团队分工</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+            <a href="report/3DDollFight.pdf#page=22" data-page="22" target="_blank" rel="noopener"><small>22</small><span data-en="Camera performance">双相机性能</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+          </div>
+          <div class="actions">
+            <a class="paper-link" href="report/3DDollFight.pdf#page=1" data-page="1" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#i-paper"/></svg><span data-en="Read online">在线预览</span></a>
+            <a href="report/3DDollFight.pdf" download="3DDollFight.pdf"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-en="Download PDF">下载 PDF</span><small>80.7 MB</small></a>
+          </div>
+        </div>
+      </div>
     </section>
     <noscript><p class="shell">请开启 JavaScript 以浏览全部演示。<a href="videos/trailer.mp4?v=1660bd45">播放宣传片</a></p></noscript>
   </main>
@@ -159,6 +292,24 @@
   <a href="#top" class="to-top" aria-label="返回顶部" data-label="Back to top" hidden>
     <svg class="icon" aria-hidden="true"><use href="#i-up"/></svg>
   </a>
+
+  <dialog id="paper" aria-labelledby="paper-title">
+    <div class="paper-bar">
+      <h3 id="paper-title" data-en="Project Report">项目报告</h3>
+      <div class="page-controls">
+        <button id="page-back" type="button" aria-label="上一页" data-label="Previous page"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+        <select id="page-number" aria-label="跳转到页码" data-label="Go to page"></select><span>/ 22</span>
+        <button id="page-next" type="button" aria-label="下一页" data-label="Next page"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+      </div>
+      <button id="zoom-page" type="button" aria-label="放大页面" data-label="Zoom in" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-zoom"/></svg></button>
+      <a id="pdf-page" href="report/3DDollFight.pdf" target="_blank" rel="noopener">PDF <svg aria-hidden="true" class="icon"><use href="#i-out"/></svg></a>
+      <button class="close" type="button" autofocus aria-label="关闭" data-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="page-scroll" tabindex="0">
+      <img id="page-image" width="1358" height="1920" alt="">
+      <p role="status" id="paper-status"></p>
+    </div>
+  </dialog>
 
   <dialog id="viewer" aria-labelledby="viewer-title">
     <div class="viewer-head">

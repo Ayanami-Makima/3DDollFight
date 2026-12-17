@@ -14,7 +14,7 @@ const groups = {
   ],
   tracking: [
     { id: 'setup', title: ['双摄像头布置', 'Dual-camera setup'],
-      note: ['每位玩家面对一台 Astra，相距约 1.8–2.5 米。两路数据独立传输，角色各自跟随对应的玩家。', 'Each player stands 1.8–2.5 m from their own Astra. Separate data streams keep the two fighters aligned with their players.'] },
+      note: ['屏幕下方各有一台 Astra 对准一位玩家。两人能在镜头内前后走动，踢腿时相机仍能看到支撑脚。', 'Each Astra sits below the display and faces one player. The framing leaves room to step forward and back and keeps the supporting foot in view during a kick.'] },
     { id: 'body-1', title: ['人体骨架追踪', 'Body tracking'],
       note: ['深度图提供 19 个关节的三维位置。Unity 根据肩、肘和腕的位置，计算角色上臂与前臂的朝向。', 'Depth tracking locates 19 joints in 3D. Unity uses the shoulder, elbow and wrist to orient each upper arm and forearm.'] },
     { id: 'body-2', title: ['人体骨架追踪 · 双臂放下', 'Body tracking · Arms lowered'],
@@ -32,13 +32,13 @@ const groups = {
   ],
   move: [
     { id: 'guard', time: '00:03', title: ['掌盾格挡', 'Palm Guard'],
-      note: ['张掌护在身前，让盾面迎向飞来的冰晶。', 'Raise an open palm and face the shield toward the incoming crystal.'] },
+      note: ['张开手掌迎向冰晶，转动手腕改变冰晶弹回的方向。', 'Open your palm toward the ice projectile. Turn your wrist to steer the rebound.'] },
     { id: 'prism', time: '00:03', title: ['冰晶飞梭', 'Ice Prism'],
-      note: ['一手举过头顶，另一手自然下垂，持续发射冰晶。', 'Raise one hand overhead and keep the other at your side to fire crystals.'] },
+      note: ['一手过头，另一手放在身侧，保持 0.30 秒。持续保持时每秒最多发射一次。', 'Hold one hand overhead and the other at your side for 0.30 s. Keep the pose to fire up to once per second.'] },
     { id: 'blink', time: '00:01', title: ['瞬移接近', 'Blink'],
-      note: ['双手分开举过头顶，保持 0.4 秒，瞬移至对手身前。', 'Hold both hands apart above your head for 0.4 seconds to teleport forward.'] },
+      note: ['双腕过头、双肘高于肩膀，保持 0.40 秒。落点空出时可瞬移接近对手。', 'Hold both wrists overhead and elbows above your shoulders for 0.40 s. Move in if the destination is clear.'] },
     { id: 'combo', time: '00:02', title: ['裂影连击', 'Shadow Combo'],
-      note: ['双手放在腰侧，双肘向外撑，近身打出连续攻击。', 'Set your hands on your hips and flare your elbows to start a close-range combo.'] }
+      note: ['双手置于腰侧，双肘朝外保持 0.22 秒。连击的第一击可以破防。', 'Hold both hands at your waist with elbows out for 0.22 s. The first hit can break a guard.'] }
   ],
   match: [
     { id: 'match-1', time: '02:59', title: ['暗黑·志武 vs 千驮谷志乃', 'Darkness Shibu vs Sendagaya Shino'] },
@@ -181,6 +181,74 @@ $$('dialog').forEach(dialog => {
   });
 });
 
+// The two samples are observations from Figure 3-3, not interpolated motion.
+const times = $$('.times button');
+times.forEach(choice => choice.addEventListener('click', () => {
+  for (const button of times) {
+    const active = button === choice;
+    button.setAttribute('aria-pressed', String(active));
+    document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
+  }
+}));
+
+// Load just the selected page. The same links open the original PDF without JS.
+const paper = $('#paper');
+const paperImage = $('#page-image');
+const pageSelect = $('#page-number');
+const pageScroll = $('.page-scroll');
+const zoomPage = $('#zoom-page');
+const pageCount = 22;
+let paperPage = 1;
+for (let n = 1; n <= pageCount; n++) pageSelect.add(new Option(n, n));
+function showPage(n) {
+  if (n < 1 || n > pageCount) return;
+  paperPage = n;
+  pageSelect.value = String(n);
+  $('#page-back').disabled = n === 1;
+  $('#page-next').disabled = n === pageCount;
+  $('#pdf-page').href = 'report/3DDollFight.pdf#page=' + n;
+  $('#paper-status').textContent = local(['正在载入第 ' + n + ' 页…', 'Loading page ' + n + '…']);
+  paperImage.hidden = true;
+  paperImage.alt = local(['项目报告第 ' + n + ' 页', 'Project report, page ' + n]);
+  paperImage.src = 'report/pages/p-' + number(n) + '.jpg';
+  pageScroll.scrollTo(0, 0);
+}
+paperImage.addEventListener('load', () => {
+  paperImage.hidden = false;
+  $('#paper-status').textContent = '';
+});
+paperImage.addEventListener('error', () => {
+  $('#paper-status').textContent = local(['预览加载失败，请点击上方 PDF 查看原文。', 'Preview unavailable. Open the PDF above.']);
+});
+function zoomPaper(active) {
+  pageScroll.classList.toggle('zoomed', active);
+  zoomPage.setAttribute('aria-pressed', String(active));
+  zoomPage.setAttribute('aria-label', active ? local(['适应宽度', 'Fit to width']) : local(['放大页面', 'Zoom in']));
+}
+zoomPage.addEventListener('click', () => zoomPaper(!pageScroll.classList.contains('zoomed')));
+pageSelect.addEventListener('change', () => showPage(Number(pageSelect.value)));
+$('#page-back').addEventListener('click', () => showPage(paperPage - 1));
+$('#page-next').addEventListener('click', () => showPage(paperPage + 1));
+paper.addEventListener('keydown', event => {
+  if (event.target === pageSelect || event.ctrlKey || event.metaKey || event.altKey || pageScroll.classList.contains('zoomed')) return;
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault();
+    showPage(paperPage + (event.key === 'ArrowRight' ? 1 : -1));
+  }
+});
+if (typeof paper.showModal === 'function') {
+  $$('a[data-page]').forEach(link => {
+    link.setAttribute('aria-haspopup', 'dialog');
+    link.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      paper.showModal();
+      zoomPaper(false);
+      showPage(Number(link.dataset.page));
+    });
+  });
+}
+
 const menu = $('.menu');
 const nav = $('#nav');
 const navLinks = $$('#nav a');
@@ -234,7 +302,7 @@ const labels = $$('[data-label]').map(el => [el, el.getAttribute('aria-label')])
 function setLanguage(useEnglish) {
   english = useEnglish;
   document.documentElement.lang = english ? 'en' : 'zh-CN';
-  document.title = english ? 'DOLL FIGHT | A Two-Player Motion-Controlled Fighting Game' : initialTitle;
+  document.title = english ? '3DDollFight | A Two-Player Fighting Game Driven by 3D Motion Tracking' : initialTitle;
   bilingual.forEach(([el, zh]) => { el.textContent = english ? el.dataset.en : zh; });
   labels.forEach(([el, zh]) => { el.setAttribute('aria-label', english ? el.dataset.label : zh); });
   language.querySelector('span').textContent = english ? '中文' : 'EN';
